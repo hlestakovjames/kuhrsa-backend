@@ -503,45 +503,95 @@ export class UsersService {
     actorUserId: string,
     dto: UpdateUserDto,
   ) {
-    const existingUser = await this.prisma.user.findFirst({
-      where: {
-        id,
-        organizationId,
-      },
-    });
-
-    if (!existingUser) {
-      throw new NotFoundException('User not found.');
-    }
-
-    if (existingUser.isSystemOwner) {
-      throw new ForbiddenException(
-        'The System Owner account cannot be modified through user management.',
-      );
-    }
-
     const email = dto.email?.toLowerCase().trim();
+    const isSensitiveAccountMutation =
+      dto.email !== undefined || dto.status !== undefined;
 
-    if (email && email !== existingUser.email) {
-      const emailOwner = await this.prisma.user.findUnique({
+    const updatedUser = await this.prisma.$transaction(async (tx) => {
+      // Role appointment writes use the same organization-row lock. Taking it
+      // before reading the target's assignments prevents a concurrent
+      // privileged appointment from racing an email/status mutation.
+      if (isSensitiveAccountMutation) {
+        await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT "id"
+          FROM "Organization"
+          WHERE "id" = ${organizationId}
+          FOR UPDATE
+        `;
+      }
+
+      const now = new Date();
+      const existingUser = await tx.user.findFirst({
         where: {
-          email,
+          id,
+          organizationId,
+        },
+        include: {
+          userRoles: {
+            where: {
+              revokedAt: null,
+              OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+            },
+            select: {
+              role: {
+                select: {
+                  code: true,
+                },
+              },
+            },
+          },
         },
       });
 
-      if (emailOwner && emailOwner.id !== id) {
-        throw new ConflictException('A user with this email already exists.');
+      if (!existingUser) {
+        throw new NotFoundException('User not found.');
       }
-    }
 
-    const oldValue = {
-      firstName: existingUser.firstName,
-      lastName: existingUser.lastName,
-      email: existingUser.email,
-      status: existingUser.status,
-    };
+      if (existingUser.isSystemOwner) {
+        throw new ForbiddenException(
+          'The System Owner account cannot be modified through user management.',
+        );
+      }
 
-    const updatedUser = await this.prisma.$transaction(async (tx) => {
+      if (isSensitiveAccountMutation) {
+        const targetRoleCodes = new Set(
+          existingUser.userRoles.map((assignment) => assignment.role.code),
+        );
+        const requiredPermission = targetRoleCodes.has('SUPER_ADMINISTRATOR')
+          ? 'system.super_administrators.manage'
+          : targetRoleCodes.has('ADMINISTRATOR')
+            ? 'system.administrators.manage'
+            : null;
+
+        if (requiredPermission) {
+          await this.requirePrivilegedAccountManagementPermission(
+            tx,
+            actorUserId,
+            organizationId,
+            requiredPermission,
+          );
+        }
+      }
+
+      if (email && email !== existingUser.email) {
+        const emailOwner = await tx.user.findUnique({
+          where: {
+            email,
+          },
+        });
+
+        if (emailOwner && emailOwner.id !== id) {
+          throw new ConflictException('A user with this email already exists.');
+        }
+      }
+
+      const oldValue = {
+        firstName: existingUser.firstName,
+        lastName: existingUser.lastName,
+        email: existingUser.email,
+        status: existingUser.status,
+      };
+
       const user = await tx.user.update({
         where: {
           id,
@@ -552,19 +602,16 @@ export class UsersService {
                 firstName: dto.firstName.trim(),
               }
             : {}),
-
           ...(dto.lastName !== undefined
             ? {
                 lastName: dto.lastName.trim(),
               }
             : {}),
-
           ...(email !== undefined
             ? {
                 email,
               }
             : {}),
-
           ...(dto.status !== undefined
             ? {
                 status: dto.status,
@@ -594,6 +641,56 @@ export class UsersService {
     });
 
     return this.findOne(updatedUser.id, organizationId);
+  }
+
+  private async requirePrivilegedAccountManagementPermission(
+    tx: Prisma.TransactionClient,
+    actorUserId: string,
+    organizationId: string,
+    permissionCode: string,
+  ) {
+    const now = new Date();
+    const actor = await tx.user.findFirst({
+      where: {
+        id: actorUserId,
+        organizationId,
+        status: 'ACTIVE',
+      },
+      select: {
+        isSystemOwner: true,
+        userRoles: {
+          where: this.activeUserRoleWhere(now),
+          select: {
+            role: {
+              select: {
+                rolePermissions: {
+                  where: {
+                    permission: {
+                      code: permissionCode,
+                    },
+                  },
+                  select: {
+                    id: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const authorized =
+      actor?.isSystemOwner === true ||
+      actor?.userRoles.some(
+        (assignment) => assignment.role.rolePermissions.length > 0,
+      ) === true;
+
+    if (!authorized) {
+      throw new ForbiddenException(
+        `The ${permissionCode} permission is required to change the email or status of this privileged account.`,
+      );
+    }
   }
 
   private activeUserRoleWhere(now: Date) {
