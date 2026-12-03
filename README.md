@@ -1,98 +1,118 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# KUHRSA Backend API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+NestJS backend for the Kisii University Human Resource Students' Association (KUHRSA) platform. This repository owns the API, authorization enforcement, business services and PostgreSQL persistence.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Related repositories
 
-## Description
+- [KUHRSA public website](https://github.com/hlestakovjames/kuhrsa-frontend)
+- [KUHRSA Member and Administration portal](https://github.com/hlestakovjames/kuhrsa-portal)
+- [KUHRSA system documentation](https://github.com/hlestakovjames/kuhrsa-documentation)
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+Read the documentation repository's [Collaborator Start Here](https://github.com/hlestakovjames/kuhrsa-documentation/blob/main/COLLABORATOR-START-HERE.md) before starting project work. The central documentation repository is authoritative for approved requirements, architecture, module status, API contracts and engineering ownership.
 
-## Project setup
+## Technology
+
+- NestJS 11 and TypeScript
+- Prisma 7 with PostgreSQL
+- JWT authentication and role/permission authorization
+- DTO validation, Helmet security headers, CORS allowlisting and global request throttling
+
+The exact dependency versions are maintained in `package.json` and the lockfile.
+
+## Backend domains currently registered
+
+The inspected `src/app.module.ts` registers:
+
+- Prisma
+- Auth
+- Users
+- Roles
+- Permissions
+- Members
+- Dashboard
+- Health
+- Migrations
+- Reports
+- Notifications
+- Governance
+- Finance
+
+This is a list of registered feature areas, not a claim that every related workflow is complete. Consult the [module register](https://github.com/hlestakovjames/kuhrsa-documentation/blob/main/05-module-specifications/module-register.md) and [implementation audit register](https://github.com/hlestakovjames/kuhrsa-documentation/blob/main/12-implementation-roadmap/implementation-audit-register.md) for evidence-based status, then verify against current source.
+
+## Prerequisites
+
+- Node.js version compatible with the repository's package/tooling configuration
+- npm
+- PostgreSQL database accessible to the configured Prisma adapter
+
+Do not infer production settings from local defaults. Obtain approved environment configuration from the project owner or controlled deployment configuration. Never commit secrets or real member data.
+
+## Setup
 
 ```bash
-$ npm install
+npm install
 ```
 
-## Compile and run the project
+Configure the required environment values for the target environment before starting the service. Inspect the Prisma service and deployment configuration for the exact database connection requirements. Do not copy production credentials into local files or documentation.
+
+## Development and verification commands
 
 ```bash
-# development
-$ npm run start
+# Start the API in watch mode
+npm run start:dev
 
-# watch mode
-$ npm run start:dev
+# Build the application
+npm run build
 
-# production mode
-$ npm run start:prod
+# Run unit tests
+npm run test
+
+# Run end-to-end tests
+npm run test:e2e
+
+# Run test coverage
+npm run test:cov
+
+# Run lint
+npm run lint
 ```
 
-## Run tests
+The repository's `package.json` is the source of truth for available scripts. Note that the current lint script invokes ESLint with `--fix`, so review the resulting working-tree changes before committing.
 
-```bash
-# unit tests
-$ npm run test
+The application defaults to port `3001` when `PORT` is not supplied. CORS origins are controlled by `NODE_ENV` and `FRONTEND_URL` in `src/main.ts`; confirm the current deployment origins before changing them.
 
-# e2e tests
-$ npm run test:e2e
+## API and security conventions
 
-# test coverage
-$ npm run test:cov
-```
+The inspected bootstrap configures:
+
+- Helmet security headers.
+- CORS with environment-dependent allowed origins and credentials.
+- Global DTO validation with transformation, whitelist and rejection of non-whitelisted properties.
+- Global throttling configured for 100 requests per 60 seconds.
+
+Authentication and permission enforcement must be checked at the controller/route and guard level. Client-side visibility checks in the portal are not authorization. Organization-scoped services must enforce tenant boundaries on the server.
+
+Use the central API inventory and verify exact route decorators, DTOs, response shapes, guards and permission codes before relying on an endpoint contract.
+
+## Database and migrations
+
+Prisma schema and migration history are maintained under `prisma/`. Review the schema and existing migrations before proposing data-model changes. A code change that requires a migration must include migration review, tests and updated database documentation.
+
+**Do not run migrations against production, reset databases, reseed privileged accounts or perform destructive data operations without explicit project-owner approval and confirmation of the target environment.**
+
+## Engineering and documentation rules
+
+- Preserve existing functioning behavior; do not rebuild a capability solely because a portal view is incomplete.
+- Member migration is an existing owner-confirmed functioning capability; verify and preserve it.
+- Keep API contracts, schema documentation, security rules, workflows, tests and READMEs aligned with actual source.
+- Update the central documentation and this README in the same PR as relevant implementation changes.
+- Label source implementation, automated-test evidence, sandbox verification and production verification separately.
+- Use feature branches and reviewable PRs; do not push directly to `main`.
 
 ## Deployment
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+Deployment is managed outside this repository's local development commands. Follow the controlled deployment and operations documentation and current project-owner instructions. Do not infer production environment values, perform deployments or change live configuration without approval.
 
 ## License
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+This repository is private project software. No license grant is implied by this README.
