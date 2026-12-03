@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from './users.service';
@@ -284,5 +285,143 @@ describe('UsersService', () => {
         code: 'MEMBER',
       },
     ]);
+  });
+});
+
+
+describe('UsersService privileged account update policy', () => {
+  const organizationId = 'organization-id';
+  const actorUserId = 'actor-user-id';
+  const targetUserId = 'target-user-id';
+
+  let service: UsersService;
+  let prisma: any;
+  let tx: any;
+
+  const targetUser = {
+    id: targetUserId,
+    organizationId,
+    firstName: 'Target',
+    lastName: 'Administrator',
+    phone: null,
+    email: 'target@example.com',
+    status: 'ACTIVE',
+    isSystemOwner: false,
+    userRoles: [],
+  };
+
+  const actorWithoutSystemPermission = {
+    id: actorUserId,
+    organizationId,
+    status: 'ACTIVE',
+    isSystemOwner: false,
+    userRoles: [{ role: { rolePermissions: [] } }],
+  };
+
+  beforeEach(() => {
+    tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: organizationId }]),
+      user: {
+        findFirst: jest.fn(),
+        findUnique: jest.fn().mockResolvedValue(null),
+        update: jest.fn().mockResolvedValue({
+          ...targetUser,
+          status: 'SUSPENDED',
+        }),
+      },
+      auditLog: {
+        create: jest.fn().mockResolvedValue({ id: 'audit-id' }),
+      },
+    };
+
+    prisma = {
+      $transaction: jest.fn(async (work: (transaction: any) => unknown) =>
+        work(tx),
+      ),
+      user: {
+        findFirst: jest.fn().mockResolvedValue({
+          ...targetUser,
+          status: 'SUSPENDED',
+          userRoles: [],
+        }),
+      },
+    };
+
+    service = new UsersService(prisma);
+  });
+
+  it.each([
+    ['SUPER_ADMINISTRATOR', 'system.super_administrators.manage'],
+    ['ADMINISTRATOR', 'system.administrators.manage'],
+  ])(
+    'requires %s-specific permission before changing a privileged account status',
+    async (roleCode, requiredPermission) => {
+      tx.user.findFirst
+        .mockResolvedValueOnce({
+          ...targetUser,
+          userRoles: [{ role: { code: roleCode } }],
+        })
+        .mockResolvedValueOnce(actorWithoutSystemPermission);
+
+      await expect(
+        service.update(targetUserId, organizationId, actorUserId, {
+          status: 'SUSPENDED',
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(tx.user.findFirst).toHaveBeenCalledTimes(2);
+      expect(
+        tx.user.findFirst.mock.calls[1][0].select.userRoles.select.role.select
+          .rolePermissions.where.permission.code,
+      ).toBe(requiredPermission);
+      expect(tx.user.update).not.toHaveBeenCalled();
+      expect(tx.auditLog.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('allows the matching dedicated permission to change a Super Administrator status', async () => {
+    tx.user.findFirst
+      .mockResolvedValueOnce({
+        ...targetUser,
+        userRoles: [{ role: { code: 'SUPER_ADMINISTRATOR' } }],
+      })
+      .mockResolvedValueOnce({
+        id: actorUserId,
+        organizationId,
+        status: 'ACTIVE',
+        isSystemOwner: false,
+        userRoles: [{ role: { rolePermissions: [{ id: 'permission-id' }] } }],
+      });
+
+    await expect(
+      service.update(targetUserId, organizationId, actorUserId, {
+        status: 'SUSPENDED',
+      }),
+    ).resolves.toMatchObject({ status: 'SUSPENDED' });
+
+    expect(tx.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: targetUserId },
+        data: { status: 'SUSPENDED' },
+      }),
+    );
+    expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps ordinary member status updates on the existing users.users.update path', async () => {
+    tx.user.findFirst.mockResolvedValueOnce({
+      ...targetUser,
+      userRoles: [{ role: { code: 'MEMBER' } }],
+    });
+
+    await expect(
+      service.update(targetUserId, organizationId, actorUserId, {
+        status: 'SUSPENDED',
+      }),
+    ).resolves.toMatchObject({ status: 'SUSPENDED' });
+
+    expect(tx.user.findFirst).toHaveBeenCalledTimes(1);
+    expect(tx.user.update).toHaveBeenCalledTimes(1);
   });
 });
