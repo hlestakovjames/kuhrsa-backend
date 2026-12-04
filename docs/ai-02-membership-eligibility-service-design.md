@@ -1,6 +1,6 @@
 # AI-02 Design: Shared Membership Eligibility Service
 
-**Status:** Proposed design — not an approved policy or frozen API  
+**Status:** Design plus isolated pure evaluator implementation; integration and policy gates remain open  
 **Owner:** KUHRSA-AI-02  
 **Branch:** `ai-02/b0-membership-lifecycle-foundation`  
 **Scope:** Membership Management, Governance & Leadership, Elections Management, Member Services  
@@ -285,3 +285,25 @@ Until these gates are met, this document is a design proposal only. No new enum,
 
 ---
 **AI-02 conclusion:** Establish one shared, purpose-aware membership eligibility decision service, but keep membership validity, financial settlement, constitutional standing, authentication and authorization as separate authorities. This avoids both bypasses and accidental over-restriction.
+
+
+## 16. Isolated evaluator implementation status (2026-12-04)
+
+The branch now contains a side-effect-free policy evaluator at
+`src/members/membership-eligibility.ts` and focused unit tests at
+`src/members/membership-eligibility.spec.ts`.
+
+The helper:
+- Consumes an explicit member/source snapshot, organization scope, purpose and evaluation instant; it does not query Prisma or external services.
+- Enforces active member status, completed activation (or an explicitly approved legacy exemption), an active half-open membership period, and optional active-user requirement.
+- Fails closed on missing, malformed, cross-organization or overlapping-period facts.
+- Applies student-only voting/elective-candidacy rules and requires an authoritative verified student four-year entitlement result; an unverified or exhausted entitlement cannot pass.
+- Requires confirmed graduation for Alumni records.
+- Requires an explicitly classified ELECTIVE position for elective candidacy. APPOINTED positions are not treated as elective.
+- Returns a policy version and stable reason codes; it does not expose evidence or sensitive case details.
+- Does not use financial compliance, good-standing or disciplinary labels as implicit blanket gates.
+- Returns POLICY_REVIEW_REQUIRED for appointment eligibility because the Project Owner has not yet approved the appointed-role category/authority/qualification matrix.
+
+This is deliberately not wired into GovernanceService, Elections, registration, Member Services or any API. It does not add a schema field, migration, permission, audit implementation or endpoint. The authoritative student-entitlement/graduation facts, approved selection-method field, shared audit/clock conventions and transactional revalidation contracts must be supplied before domain integration. The evaluator's inputs are explicit policy facts, not claims that the current database already stores them.
+
+The unit tests cover period boundaries, activation and account states, student/alumni rules, selection method, missing member, tenant mismatch, overlapping periods and invalid evaluation timestamps. CI is required before treating this implementation as validated.
