@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -36,7 +37,7 @@ export class EventsController {
   @Post(':id/register')
   register(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     if (!req.user.member?.id) {
-      throw new Error('A linked member profile is required to register for events.');
+      throw new BadRequestException('A linked member profile is required to register for events.');
     }
     return this.eventsService.register(req.user.organizationId, req.user.member.id, id);
   }
@@ -44,7 +45,7 @@ export class EventsController {
   @Post(':id/cancel-registration')
   cancelRegistration(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     if (!req.user.member?.id) {
-      throw new Error('A linked member profile is required to cancel event registration.');
+      throw new BadRequestException('A linked member profile is required to cancel event registration.');
     }
     return this.eventsService.cancelRegistration(req.user.organizationId, req.user.member.id, id);
   }
