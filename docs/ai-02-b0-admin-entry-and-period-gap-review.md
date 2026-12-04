@@ -228,3 +228,24 @@ The Project Owner clarified that KUHRSA login supports **either email address or
 ### Implementation status
 
 This is an approved requirement, not yet a claim that historical-period import is implemented. AI-02 must inspect the existing migration schema and period constraints before proposing the smallest safe schema/service/API changes. No production migration or data change is authorized by this decision alone.
+
+
+## D-06 — Existing-member migration before Finance payment migration
+
+**Status:** APPROVED by Project Owner (2026-12-04).
+
+Existing members may be imported or created in KUHRSA before historical/current payment migration and reconciliation are complete, so membership-register preparation is not blocked by the Finance migration schedule.
+
+### Binding requirements
+
+1. Import/create the member identity and required membership-period records with pending/non-active status where financial or other activation requirements remain unverified.
+2. This sequencing exception is strictly for preparing the membership register; it is not a payment waiver, settlement confirmation, membership activation, or authorization to bypass verification or eligibility.
+3. Do not infer payment from an old register, membership card, verbal claim, imported status, or presence of a member record.
+4. Finance remains authoritative for payment records, allocations, reconciliation, balances and settlement status.
+5. Members whose historical payment evidence is incomplete remain pending for the relevant financial determination until Finance completes reconciliation or an explicitly approved adjustment process.
+6. Historical periods may be imported under D-05 when supported by reliable records, but their status and financial state must not be upgraded without the required evidence and authority.
+7. All imports and subsequent reconciliation/activation actions must be auditable and safe to retry. No production data changes or bulk activation are authorized by this policy.
+
+### Implementation status
+
+D-06 is an approved sequencing rule. It does not alter the D-02 account/email-verification requirements or D-03 coordinated activation protocol. No runtime/schema changes or production data operations are performed by this decision record.
