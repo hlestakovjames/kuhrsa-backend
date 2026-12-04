@@ -29,19 +29,11 @@ describe('MembersService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MembersService,
-        {
-          provide: PrismaService,
-          useValue: prisma,
-        },
-        {
-          provide: MemberNumberService,
-          useValue: {},
-        },
+        { provide: PrismaService, useValue: prisma },
+        { provide: MemberNumberService, useValue: {} },
         {
           provide: NotificationsService,
-          useValue: {
-            sendMemberWelcome: jest.fn(),
-          },
+          useValue: { sendMemberWelcome: jest.fn() },
         },
       ],
     }).compile();
@@ -95,5 +87,60 @@ describe('MembersService', () => {
     ).rejects.toThrow(ConflictException);
 
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('still allows a registration to be suspended before activation', async () => {
+    prisma.member.findFirst.mockResolvedValue({
+      id: 'member-3',
+      organizationId: 'organization-1',
+      memberNumber: 'KUHRSA-STD-0003',
+      category: 'STUDENT',
+      status: MemberStatus.PENDING,
+      source: MemberSource.REGISTRATION,
+      activationStatus: MemberActivationStatus.PENDING,
+      user: { id: 'user-3', status: UserStatus.INACTIVE, isSystemOwner: false },
+    });
+
+    const updatedMember = {
+      id: 'member-3',
+      organizationId: 'organization-1',
+      category: 'STUDENT',
+      constitutionalCategory: 'ORDINARY',
+      goodStandingStatus: 'GOOD_STANDING',
+      financialStatus: 'NOT_ASSESSED',
+      disciplinaryStatus: 'NONE',
+      memberNumber: 'KUHRSA-STD-0003',
+      status: 'SUSPENDED',
+      source: MemberSource.REGISTRATION,
+      activationStatus: MemberActivationStatus.PENDING,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      organization: null,
+      user: {
+        id: 'user-3',
+        firstName: 'Test',
+        middleName: null,
+        lastName: 'Member',
+        email: 'test@example.com',
+        status: UserStatus.INACTIVE,
+        isSystemOwner: false,
+      },
+    };
+
+    const tx = {
+      member: { update: jest.fn().mockResolvedValue(updatedMember) },
+      auditLog: { create: jest.fn().mockResolvedValue({}) },
+    };
+    prisma.$transaction.mockImplementation((callback) => callback(tx));
+
+    await service.suspend('member-3', 'organization-1', 'admin-1');
+
+    expect(tx.member.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'member-3' },
+        data: { status: 'SUSPENDED' },
+      }),
+    );
+    expect(tx.auditLog.create).toHaveBeenCalled();
   });
 });
