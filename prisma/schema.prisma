@@ -136,6 +136,28 @@ enum NotificationStatus {
   CANCELLED
 }
 
+enum EventKind {
+  EVENT
+  ACTIVITY
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum EventRegistrationStatus {
+  REGISTERED
+  CANCELLED
+}
+
+enum AttendanceMethod {
+  MANUAL
+  QR
+}
+
 enum PositionStatus {
   ACTIVE
   INACTIVE
@@ -240,6 +262,10 @@ model Organization {
   paymentConfigurations PaymentConfiguration[]
   receipts              Receipt[]
   financialPeriods      FinancialPeriod[]
+  events                Event[]
+  eventVenues           EventVenue[]
+  eventRegistrations    EventRegistration[]
+  eventAttendances      EventAttendance[]
 
   @@index([name])
 }
@@ -325,6 +351,8 @@ model Member {
   memberCharges       MemberCharge[]
   payments            Payment[]
   receipts            Receipt[]
+  eventRegistrations  EventRegistration[]
+  eventAttendances    EventAttendance[]
 
   @@index([organizationId])
   @@index([status])
@@ -592,6 +620,95 @@ model Notification {
   @@index([channel])
   @@index([status])
   @@index([createdAt])
+}
+
+
+model EventVenue {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  location       String?
+  capacity       Int?
+  notes          String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  events       Event[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, isActive])
+}
+
+model Event {
+  id             String     @id @default(uuid())
+  organizationId String
+  venueId        String?
+  title          String
+  description    String?
+  kind           EventKind  @default(EVENT)
+  status         EventStatus @default(DRAFT)
+  startsAt       DateTime
+  endsAt         DateTime
+  registrationOpensAt  DateTime?
+  registrationClosesAt DateTime?
+  capacity       Int?
+  publishedAt    DateTime?
+  cancelledAt    DateTime?
+  createdBy      String
+  updatedBy      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  venue        EventVenue?  @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  registrations EventRegistration[]
+  attendances   EventAttendance[]
+
+  @@index([organizationId, kind, status, startsAt])
+  @@index([venueId])
+}
+
+model EventRegistration {
+  id             String @id @default(uuid())
+  organizationId String
+  eventId        String
+  memberId       String
+  status         EventRegistrationStatus @default(REGISTERED)
+  registeredAt   DateTime @default(now())
+  cancelledAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  event        Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  attendance   EventAttendance?
+
+  @@unique([eventId, memberId])
+  @@index([organizationId, status, registeredAt])
+  @@index([memberId, status])
+}
+
+model EventAttendance {
+  id             String @id @default(uuid())
+  organizationId String
+  eventId        String
+  memberId       String
+  checkedInAt    DateTime @default(now())
+  method         AttendanceMethod @default(MANUAL)
+  checkedInBy    String?
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  event        Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  registration EventRegistration @relation(fields: [eventId, memberId], references: [eventId, memberId], onDelete: Cascade)
+
+  @@unique([eventId, memberId])
+  @@index([organizationId, checkedInAt])
 }
 
 model Position {
