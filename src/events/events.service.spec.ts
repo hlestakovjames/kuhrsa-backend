@@ -7,6 +7,9 @@ describe('EventsService', () => {
     event: {
       findMany: jest.fn(),
     },
+    eventRegistration: {
+      findMany: jest.fn(),
+    },
     $transaction: jest.fn(),
   };
   let service: EventsService;
@@ -52,6 +55,23 @@ describe('EventsService', () => {
 
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
+  it('returns active and cancelled registrations for the authenticated member only', async () => {
+    prisma.eventRegistration.findMany.mockResolvedValue([
+      { id: 'registration-active', status: 'REGISTERED' },
+      { id: 'registration-cancelled', status: 'CANCELLED', cancelledAt: new Date('2026-12-01T10:00:00.000Z') },
+    ]);
+
+    const result = await service.findMyRegistrations('org-123', 'member-123');
+
+    expect(prisma.eventRegistration.findMany).toHaveBeenCalledWith({
+      where: { organizationId: 'org-123', memberId: 'member-123' },
+      include: { event: { include: { venue: true } }, attendance: true },
+      orderBy: [{ registeredAt: 'desc' }, { createdAt: 'desc' }],
+    });
+    expect(result).toHaveLength(2);
+    expect(result[1].status).toBe('CANCELLED');
+  });
+
   it('records manual attendance for an active registration and writes an audit record', async () => {
     const attendance = { id: 'attendance-1', eventId: 'event-1', memberId: 'member-1' };
     const tx = {
