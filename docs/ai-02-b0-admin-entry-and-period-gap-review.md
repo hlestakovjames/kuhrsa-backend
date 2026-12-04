@@ -178,3 +178,28 @@ The inspected backend `User` model has no `emailVerifiedAt` (or equivalent) fiel
 6. Do not mark any existing account verified by default or migrate verification state without an explicit owner-approved policy.
 
 No runtime or schema behavior is changed by this decision record. The approval rule is accepted; implementation is blocked only on the shared verification contract and required schema/API work, not on further Project Owner approval.
+
+
+## D-04 — Mandatory email identity for all members
+
+**Status:** PROJECT OWNER CLARIFICATION — MANDATORY EMAIL CONFIRMED (2026-12-04).
+
+The Project Owner clarified that an email address is not optional for any KUHRSA member. Email is required during account activation and login and therefore cannot be omitted for migration/import records or deferred as an optional future account-linking detail.
+
+### Binding requirements
+
+1. Every member record created through public registration, administrator entry, migration import, or later account linking must have a valid email address.
+2. A migration row with a missing or invalid email must not create a member record. It must be rejected or retained as a row-level validation error until corrected and re-imported.
+3. No placeholder, fabricated, shared, or dummy email addresses may be generated to bypass this requirement.
+4. An account must not be activated and authenticated member login must not be granted until the required account activation and email-verification steps are completed.
+5. Where an email is already associated with an existing account, linking must follow verified identity/ownership checks and the agreed account-linking authorization flow; email equality alone is not sufficient proof of identity.
+6. A valid email address or completed email verification does not activate membership. Member approval, eligibility checks, Finance authorization, and coordinated Member/MembershipPeriod activation remain governed by D-02 and approved D-03.
+7. Migration validation and tests must explicitly cover missing, malformed, duplicate, and already-registered email addresses. Errors must be actionable without exposing whether arbitrary accounts exist.
+
+### Existing implementation gap
+
+The inspected migration path currently permits rows without an email to create a Member and MembershipPeriod without a linked User or activation token. This behavior conflicts with the Project Owner's mandatory-email requirement and must be removed in a controlled AI-02 implementation. Until then, the gap is documented; no production data or migration has been changed.
+
+### Scope and guardrails
+
+This requirement applies consistently to all member categories and all member-creation sources. It does not authorize automatic account linking, automatic email verification, membership activation, or Finance bypass. AI-01 must confirm the shared email-verification and account-linking contract before implementation of shared authentication behavior.
