@@ -1673,6 +1673,27 @@ export class MembersService {
       });
     }
 
+    /*
+     * Manual-entry membership approval is a separate step from account
+     * activation. Do not approve the membership until the member has
+     * completed the one-time account activation flow and the linked user
+     * account is active. Email verification is an additional approved
+     * precondition, but must be enforced only after AI-01 confirms the
+     * authoritative shared verification state/contract.
+     */
+    if (
+      status === 'ACTIVE' &&
+      existingMember.source === MemberSource.MANUAL_ENTRY &&
+      (existingMember.activationStatus !== MemberActivationStatus.COMPLETED ||
+        existingMember.user?.status !== UserStatus.ACTIVE)
+    ) {
+      throw new ConflictException({
+        code: 'MANUAL_ENTRY_ACCOUNT_ACTIVATION_REQUIRED',
+        message:
+          'The member must complete account activation before membership approval.',
+      });
+    }
+
     if (action === 'APPROVE' && oldStatus !== 'PENDING') {
       throw new ConflictException('Only pending members can be approved.');
     }
