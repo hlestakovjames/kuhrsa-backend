@@ -13,6 +13,7 @@ import {
   MemberActivationStatus,
   MemberCategory,
   MemberSource,
+  MembershipPeriodStatus,
   Prisma,
   UserStatus,
 } from '../../generated/prisma/client';
@@ -350,6 +351,28 @@ export class MembersService {
             },
           },
         });
+
+        /*
+         * Manual administrative entries receive a pending period at creation,
+         * consistent with migration imports. This does not activate the member
+         * or period and does not bypass account verification or Finance.
+         * Public registration creates its period in AuthService; migration
+         * imports create theirs in MigrationsService.
+         */
+        if (source === MemberSource.MANUAL_ENTRY) {
+          const membership = this.getCurrentMembershipDates();
+
+          await tx.membershipPeriod.create({
+            data: {
+              memberId: member.id,
+              organizationId,
+              membershipYear: membership.membershipYear,
+              startsAt: membership.startsAt,
+              endsAt: membership.endsAt,
+              status: MembershipPeriodStatus.PENDING,
+            },
+          });
+        }
 
         const memberRole = await tx.role.findUnique({
           where: {
@@ -1704,6 +1727,22 @@ export class MembersService {
     );
 
     return this.toSafeMember(updatedMember);
+  }
+
+  private getCurrentMembershipDates(): {
+    membershipYear: string;
+    startsAt: Date;
+    endsAt: Date;
+  } {
+    const now = new Date();
+    const startYear =
+      now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+
+    return {
+      membershipYear: `${startYear}/${startYear + 1}`,
+      startsAt: new Date(startYear, 8, 1, 0, 0, 0, 0),
+      endsAt: new Date(startYear + 1, 7, 31, 23, 59, 59, 999),
+    };
   }
 
   private toSafeMember(member: SafeMemberRecord) {
