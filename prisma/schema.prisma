@@ -687,6 +687,7 @@ model EventRegistration {
   attendance   EventAttendance?
 
   @@index([organizationId, status, registeredAt])
+  @@unique([id, eventId, memberId])
   @@index([eventId, memberId, status, registeredAt])
   @@index([memberId, status, registeredAt])
 }
@@ -706,7 +707,7 @@ model EventAttendance {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   event        Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
   member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  registration EventRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  registration EventRegistration @relation(fields: [registrationId, eventId, memberId], references: [id, eventId, memberId], onDelete: Cascade)
 
   @@index([organizationId, checkedInAt])
   @@index([eventId, memberId])
