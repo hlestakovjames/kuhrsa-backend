@@ -26,15 +26,18 @@ The approved business cycle is September through August:
 - Membership year label: `YYYY/YYYY+1`, using the year in which the cycle starts.
 - Use a half-open interval: `startsAt <= instant < endsAt`.
 
-For example, the 2026/2027 cycle is [2026-09-01 00:00, 2027-09-01 00:00) in the organization's timezone. This includes all of August 31 without inventing a final millisecond and avoids precision differences between databases and application runtimes.
+For example, the 2026/2027 cycle is [2026-09-01 00:00, 2027-09-01 00:00) in the organization's configured timezone. This includes all of August 31 without inventing a final millisecond and avoids precision differences between databases and application runtimes.
 
-## 4. Timezone requirement
+## 4. Timezone requirement — Project Owner decision recorded
 
-Do not rely on the Node.js host's local timezone or an implicit UTC conversion.
+**Decision: The organization timezone is configurable.** The Project Owner confirmed this on 2026-12-04. It must not be hardcoded to `Africa/Nairobi`, the Node.js host timezone, or another deployment-specific default.
 
-Preferred source of truth is an explicit organization timezone setting, using an IANA timezone identifier (for example, `Africa/Nairobi` for a Kenya-based organization). AI-01 should confirm the shared organization-settings contract and timezone representation before implementation. If the platform is intentionally single-organization and timezone-fixed, the Project Owner must explicitly confirm that policy before hardcoding it.
-
-Persist instants consistently (normally UTC timestamps), but calculate calendar boundaries in the configured organization timezone. The conversion must use a timezone-aware library/runtime facility already approved by the backend architecture; do not add an unapproved dependency.
+- The authoritative source must be an organization-level setting containing a valid IANA timezone identifier (for example, `Africa/Nairobi`).
+- AI-01 must confirm the shared organization-settings contract, field name, retrieval mechanism, validation convention, and default/bootstrap behavior before implementation.
+- The organization timezone setting must be managed through the platform's approved settings/permissions path; AI-02 must not introduce a separate competing timezone setting.
+- Until AI-01 confirms the contract, AI-02 may complete the pure calculation design and tests using an explicit timezone argument, but must not wire callers to a guessed settings API.
+- Missing or invalid configuration must fail explicitly and safely. Do not silently fall back to the server timezone or silently assume Nairobi.
+- Persist instants consistently (normally UTC timestamps), but calculate calendar boundaries in the configured organization timezone. Use a timezone-aware library/runtime facility already approved by the backend architecture; do not add an unapproved dependency.
 
 ## 5. Proposed service contract
 
@@ -91,11 +94,11 @@ Also test UTC conversion around local midnight to ensure the persisted instants 
 
 ## 8. Safe implementation sequence
 
-1. AI-01 confirms organization timezone source and shared date/time conventions.
-2. Project Owner confirms whether the organization timezone is configurable or fixed to `Africa/Nairobi`.
-3. AI-02 implements the pure calculator and focused unit tests.
-4. AI-02 migrates registration, manual-entry, and migration-import callers to the shared calculator, preserving their existing transactional creation behavior.
-5. Add integration tests proving all three sources create exactly one PENDING period with the same calculated cycle.
+1. **Completed:** Project Owner confirmed that the organization timezone is configurable (2026-12-04).
+2. AI-01 confirms the organization-settings source, field name, access pattern, validation, bootstrap default, and shared date/time conventions.
+3. AI-02 implements the pure calculator and focused unit tests with an explicit timezone argument; no guessed settings dependency.
+4. AI-02 migrates registration, manual-entry, and migration-import callers to the shared calculator, resolving the organization timezone through the AI-01-confirmed settings contract and preserving their existing transactional creation behavior.
+5. Add integration tests proving all three sources create exactly one PENDING period with the same calculated cycle for the configured timezone.
 6. Run backend tests and CI; report results without claiming unexecuted checks.
 7. Keep expiry/renewal automation, Finance settlement, and activation sequencing out of this change.
 
@@ -106,6 +109,6 @@ Also test UTC conversion around local midnight to ensure the persisted instants 
 - **D-04:** Whether imported members without an email/account receive a period and how later account linking works.
 - **D-05:** Whether migration imports current-cycle periods only or historical periods too.
 - **D-06:** The precise boundaries of any existing-member migration exception.
-- **Timezone:** Organization-configured timezone versus a Project Owner-approved fixed timezone.
+- **Integration dependency:** AI-01 confirmation of the shared organization-settings contract remains outstanding; this is an implementation dependency, not an open Project Owner choice about configurability.
 
 No decision above is inferred from D-01.
