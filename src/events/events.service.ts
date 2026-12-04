@@ -323,35 +323,61 @@ export class EventsService {
   }
 
   async checkIn(organizationId: string, actorUserId: string, eventId: string, dto: CheckInDto) {
-    const event = await this.prisma.event.findFirst({ where: { id: eventId, organizationId } });
-    if (!event) throw new NotFoundException('Event or activity not found.');
-    if (event.status === EventStatus.CANCELLED) throw new BadRequestException('Attendance cannot be recorded for a cancelled event.');
-    const registration = await this.prisma.eventRegistration.findFirst({
-      where: { organizationId, eventId, memberId: dto.memberId, status: EventRegistrationStatus.REGISTERED },
-    });
-    if (!registration) throw new BadRequestException('The member does not have an active registration for this event.');
-    const existing = await this.prisma.eventAttendance.findUnique({
-      where: { eventId_memberId: { eventId, memberId: dto.memberId } },
-    });
-    if (existing) throw new ConflictException('Attendance has already been recorded.');
     return this.prisma.$transaction(async (tx) => {
+      // Serialize check-ins for the same event before validating and writing attendance.
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Event" WHERE "id" = ${eventId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+      const event = await tx.event.findFirst({ where: { id: eventId, organizationId } });
+      if (!event) throw new NotFoundException('Event or activity not found.');
+      if (event.status === EventStatus.CANCELLED) {
+        throw new BadRequestException('Attendance cannot be recorded for a cancelled event.');
+      }
+      const registration = await tx.eventRegistration.findFirst({
+        where: {
+          organizationId,
+          eventId,
+          memberId: dto.memberId,
+          status: EventRegistrationStatus.REGISTERED,
+        },
+      });
+      if (!registration) {
+        throw new BadRequestException('The member does not have an active registration for this event.');
+      }
+      const existing = await tx.eventAttendance.findUnique({
+        where: { eventId_memberId: { eventId, memberId: dto.memberId } },
+      });
+      if (existing) throw new ConflictException('Attendance has already been recorded.');
+
       const attendance = await tx.eventAttendance.create({
         data: {
-          organizationId, eventId, memberId: dto.memberId,
-          checkedInBy: actorUserId, method: AttendanceMethod.MANUAL, notes: dto.notes?.trim() || null,
+          organizationId,
+          eventId,
+          memberId: dto.memberId,
+          checkedInBy: actorUserId,
+          method: AttendanceMethod.MANUAL,
+          notes: dto.notes?.trim() || null,
         },
         include: {
-          member: { select: { id: true, memberNumber: true, user: { select: { firstName: true, lastName: true } } } },
+          member: {
+            select: {
+              id: true,
+              memberNumber: true,
+              user: { select: { firstName: true, lastName: true } },
+            },
+          },
         },
       });
       await tx.auditLog.create({
         data: {
-          organizationId, actorUserId, action: 'OTHER', entityType: 'EventAttendance',
-          entityId: attendance.id, newValue: { eventId, memberId: dto.memberId, method: AttendanceMethod.MANUAL },
+          organizationId,
+          actorUserId,
+          action: 'OTHER',
+          entityType: 'EventAttendance',
+          entityId: attendance.id,
+          newValue: { eventId, memberId: dto.memberId, method: AttendanceMethod.MANUAL },
         },
       });
       return attendance;
-    });
+    }, { isolationLevel: 'Serializable' });
   }
 
   async findAttendance(organizationId: string, eventId: string) {
