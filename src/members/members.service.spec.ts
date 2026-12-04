@@ -181,4 +181,48 @@ describe('MembersService', () => {
     compareSpy.mockRestore();
   });
 
+  it('does not allow administrative activation when registration activation is complete but the user is inactive', async () => {
+    prisma.member.findFirst.mockResolvedValue({
+      id: 'member-4',
+      organizationId: 'organization-1',
+      memberNumber: 'KUHRSA-STD-0004',
+      status: MemberStatus.PENDING,
+      source: MemberSource.REGISTRATION,
+      activationStatus: MemberActivationStatus.COMPLETED,
+      user: {
+        id: 'user-4',
+        status: UserStatus.INACTIVE,
+        isSystemOwner: false,
+      },
+    });
+
+    await expect(
+      service.activate('member-4', 'organization-1', 'admin-1'),
+    ).rejects.toThrow(ConflictException);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('does not allow administrative activation when the user is active but registration activation is incomplete', async () => {
+    prisma.member.findFirst.mockResolvedValue({
+      id: 'member-5',
+      organizationId: 'organization-1',
+      memberNumber: 'KUHRSA-STD-0005',
+      status: MemberStatus.PENDING,
+      source: MemberSource.REGISTRATION,
+      activationStatus: MemberActivationStatus.PENDING,
+      user: {
+        id: 'user-5',
+        status: UserStatus.ACTIVE,
+        isSystemOwner: false,
+      },
+    });
+
+    await expect(
+      service.approve('member-5', 'organization-1', 'admin-1'),
+    ).rejects.toThrow(ConflictException);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
 });
