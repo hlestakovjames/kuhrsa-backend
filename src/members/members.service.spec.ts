@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   MemberActivationStatus,
@@ -15,6 +16,7 @@ describe('MembersService', () => {
   let service: MembersService;
   let prisma: {
     member: { findFirst: jest.Mock };
+    memberActivation: { findMany: jest.Mock };
     $transaction: jest.Mock;
   };
 
@@ -22,6 +24,9 @@ describe('MembersService', () => {
     prisma = {
       member: {
         findFirst: jest.fn(),
+      },
+      memberActivation: {
+        findMany: jest.fn(),
       },
       $transaction: jest.fn(),
     };
@@ -143,4 +148,37 @@ describe('MembersService', () => {
     );
     expect(tx.auditLog.create).toHaveBeenCalled();
   });
+  it('does not allow public registration records to use the legacy activation-token endpoint', async () => {
+    const compareSpy = jest.spyOn(bcrypt, 'compare').mockResolvedValue(true);
+
+    prisma.memberActivation.findMany.mockResolvedValue([
+      {
+        id: 'activation-1',
+        tokenHash: 'stored-hash',
+        member: {
+          id: 'member-registration-1',
+          organizationId: 'organization-1',
+          memberNumber: 'KUHRSA-STD-0004',
+          source: MemberSource.REGISTRATION,
+          activationStatus: MemberActivationStatus.PENDING,
+          user: {
+            id: 'user-registration-1',
+            status: UserStatus.INACTIVE,
+          },
+        },
+      },
+    ]);
+
+    await expect(
+      service.activateByToken('legacy-token', 'StrongPassword123!'),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'ACTIVATION_NOT_AVAILABLE',
+      }),
+    });
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    compareSpy.mockRestore();
+  });
+
 });
