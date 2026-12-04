@@ -83,11 +83,22 @@ describe('AuthService', () => {
       source: 'REGISTRATION',
       activationStatus: 'PENDING',
     };
+    const now = new Date();
+    const membershipStartYear =
+      now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
     const createdPeriod = {
       id: 'period-1',
-      membershipYear: '2026/2027',
-      startsAt: new Date(2026, 8, 1),
-      endsAt: new Date(2027, 7, 31, 23, 59, 59, 999),
+      membershipYear: `${membershipStartYear}/${membershipStartYear + 1}`,
+      startsAt: new Date(membershipStartYear, 8, 1),
+      endsAt: new Date(
+        membershipStartYear + 1,
+        7,
+        31,
+        23,
+        59,
+        59,
+        999,
+      ),
       status: 'PENDING',
     };
 
