@@ -146,9 +146,9 @@ export class CreateMemberDto {
    * Legacy records may not have email or phone.
    */
 
-  @IsOptional()
   @IsEmail()
-  email?: string;
+  @IsNotEmpty()
+  email!: string;
 
   @IsOptional()
   @IsString()
