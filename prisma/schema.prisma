@@ -686,9 +686,9 @@ model EventRegistration {
   member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
   attendance   EventAttendance?
 
-  @@unique([eventId, memberId])
   @@index([organizationId, status, registeredAt])
-  @@index([memberId, status])
+  @@index([eventId, memberId, status, registeredAt])
+  @@index([memberId, status, registeredAt])
 }
 
 model EventAttendance {
@@ -696,6 +696,7 @@ model EventAttendance {
   organizationId String
   eventId        String
   memberId       String
+  registrationId String @unique
   checkedInAt    DateTime @default(now())
   method         AttendanceMethod @default(MANUAL)
   checkedInBy    String?
@@ -705,10 +706,10 @@ model EventAttendance {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   event        Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
   member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  registration EventRegistration @relation(fields: [eventId, memberId], references: [eventId, memberId], onDelete: Cascade)
+  registration EventRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
 
-  @@unique([eventId, memberId])
   @@index([organizationId, checkedInAt])
+  @@index([eventId, memberId])
 }
 
 model Position {
