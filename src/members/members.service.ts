@@ -1638,6 +1638,7 @@ export class MembersService {
      * initial settlement and account activation requirements.
      */
     if (
+      status === 'ACTIVE' &&
       existingMember.source === MemberSource.REGISTRATION &&
       (existingMember.activationStatus !== MemberActivationStatus.COMPLETED ||
         existingMember.user?.status !== UserStatus.ACTIVE)
