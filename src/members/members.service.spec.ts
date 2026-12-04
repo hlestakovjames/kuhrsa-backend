@@ -97,6 +97,84 @@ describe('MembersService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it('does not allow manual-entry membership approval before account activation', async () => {
+    prisma.member.findFirst.mockResolvedValue({
+      id: 'member-manual-pending',
+      organizationId: 'organization-1',
+      memberNumber: 'KUHRSA-STD-0010',
+      status: MemberStatus.PENDING,
+      source: MemberSource.MANUAL_ENTRY,
+      activationStatus: MemberActivationStatus.PENDING,
+      user: {
+        id: 'user-manual-pending',
+        status: UserStatus.INACTIVE,
+        isSystemOwner: false,
+      },
+    });
+
+    await expect(
+      service.approve('member-manual-pending', 'organization-1', 'admin-1'),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'MANUAL_ENTRY_ACCOUNT_ACTIVATION_REQUIRED',
+      }),
+    });
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('allows manual-entry membership approval after account activation is complete', async () => {
+    const approvedMember = {
+      id: 'member-manual-ready',
+      organizationId: 'organization-1',
+      category: 'STUDENT',
+      constitutionalCategory: 'ORDINARY',
+      goodStandingStatus: 'GOOD_STANDING',
+      financialStatus: 'NOT_ASSESSED',
+      disciplinaryStatus: 'NONE',
+      memberNumber: 'KUHRSA-STD-0011',
+      status: MemberStatus.ACTIVE,
+      source: MemberSource.MANUAL_ENTRY,
+      activationStatus: MemberActivationStatus.COMPLETED,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      organization: null,
+      user: {
+        id: 'user-manual-ready',
+        firstName: 'Manual',
+        middleName: null,
+        lastName: 'Member',
+        email: 'manual-ready@example.test',
+        status: UserStatus.ACTIVE,
+        isSystemOwner: false,
+      },
+    };
+    prisma.member.findFirst.mockResolvedValue({
+      ...approvedMember,
+      status: MemberStatus.PENDING,
+    });
+    const tx = {
+      member: { update: jest.fn().mockResolvedValue(approvedMember) },
+      auditLog: { create: jest.fn().mockResolvedValue({}) },
+    };
+    prisma.$transaction.mockImplementation((callback) => callback(tx));
+
+    const result = await service.approve(
+      'member-manual-ready',
+      'organization-1',
+      'admin-1',
+    );
+
+    expect(tx.member.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'member-manual-ready' },
+        data: { status: 'ACTIVE' },
+      }),
+    );
+    expect(tx.auditLog.create).toHaveBeenCalled();
+    expect(result.status).toBe(MemberStatus.ACTIVE);
+  });
+
   it('still allows a registration to be suspended before activation', async () => {
     prisma.member.findFirst.mockResolvedValue({
       id: 'member-3',
