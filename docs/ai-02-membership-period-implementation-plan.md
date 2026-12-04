@@ -63,6 +63,8 @@ It has no explicit historical-import provenance/evidence fields and no relation 
 
 **AI-02 ownership:** Yes, subject to coordinated schema rollout.
 
+**Implementation status (2026-12-04):** Initial application-layer enforcement and regression tests have been committed on the AI-02 draft branch. Migration rows now reject missing/malformed email; importRow repeats the check defensively; member creation DTO requires email; member updates cannot clear email and require remediation when an existing legacy record has no valid email. Public registration already required email and login behavior was not changed. The Prisma Member.email and MigrationBatchRow.email columns remain nullable intentionally pending a legacy-data inventory/remediation and separately approved schema migration. CI/test execution remains to be verified.
+
 1. Require a syntactically valid email in migration row validation. Missing and malformed email receive distinct actionable row errors.
 2. Require email in all member-creation DTOs/services, including manual entry, and preserve email normalization.
 3. Ensure migration never creates a Member without a valid email or a linked User account under the approved account-creation flow.
