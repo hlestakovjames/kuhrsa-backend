@@ -1309,6 +1309,8 @@ export class MigrationsService {
 
     const position = this.toStringValue(row.position);
 
+    const rawEmail = this.toStringValue(row.email);
+
     const email = this.toEmail(row.email);
 
     const phone = this.normalizePhone(this.toStringValue(row.phone));
