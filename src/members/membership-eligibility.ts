@@ -182,15 +182,20 @@ export function evaluateMembershipEligibility(
       }
     }
 
-    if (input.purpose === 'VOTE' || input.purpose === 'ELECTIVE_CANDIDACY') {
-      if (member.category !== 'STUDENT') {
-        addReason(reasons, 'CATEGORY_NOT_ELIGIBLE');
-      } else if (member.studentEntitlement === 'UNVERIFIED' ||
-                 member.studentEntitlement === 'NOT_APPLICABLE') {
+    if (member.category === 'STUDENT') {
+      if (member.studentEntitlement === 'UNVERIFIED' ||
+          member.studentEntitlement === 'NOT_APPLICABLE') {
         addReason(reasons, 'STUDENT_DURATION_UNVERIFIED');
       } else if (member.studentEntitlement === 'LIMIT_REACHED') {
         addReason(reasons, 'STUDENT_MEMBERSHIP_LIMIT_REACHED');
       }
+    }
+
+    if (
+      (input.purpose === 'VOTE' || input.purpose === 'ELECTIVE_CANDIDACY') &&
+      member.category !== 'STUDENT'
+    ) {
+      addReason(reasons, 'CATEGORY_NOT_ELIGIBLE');
     }
 
     if (member.category === 'ALUMNI' &&
