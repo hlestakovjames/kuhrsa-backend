@@ -269,17 +269,39 @@ export class EventsService {
     }, { isolationLevel: 'Serializable' });
   }
 
-  async cancelRegistration(organizationId: string, memberId: string, eventId: string) {
-    const registration = await this.prisma.eventRegistration.findFirst({
-      where: { organizationId, eventId, memberId, status: EventRegistrationStatus.REGISTERED },
-    });
-    if (!registration) throw new NotFoundException('Active event registration not found.');
-    if (await this.prisma.eventAttendance.findUnique({
-      where: { eventId_memberId: { eventId, memberId } },
-    })) throw new BadRequestException('A checked-in registration cannot be cancelled.');
-    return this.prisma.eventRegistration.update({
-      where: { id: registration.id },
-      data: { status: EventRegistrationStatus.CANCELLED, cancelledAt: new Date() },
+  async cancelRegistration(
+    organizationId: string,
+    actorUserId: string,
+    memberId: string,
+    eventId: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Event" WHERE "id" = ${eventId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+      const registration = await tx.eventRegistration.findFirst({
+        where: { organizationId, eventId, memberId, status: EventRegistrationStatus.REGISTERED },
+      });
+      if (!registration) throw new NotFoundException('Active event registration not found.');
+      if (await tx.eventAttendance.findUnique({
+        where: { eventId_memberId: { eventId, memberId } },
+      })) throw new BadRequestException('A checked-in registration cannot be cancelled.');
+
+      const cancelled = await tx.eventRegistration.update({
+        where: { id: registration.id },
+        data: { status: EventRegistrationStatus.CANCELLED, cancelledAt: new Date() },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId,
+          action: 'UPDATE',
+          entityType: 'EventRegistration',
+          entityId: registration.id,
+          oldValue: { status: EventRegistrationStatus.REGISTERED },
+          newValue: { status: EventRegistrationStatus.CANCELLED },
+          reason: 'Member cancelled their event registration.',
+        },
+      });
+      return cancelled;
     });
   }
 
