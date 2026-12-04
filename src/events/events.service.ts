@@ -253,10 +253,10 @@ export class EventsService {
 
       const member = await tx.member.findFirst({ where: { id: memberId, organizationId } });
       if (!member || member.status !== 'ACTIVE') throw new BadRequestException('Only active members can register for events.');
-      const existing = await tx.eventRegistration.findUnique({
-        where: { eventId_memberId: { eventId, memberId } },
+      const activeRegistration = await tx.eventRegistration.findFirst({
+        where: { organizationId, eventId, memberId, status: EventRegistrationStatus.REGISTERED },
       });
-      if (existing?.status === EventRegistrationStatus.REGISTERED) {
+      if (activeRegistration) {
         throw new ConflictException('You are already registered for this event.');
       }
       const count = await tx.eventRegistration.count({
@@ -264,13 +264,7 @@ export class EventsService {
       });
       if (event.capacity !== null && count >= event.capacity) throw new ConflictException('This event has reached its registration capacity.');
 
-      if (existing) {
-        return tx.eventRegistration.update({
-          where: { id: existing.id },
-          data: { status: EventRegistrationStatus.REGISTERED, registeredAt: now, cancelledAt: null },
-          include: { event: true },
-        });
-      }
+      // A re-registration is a new attempt; never reactivate or overwrite a cancelled record.
       return tx.eventRegistration.create({
         data: { organizationId, eventId, memberId },
         include: { event: true },
@@ -291,7 +285,7 @@ export class EventsService {
       });
       if (!registration) throw new NotFoundException('Active event registration not found.');
       if (await tx.eventAttendance.findUnique({
-        where: { eventId_memberId: { eventId, memberId } },
+        where: { registrationId: registration.id },
       })) throw new BadRequestException('A checked-in registration cannot be cancelled.');
 
       const cancelled = await tx.eventRegistration.update({
@@ -344,7 +338,7 @@ export class EventsService {
         throw new BadRequestException('The member does not have an active registration for this event.');
       }
       const existing = await tx.eventAttendance.findUnique({
-        where: { eventId_memberId: { eventId, memberId: dto.memberId } },
+        where: { registrationId: registration.id },
       });
       if (existing) throw new ConflictException('Attendance has already been recorded.');
 
@@ -353,6 +347,7 @@ export class EventsService {
           organizationId,
           eventId,
           memberId: dto.memberId,
+          registrationId: registration.id,
           checkedInBy: actorUserId,
           method: AttendanceMethod.MANUAL,
           notes: dto.notes?.trim() || null,
