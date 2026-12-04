@@ -28,7 +28,7 @@ describe('MigrationsService mandatory member email validation', () => {
   });
 
   it('rejects a migration row with no email address', async () => {
-    const result = await (service as any).validateRow(
+    const result = await service['validateRow'](
       {
         category: MemberCategory.STUDENT,
         first_name: 'Test',
