@@ -12,6 +12,11 @@ import { MemberNumberService } from './member-number.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 
+jest.mock('bcrypt', () => ({
+  compare: jest.fn(),
+  hash: jest.fn(),
+}));
+
 describe('MembersService', () => {
   let service: MembersService;
   let prisma: {
@@ -21,6 +26,7 @@ describe('MembersService', () => {
   };
 
   beforeEach(async () => {
+    jest.clearAllMocks();
     prisma = {
       member: {
         findFirst: jest.fn(),
@@ -230,7 +236,7 @@ describe('MembersService', () => {
     expect(tx.auditLog.create).toHaveBeenCalled();
   });
   it('does not allow public registration records to use the legacy activation-token endpoint', async () => {
-    const compareSpy = jest.spyOn(bcrypt, 'compare').mockResolvedValue(true);
+    (bcrypt.compare as jest.Mock).mockResolvedValue(true);
 
     prisma.memberActivation.findMany.mockResolvedValue([
       {
@@ -259,7 +265,6 @@ describe('MembersService', () => {
     });
 
     expect(prisma.$transaction).not.toHaveBeenCalled();
-    compareSpy.mockRestore();
   });
 
   it('does not allow administrative activation when registration activation is complete but the user is inactive', async () => {
@@ -307,8 +312,8 @@ describe('MembersService', () => {
   });
 
   it('preserves the manual-entry activation flow and consumes its token', async () => {
-    const compareSpy = jest.spyOn(bcrypt, 'compare').mockResolvedValue(true);
-    const hashSpy = jest.spyOn(bcrypt, 'hash').mockResolvedValue('new-password-hash');
+    (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+    (bcrypt.hash as jest.Mock).mockResolvedValue('new-password-hash');
 
     const member = {
       id: 'member-manual-1',
@@ -384,8 +389,6 @@ describe('MembersService', () => {
     expect(tx.auditLog.create).toHaveBeenCalled();
     expect(result.message).toBe('Membership activation completed successfully.');
 
-    compareSpy.mockRestore();
-    hashSpy.mockRestore();
   });
 
 });
