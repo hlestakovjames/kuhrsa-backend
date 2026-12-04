@@ -78,3 +78,14 @@ Once the Project Owner confirms D-01 to D-06:
 - It does not alter the approved student/alumni/lecturer eligibility policy, annual fee policy or September–August membership cycle.
 - It does not authorize a payment waiver or any bypass of Finance verification.
 - No merge, deployment or production migration is requested.
+
+
+## Project Owner decision and implementation update
+
+- **D-01 — APPROVED:** Administrator-created manual-entry members receive a current membership period at creation.
+- **Implementation:** `MembersService.create()` now creates the current September–August `MembershipPeriod` with status `PENDING` only when the source is `MANUAL_ENTRY`.
+- The period is created in the same database transaction as the member record, so a failed period write rolls back manual member creation.
+- This does not activate the member, account, or period; it does not mark any Finance obligation as settled and does not bypass the Finance-backed activation workflow.
+- Public registration continues to create its own pending period in `AuthService`; migration import continues to create its own pending period in `MigrationsService`. Those paths are not duplicated by this change.
+- **Not decided by D-01:** account-activation versus membership-approval ordering, activation-period finalization, account-less imported-member handling, historical migration periods, and migration exceptions remain open under D-02–D-06.
+- **Validation status:** implementation committed to the existing AI-02 draft branch. Automated test execution has not yet been verified; do not treat this change as CI-passed or production-ready.
