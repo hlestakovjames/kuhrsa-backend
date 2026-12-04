@@ -38,7 +38,10 @@ describe('MembersService', () => {
         { provide: MemberNumberService, useValue: {} },
         {
           provide: NotificationsService,
-          useValue: { sendMemberWelcome: jest.fn() },
+          useValue: {
+            sendMemberWelcome: jest.fn(),
+            notifyMemberAccountActivated: jest.fn().mockResolvedValue(undefined),
+          },
         },
       ],
     }).compile();
@@ -223,6 +226,88 @@ describe('MembersService', () => {
     ).rejects.toThrow(ConflictException);
 
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('preserves the manual-entry activation flow and consumes its token', async () => {
+    const compareSpy = jest.spyOn(bcrypt, 'compare').mockResolvedValue(true);
+    const hashSpy = jest.spyOn(bcrypt, 'hash').mockResolvedValue('new-password-hash');
+
+    const member = {
+      id: 'member-manual-1',
+      organizationId: 'organization-1',
+      memberNumber: 'KUHRSA-STD-0099',
+      category: 'STUDENT',
+      constitutionalCategory: 'ORDINARY',
+      goodStandingStatus: 'GOOD_STANDING',
+      financialStatus: 'NOT_ASSESSED',
+      disciplinaryStatus: 'NONE',
+      status: MemberStatus.PENDING,
+      source: MemberSource.MANUAL_ENTRY,
+      activationStatus: MemberActivationStatus.PENDING,
+      user: {
+        id: 'user-manual-1',
+        status: UserStatus.INACTIVE,
+        firstName: 'Manual',
+        lastName: 'Member',
+        email: 'manual@example.test',
+      },
+      organization: null,
+    };
+    const activatedMember = {
+      ...member,
+      activationStatus: MemberActivationStatus.COMPLETED,
+      user: {
+        ...member.user,
+        status: UserStatus.ACTIVE,
+      },
+    };
+    const tx = {
+      user: { update: jest.fn().mockResolvedValue(activatedMember.user) },
+      member: { update: jest.fn().mockResolvedValue(activatedMember) },
+      memberActivation: { update: jest.fn().mockResolvedValue({}) },
+      auditLog: { create: jest.fn().mockResolvedValue({}) },
+    };
+
+    prisma.memberActivation.findMany.mockResolvedValue([
+      {
+        id: 'activation-manual-1',
+        tokenHash: 'stored-hash',
+        member,
+      },
+    ]);
+    prisma.$transaction.mockImplementation((callback) => callback(tx));
+
+    const result = await service.activateByToken(
+      'manual-entry-token',
+      'StrongPassword123!',
+    );
+
+    expect(tx.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'user-manual-1' },
+        data: {
+          passwordHash: 'new-password-hash',
+          status: UserStatus.ACTIVE,
+        },
+      }),
+    );
+    expect(tx.member.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'member-manual-1' },
+        data: { activationStatus: MemberActivationStatus.COMPLETED },
+      }),
+    );
+    expect(tx.memberActivation.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'activation-manual-1' },
+        data: expect.objectContaining({ usedAt: expect.any(Date) }),
+      }),
+    );
+    expect(tx.auditLog.create).toHaveBeenCalled();
+    expect(result.message).toBe('Membership activation completed successfully.');
+
+    compareSpy.mockRestore();
+    hashSpy.mockRestore();
   });
 
 });
