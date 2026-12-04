@@ -24,8 +24,24 @@ export class EventsController {
   constructor(private readonly eventsService: EventsService) {}
 
   @Get('discover')
-  discover(@Request() req: AuthenticatedRequest, @Query('kind') kind?: EventKind) {
-    return this.eventsService.findPublished(req.user.organizationId, kind);
+  discover(@Request() req: AuthenticatedRequest, @Query('kind') kind?: string) {
+    return this.eventsService.findPublished(req.user.organizationId, this.parseKind(kind));
+  }
+
+  private parseKind(value?: string): EventKind | undefined {
+    if (value === undefined) return undefined;
+    if (!Object.values(EventKind).includes(value as EventKind)) {
+      throw new BadRequestException('Invalid event kind filter.');
+    }
+    return value as EventKind;
+  }
+
+  private parseStatus(value?: string): EventStatus | undefined {
+    if (value === undefined) return undefined;
+    if (!Object.values(EventStatus).includes(value as EventStatus)) {
+      throw new BadRequestException('Invalid event status filter.');
+    }
+    return value as EventStatus;
   }
 
   @Get('member/registrations')
@@ -47,7 +63,12 @@ export class EventsController {
     if (!req.user.member?.id) {
       throw new BadRequestException('A linked member profile is required to cancel event registration.');
     }
-    return this.eventsService.cancelRegistration(req.user.organizationId, req.user.member.id, id);
+    return this.eventsService.cancelRegistration(
+      req.user.organizationId,
+      req.user.id,
+      req.user.member.id,
+      id,
+    );
   }
 
   @Get()
@@ -55,10 +76,13 @@ export class EventsController {
   @Permissions('events.events.view')
   findAll(
     @Request() req: AuthenticatedRequest,
-    @Query('kind') kind?: EventKind,
-    @Query('status') status?: EventStatus,
+    @Query('kind') kind?: string,
+    @Query('status') status?: string,
   ) {
-    return this.eventsService.findAll(req.user.organizationId, { kind, status });
+    return this.eventsService.findAll(req.user.organizationId, {
+      kind: this.parseKind(kind),
+      status: this.parseStatus(status),
+    });
   }
 
   @Get('venues')
