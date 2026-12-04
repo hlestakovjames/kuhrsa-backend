@@ -52,4 +52,53 @@ describe('EventsService', () => {
 
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
+  it('records manual attendance for an active registration and writes an audit record', async () => {
+    const attendance = { id: 'attendance-1', eventId: 'event-1', memberId: 'member-1' };
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'event-1' }]),
+      event: { findFirst: jest.fn().mockResolvedValue({ id: 'event-1', status: 'PUBLISHED' }) },
+      eventRegistration: { findFirst: jest.fn().mockResolvedValue({ id: 'registration-1' }) },
+      eventAttendance: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue(attendance),
+      },
+      auditLog: { create: jest.fn().mockResolvedValue({ id: 'audit-1' }) },
+    };
+    prisma.$transaction.mockImplementation(async (callback: (client: typeof tx) => unknown) => callback(tx));
+
+    await expect(service.checkIn('org-1', 'admin-1', 'event-1', { memberId: 'member-1' }))
+      .resolves.toEqual(attendance);
+
+    expect(tx.eventAttendance.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        organizationId: 'org-1',
+        eventId: 'event-1',
+        memberId: 'member-1',
+        checkedInBy: 'admin-1',
+        method: 'MANUAL',
+      }),
+    }));
+    expect(tx.auditLog.create).toHaveBeenCalled();
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
+  });
+
+  it('rejects a duplicate attendance record without creating another check-in', async () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'event-1' }]),
+      event: { findFirst: jest.fn().mockResolvedValue({ id: 'event-1', status: 'PUBLISHED' }) },
+      eventRegistration: { findFirst: jest.fn().mockResolvedValue({ id: 'registration-1' }) },
+      eventAttendance: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'existing-attendance' }),
+        create: jest.fn(),
+      },
+      auditLog: { create: jest.fn() },
+    };
+    prisma.$transaction.mockImplementation(async (callback: (client: typeof tx) => unknown) => callback(tx));
+
+    await expect(service.checkIn('org-1', 'admin-1', 'event-1', { memberId: 'member-1' }))
+      .rejects.toThrow('Attendance has already been recorded.');
+    expect(tx.eventAttendance.create).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
+  });
+
 });
