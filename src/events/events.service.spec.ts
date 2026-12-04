@@ -72,6 +72,71 @@ describe('EventsService', () => {
     expect(result[1].status).toBe('CANCELLED');
   });
 
+  it('creates a new registration after cancellation instead of overwriting the cancelled attempt', async () => {
+    const created = { id: 'registration-new', status: 'REGISTERED' };
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'event-1' }]),
+      event: { findFirst: jest.fn().mockResolvedValue({
+        id: 'event-1',
+        status: 'PUBLISHED',
+        startsAt: new Date('2027-01-10T10:00:00.000Z'),
+        registrationOpensAt: null,
+        registrationClosesAt: null,
+        capacity: 20,
+      }) },
+      member: { findFirst: jest.fn().mockResolvedValue({ id: 'member-1', status: 'ACTIVE' }) },
+      eventRegistration: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        count: jest.fn().mockResolvedValue(1),
+        create: jest.fn().mockResolvedValue(created),
+        update: jest.fn(),
+      },
+    };
+    prisma.$transaction.mockImplementation(async (callback: (client: typeof tx) => unknown) => callback(tx));
+
+    await expect(service.register('org-1', 'member-1', 'event-1')).resolves.toEqual(created);
+
+    expect(tx.eventRegistration.findFirst).toHaveBeenCalledWith({
+      where: {
+        organizationId: 'org-1',
+        eventId: 'event-1',
+        memberId: 'member-1',
+        status: 'REGISTERED',
+      },
+    });
+    expect(tx.eventRegistration.create).toHaveBeenCalledWith({
+      data: { organizationId: 'org-1', eventId: 'event-1', memberId: 'member-1' },
+      include: { event: true },
+    });
+    expect(tx.eventRegistration.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a second active registration for the same member and event', async () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'event-1' }]),
+      event: { findFirst: jest.fn().mockResolvedValue({
+        id: 'event-1',
+        status: 'PUBLISHED',
+        startsAt: new Date('2027-01-10T10:00:00.000Z'),
+        registrationOpensAt: null,
+        registrationClosesAt: null,
+        capacity: 20,
+      }) },
+      member: { findFirst: jest.fn().mockResolvedValue({ id: 'member-1', status: 'ACTIVE' }) },
+      eventRegistration: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'registration-active', status: 'REGISTERED' }),
+        count: jest.fn(),
+        create: jest.fn(),
+      },
+    };
+    prisma.$transaction.mockImplementation(async (callback: (client: typeof tx) => unknown) => callback(tx));
+
+    await expect(service.register('org-1', 'member-1', 'event-1'))
+      .rejects.toThrow('You are already registered for this event.');
+    expect(tx.eventRegistration.create).not.toHaveBeenCalled();
+    expect(tx.eventRegistration.count).not.toHaveBeenCalled();
+  });
+
   it('records manual attendance for an active registration and writes an audit record', async () => {
     const attendance = { id: 'attendance-1', eventId: 'event-1', memberId: 'member-1' };
     const tx = {
@@ -94,6 +159,7 @@ describe('EventsService', () => {
         organizationId: 'org-1',
         eventId: 'event-1',
         memberId: 'member-1',
+        registrationId: 'registration-1',
         checkedInBy: 'admin-1',
         method: 'MANUAL',
       }),
