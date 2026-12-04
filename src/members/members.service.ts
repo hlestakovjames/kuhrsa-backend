@@ -581,6 +581,18 @@ export class MembersService {
       });
     }
 
+    if (
+      dto.email !== undefined &&
+      existingMember.user &&
+      effectiveEmail !== existingMember.user.email.trim().toLowerCase()
+    ) {
+      throw new ConflictException({
+        code: 'MEMBER_EMAIL_CHANGE_REQUIRES_ACCOUNT_FLOW',
+        message:
+          'A linked member email must be changed through the account email-change and verification process.',
+      });
+    }
+
     const email = dto.email !== undefined ? effectiveEmail : undefined;
 
     if (registrationNumber !== undefined && registrationNumber !== null) {
