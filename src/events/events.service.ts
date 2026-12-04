@@ -74,7 +74,13 @@ export class EventsService {
       },
       include: {
         venue: true,
-        _count: { select: { registrations: true } },
+        _count: {
+          select: {
+            registrations: {
+              where: { status: EventRegistrationStatus.REGISTERED },
+            },
+          },
+        },
       },
       orderBy: { startsAt: 'asc' },
     });
