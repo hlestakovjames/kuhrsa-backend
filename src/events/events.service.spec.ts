@@ -154,6 +154,7 @@ describe('EventsService', () => {
     await expect(service.checkIn('org-1', 'admin-1', 'event-1', { memberId: 'member-1' }))
       .resolves.toEqual(attendance);
 
+    expect(tx.eventAttendance.findUnique).toHaveBeenCalledWith({ where: { registrationId: 'registration-1' } });
     expect(tx.eventAttendance.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         organizationId: 'org-1',
