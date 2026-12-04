@@ -203,3 +203,28 @@ The inspected migration path currently permits rows without an email to create a
 ### Scope and guardrails
 
 This requirement applies consistently to all member categories and all member-creation sources. It does not authorize automatic account linking, automatic email verification, membership activation, or Finance bypass. AI-01 must confirm the shared email-verification and account-linking contract before implementation of shared authentication behavior.
+
+
+## D-05 — Historical membership periods in migration
+
+**Status:** APPROVED by Project Owner (2026-12-04).
+
+The migration capability must support importing historical membership periods when reliable supporting records are available.
+
+### Binding requirements
+
+1. Import historical periods with their actual recorded start/end dates and membership year; do not fabricate or infer unsupported dates.
+2. Preserve the source evidence and provenance for each imported period, including the migration batch/row and any supplied reference or verification metadata supported by the existing migration model.
+3. Historical period status must reflect verified source evidence and the approved migration mapping. Presence in an old register alone is not proof of active or paid membership.
+4. Do not mark a historical period ACTIVE or financially settled solely because it was imported. Financial settlement remains subject to Finance reconciliation and authoritative Finance records.
+5. Validate date ranges, overlapping/duplicate periods, member identity, and organization boundaries. Reject or quarantine ambiguous/conflicting rows with actionable errors rather than silently overwriting records.
+6. Historical import must be idempotent and auditable, with safe retry behavior and no duplicate period creation.
+7. Current-period activation continues to follow D-03. Importing historical periods does not activate the current period or bypass eligibility, verification, approval, or Finance authorization.
+
+### Login identifier clarification
+
+The Project Owner clarified that KUHRSA login supports **either email address or registration number**. This does not make the email address optional: every member record must still have a valid email address. The login identifier may be either of the two supported identifiers, while email remains mandatory for the member record and required account/email-verification workflows.
+
+### Implementation status
+
+This is an approved requirement, not yet a claim that historical-period import is implemented. AI-02 must inspect the existing migration schema and period constraints before proposing the smallest safe schema/service/API changes. No production migration or data change is authorized by this decision alone.
