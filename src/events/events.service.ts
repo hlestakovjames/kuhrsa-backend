@@ -316,9 +316,10 @@ export class EventsService {
 
   async findMyRegistrations(organizationId: string, memberId: string) {
     return this.prisma.eventRegistration.findMany({
-      where: { organizationId, memberId, status: EventRegistrationStatus.REGISTERED },
+      // Keep cancelled registrations visible to the member; status changes must not hide the record.
+      where: { organizationId, memberId },
       include: { event: { include: { venue: true } }, attendance: true },
-      orderBy: { registeredAt: 'desc' },
+      orderBy: [{ registeredAt: 'desc' }, { createdAt: 'desc' }],
     });
   }
 
