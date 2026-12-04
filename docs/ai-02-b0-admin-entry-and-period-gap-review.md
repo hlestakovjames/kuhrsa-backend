@@ -89,3 +89,49 @@ Once the Project Owner confirms D-01 to D-06:
 - Public registration continues to create its own pending period in `AuthService`; migration import continues to create its own pending period in `MigrationsService`. Those paths are not duplicated by this change.
 - **Not decided by D-01:** account-activation versus membership-approval ordering, activation-period finalization, account-less imported-member handling, historical migration periods, and migration exceptions remain open under D-02–D-06.
 - **Validation status:** implementation committed to the existing AI-02 draft branch. Automated test execution has not yet been verified; do not treat this change as CI-passed or production-ready.
+
+
+## D-02 — Manual-entry account activation and membership approval
+
+**Status:** Recommendation submitted; Project Owner decision pending.
+
+### Source-verified current behavior
+
+- Manual-entry creation produces an inactive User, a pending Member, a pending activation status, a one-time activation token, and (following D-01) a pending current MembershipPeriod.
+- Successful token activation sets the User to ACTIVE, sets Member.activationStatus to COMPLETED, consumes the token, and writes an audit record.
+- Token activation does not set Member.status to ACTIVE or MembershipPeriod.status to ACTIVE.
+- The separate `approve()` / `activate()` path changes Member.status. The current registration-specific guard does not apply to MANUAL_ENTRY, so an administrator can currently approve a manual-entry member before account activation.
+- Neither account activation nor the ordinary approval path, as currently inspected, establishes Finance settlement or activates the MembershipPeriod.
+
+### AI-02 recommendation
+
+Require the linked account activation stage to complete before an ordinary manual-entry membership approval can proceed. The recommended sequence is:
+
+1. Administrator creates the member; User, Member, and MembershipPeriod remain pending as applicable.
+2. Member completes the one-time account activation flow; User becomes ACTIVE and Member.activationStatus becomes COMPLETED. Membership remains pending.
+3. The system evaluates the relevant membership eligibility requirements and obtains authoritative Finance settlement/activation authorization when required by the agreed AI-02/AI-03 contract.
+4. An authorized membership approval/finalization action changes Member.status and MembershipPeriod.status only through the approved lifecycle protocol, transactionally and with an audit record.
+5. If account activation is incomplete, expired, or unavailable (for example, an imported record without a linked account), the membership must remain pending. A separately approved account-linking or migration procedure may resolve the missing account; it must not silently bypass the gate.
+
+### Why this is recommended
+
+- Prevents approving a membership whose member cannot yet securely access the account.
+- Preserves the distinction between account credentials, member approval, membership-period validity, and financial settlement.
+- Aligns the manual-entry lifecycle with the existing two-stage token activation model.
+- Avoids treating an admin approval action as a substitute for Finance settlement or activation authorization.
+
+### Required safeguards if approved
+
+- Apply the precondition only to the relevant manual-entry/member sources; do not accidentally change public registration's separate Finance-gated flow or System Owner protections.
+- Keep suspension and other restrictive actions available even when activation is incomplete.
+- Use an explicit, stable error code when approval is attempted too early.
+- Revalidate state inside the approval transaction to reduce race conditions.
+- Do not activate the MembershipPeriod in this D-02 change; period activation authority remains D-03.
+- Add regression tests for approval before/after account activation, expired/consumed tokens, missing linked User, Finance authorization pending/failed, suspension, and retry behavior.
+- Do not infer a Finance waiver or migration exception.
+
+### Project Owner decision required
+
+Should AI-02 enforce the recommended order — **account activation must be completed before manual-entry membership approval** — while keeping membership-period activation as a separate D-03 decision?
+
+No runtime behavior is changed by this recommendation.
