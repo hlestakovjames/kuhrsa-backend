@@ -1631,6 +1631,24 @@ export class MembersService {
 
     const oldStatus = existingMember.status;
 
+    /*
+     * Public registrations must pass the dedicated verified-payment
+     * activation workflow. Administrative approval changes only the
+     * membership record status and must never bypass the Finance-backed
+     * initial settlement and account activation requirements.
+     */
+    if (
+      existingMember.source === MemberSource.REGISTRATION &&
+      (existingMember.activationStatus !== MemberActivationStatus.COMPLETED ||
+        existingMember.user?.status !== UserStatus.ACTIVE)
+    ) {
+      throw new ConflictException({
+        code: 'REGISTRATION_ACTIVATION_REQUIRED',
+        message:
+          'New registrations can only become active through the verified membership activation workflow after all required initial obligations are satisfied.',
+      });
+    }
+
     if (action === 'APPROVE' && oldStatus !== 'PENDING') {
       throw new ConflictException('Only pending members can be approved.');
     }
