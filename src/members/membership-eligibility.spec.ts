@@ -123,6 +123,11 @@ describe('evaluateMembershipEligibility', () => {
     expect(evaluate(validStudent(), 'VOTE').eligible).toBe(true);
   });
 
+  it('does not treat an unverified student duration as eligible for active membership', () => {
+    const member = validStudent({ studentEntitlement: 'UNVERIFIED' });
+    expect(evaluate(member).reasonCodes).toContain('STUDENT_DURATION_UNVERIFIED');
+  });
+
   it('requires verified four-year student entitlement for voting and candidacy', () => {
     const member = validStudent({ studentEntitlement: 'UNVERIFIED' });
     expect(evaluate(member, 'VOTE').reasonCodes).toContain('STUDENT_DURATION_UNVERIFIED');
