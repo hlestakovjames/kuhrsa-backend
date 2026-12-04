@@ -565,10 +565,23 @@ export class MembersService {
     const county =
       dto.county !== undefined ? normalizeString(dto.county) : undefined;
 
-    const email =
+    const effectiveEmail =
       dto.email !== undefined
         ? normalizeString(dto.email)?.toLowerCase() ?? null
-        : undefined;
+        : existingMember.email?.trim().toLowerCase() ?? null;
+
+    if (
+      !effectiveEmail ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(effectiveEmail)
+    ) {
+      throw new ConflictException({
+        code: 'MEMBER_EMAIL_REQUIRED',
+        message:
+          'A valid email address is required. Supply or correct the member email before updating this record.',
+      });
+    }
+
+    const email = dto.email !== undefined ? effectiveEmail : undefined;
 
     if (registrationNumber !== undefined && registrationNumber !== null) {
       if (registrationNumber !== existingMember.registrationNumber) {
