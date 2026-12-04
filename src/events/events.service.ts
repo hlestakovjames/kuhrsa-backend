@@ -35,6 +35,9 @@ export class EventsService {
     if (startsAt && endsAt && endsAt <= startsAt) {
       throw new BadRequestException('Event end must be after its start.');
     }
+    if (opens && startsAt && opens >= startsAt) {
+      throw new BadRequestException('Registration must open before the event starts.');
+    }
     if (opens && closes && closes <= opens) {
       throw new BadRequestException('Registration closing must be after opening.');
     }
