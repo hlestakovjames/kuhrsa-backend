@@ -135,3 +135,46 @@ Require the linked account activation stage to complete before an ordinary manua
 Should AI-02 enforce the recommended order — **account activation must be completed before manual-entry membership approval** — while keeping membership-period activation as a separate D-03 decision?
 
 No runtime behavior is changed by this recommendation.
+
+
+## D-02 — Project Owner approval and email-verification extension
+
+**Status:** APPROVED by Project Owner on 2026-12-04.
+
+The Project Owner approved the recommended rule and added a mandatory email-verification step after password creation.
+
+### Approved manual-entry sequence
+
+1. Administrator creates the manual-entry member. The User remains INACTIVE, Member remains PENDING with activationStatus PENDING, and the current MembershipPeriod remains PENDING.
+2. Member follows the one-time account activation link and creates a password.
+3. After password creation, the system sends an email-verification message to the member's registered email address.
+4. Member completes email verification through a single-use, expiring verification link.
+5. Only after account activation and email verification are complete may the manual-entry membership be submitted for administrative approval.
+6. Membership approval must not itself activate the MembershipPeriod. D-03 remains separate, and Finance settlement/authorization requirements remain authoritative.
+
+### Security and delivery requirements
+
+- Password creation and email verification are distinct states. Password creation alone must not mark the email as verified.
+- Verification tokens must be cryptographically random, stored only as hashes, single-use, expiry-bound, and invalidated/replaced safely on resend.
+- Verification must be bound to the intended User and email address; changing the email address invalidates prior verification.
+- Do not expose verification tokens in logs, audit payloads, analytics, or API responses.
+- Resend must be rate-limited and responses must not disclose whether arbitrary email addresses exist.
+- Email delivery failure must leave the account unverified and membership pending; provide a safe retry/resend path.
+- Audit issuance, successful verification, resend/replacement and administrative approval without storing secrets.
+- Approval preconditions must be checked again inside the database transaction. Suspension/restrictive actions remain available regardless of verification state.
+- Do not change public-registration Finance-gated activation or legacy migration paths by assumption. Their verification policy must be aligned explicitly with AI-01 and the Project Owner before applying the same gate to those sources.
+
+### Source audit: prerequisite infrastructure not currently present
+
+The inspected backend `User` model has no `emailVerifiedAt` (or equivalent) field and no dedicated email-verification token model was found. The existing `MemberActivation` token is a password/account activation token and must not be reused as an email-verification token. The existing notification service supports email delivery through Resend and persists notification records, but an email-verification workflow, token lifecycle, verification endpoint, and verified-state enforcement were not found in the inspected source.
+
+### Implementation dependencies and safe next steps
+
+1. AI-01 must confirm ownership and the shared authentication/email-verification contract, including whether verification state and token lifecycle belong in the shared Auth foundation.
+2. AI-02 owns the membership approval precondition and must consume the authoritative verified-email state; AI-02 must not invent a parallel authentication verification system.
+3. AI-01 and AI-02 agree the API/schema contract; AI-03/notification delivery support may be used for outbound email, but delivery does not own verification truth.
+4. Implement schema migration, token issue/consume/resend flow, email template/delivery, API endpoints, rate limits, audit events, and transactional approval guard only after the shared contract is agreed.
+5. Add tests for password-created-but-unverified, verified, expired/replayed token, changed email, resend, delivery failure, approval race, and suspension.
+6. Do not mark any existing account verified by default or migrate verification state without an explicit owner-approved policy.
+
+No runtime or schema behavior is changed by this decision record. The approval rule is accepted; implementation is blocked only on the shared verification contract and required schema/API work, not on further Project Owner approval.
