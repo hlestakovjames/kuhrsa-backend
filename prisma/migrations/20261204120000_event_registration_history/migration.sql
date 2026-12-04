@@ -19,6 +19,9 @@ WHERE registration."eventId" = attendance."eventId"
 ALTER TABLE "EventAttendance"
   ALTER COLUMN "registrationId" SET NOT NULL;
 
+CREATE UNIQUE INDEX "EventRegistration_id_eventId_memberId_key"
+  ON "EventRegistration"("id", "eventId", "memberId");
+
 CREATE UNIQUE INDEX "EventAttendance_registrationId_key"
   ON "EventAttendance"("registrationId");
 
@@ -33,5 +36,6 @@ CREATE INDEX "EventAttendance_eventId_memberId_idx"
 
 ALTER TABLE "EventAttendance"
   ADD CONSTRAINT "EventAttendance_registrationId_fkey"
-  FOREIGN KEY ("registrationId") REFERENCES "EventRegistration"("id")
+  FOREIGN KEY ("registrationId", "eventId", "memberId")
+  REFERENCES "EventRegistration"("id", "eventId", "memberId")
   ON DELETE CASCADE ON UPDATE CASCADE;
