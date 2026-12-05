@@ -141,15 +141,15 @@ export class MemberServicesService {
     if (!existing) throw new NotFoundException('Service request not found.');
 
     const transitions: Record<MemberServiceRequestStatus, MemberServiceRequestStatus[]> = {
-      SUBMITTED: ['RECEIVED', 'IN_REVIEW', 'REJECTED', 'WITHDRAWN'],
-      RECEIVED: ['IN_REVIEW', 'IN_PROGRESS', 'WAITING_FOR_MEMBER', 'WAITING_FOR_EXTERNAL_PARTY', 'REJECTED'],
-      IN_REVIEW: ['IN_PROGRESS', 'WAITING_FOR_MEMBER', 'WAITING_FOR_EXTERNAL_PARTY', 'REJECTED'],
-      IN_PROGRESS: ['WAITING_FOR_MEMBER', 'WAITING_FOR_EXTERNAL_PARTY', 'RESOLVED', 'REJECTED'],
-      WAITING_FOR_MEMBER: ['IN_REVIEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'],
-      WAITING_FOR_EXTERNAL_PARTY: ['IN_REVIEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'],
-      RESOLVED: ['IN_PROGRESS', 'CLOSED'],
-      REJECTED: ['CLOSED'],
-      WITHDRAWN: ['CLOSED'],
+      SUBMITTED: [MemberServiceRequestStatus.RECEIVED, MemberServiceRequestStatus.IN_REVIEW, MemberServiceRequestStatus.REJECTED, MemberServiceRequestStatus.WITHDRAWN],
+      RECEIVED: [MemberServiceRequestStatus.IN_REVIEW, MemberServiceRequestStatus.IN_PROGRESS, MemberServiceRequestStatus.WAITING_FOR_MEMBER, MemberServiceRequestStatus.WAITING_FOR_EXTERNAL_PARTY, MemberServiceRequestStatus.REJECTED],
+      IN_REVIEW: [MemberServiceRequestStatus.IN_PROGRESS, MemberServiceRequestStatus.WAITING_FOR_MEMBER, MemberServiceRequestStatus.WAITING_FOR_EXTERNAL_PARTY, MemberServiceRequestStatus.REJECTED],
+      IN_PROGRESS: [MemberServiceRequestStatus.WAITING_FOR_MEMBER, MemberServiceRequestStatus.WAITING_FOR_EXTERNAL_PARTY, MemberServiceRequestStatus.RESOLVED, MemberServiceRequestStatus.REJECTED],
+      WAITING_FOR_MEMBER: [MemberServiceRequestStatus.IN_REVIEW, MemberServiceRequestStatus.IN_PROGRESS, MemberServiceRequestStatus.RESOLVED, MemberServiceRequestStatus.CLOSED],
+      WAITING_FOR_EXTERNAL_PARTY: [MemberServiceRequestStatus.IN_REVIEW, MemberServiceRequestStatus.IN_PROGRESS, MemberServiceRequestStatus.RESOLVED, MemberServiceRequestStatus.CLOSED],
+      RESOLVED: [MemberServiceRequestStatus.IN_PROGRESS, MemberServiceRequestStatus.CLOSED],
+      REJECTED: [MemberServiceRequestStatus.CLOSED],
+      WITHDRAWN: [MemberServiceRequestStatus.CLOSED],
       CLOSED: [],
     };
     if (!transitions[existing.status].includes(dto.status)) {
