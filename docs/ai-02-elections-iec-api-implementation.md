@@ -169,9 +169,17 @@ The system does not silently infer ballot methods, tie remedies, appointment aut
 - Election-to-governance duplicate and overlapping-assignment checks execute inside the same serializable database transaction as pending assignment creation. This prevents concurrent handoff requests from relying on stale preflight reads. A database serialization conflict must be retried by the caller as a fresh request; it must not be treated as a successful handoff.
 
 
-## AI-01 security correction — platform administrator exclusion
+## Authoritative IEC platform-administration boundary
 
-IEC setup and decision endpoints are protected by the dedicated `IecAuthorityGuard` in addition to the normal permission checks. The guard explicitly rejects the protected System Owner and Super Administrator, because the shared `PermissionsGuard` intentionally gives the System Owner a general platform bypass. Decision operations still require the service-level approved-Commissioner membership checks.
+Platform Administrators are not excluded from all IEC functionality.
+
+- Super Administrator and ordinary Administrator may create and prepare the technical IEC workspace through `elections.iec.setup`.
+- Setup includes creating the IEC workspace, entering proposed Commissioner details and submitting the proposed composition for General Assembly consideration. This does not constitute the IEC, approve its members, or confer Commissioner authority.
+- The setup permission is protected from assignment to ordinary custom roles. It is granted through the controlled system-role mapping; Super Administrator and Administrator may use it for setup.
+- The protected System Owner retains the existing platform-owner authority.
+- IEC decision and operational routes remain protected by `IecAuthorityGuard`, explicit permissions and service-level checks for an approved Commissioner. This includes candidate vetting, internal Commission decisions, ballot controls, voter-roll freeze, tally, petition determinations, final results, oath/assumption and closure.
+- General Assembly approval is a separate constitutional act. Platform administrators cannot approve the IEC on behalf of the General Assembly or acquire that authority from their platform role.
+- The `elections.iec.approval.record`, `elections.iec.commissioner`, `elections.iec.close` and voter-roll freeze permissions remain protected from ordinary custom-role delegation and must be assigned only through the appropriate constitutional authority mapping.
 
 The permission seed removes and withholds IEC Commissioner, General Assembly approval, closure, voter-roll-freeze, candidate-review, eligibility-management, voter-management, voting-management and result-finalization decision grants from the Super Administrator role. Re-running the seed removes legacy decision grants as well as preventing new ones. The same decision permissions are removed from the ordinary Administrator role and omitted from its default grant list. The separate `elections.iec.setup` permission remains available to Super Administrator for technical workspace preparation; it does not constitute the IEC or grant operational authority.
 
@@ -183,11 +191,17 @@ The Secretariat and Governance controller permission decorators were aligned wit
 The current internal-officer endpoint accepted one actor's selected Commissioner and a free-text minutes reference. That is insufficient to represent or verify the collective election required by the Constitution. The endpoint now fails closed with `IEC_INTERNAL_ELECTION_EVIDENCE_CONTRACT_REQUIRED`, and the portal no longer offers an assignment form. It remains unavailable until the collective decision record, evidence linkage and applicable voting/quorum rules are approved and implemented. No office assignment is made by the setup creator or platform administrator.
 
 
-## AI-01 security correction — Administrator exclusion only
+## Authoritative IEC platform-administration boundary
 
-IEC setup and decision endpoints are protected by the dedicated `IecAuthorityGuard` in addition to the normal permission checks. The guard rejects users assigned the Super Administrator or ordinary Administrator role. It expressly does not reject the protected System Owner, preserving the existing platform-owner authority and general permission bypass. The same guard applies to IEC setup and decision routes; the separate permission checks and service-level approved-Commissioner checks remain in force.
+Platform Administrators are not excluded from all IEC functionality.
 
-The permission seed removes and withholds all `elections.iec.*` permissions, including `elections.iec.setup`, plus the related IEC decision permissions, from Super Administrator and ordinary Administrator defaults. Re-running the seed removes legacy grants as well as preventing new grants. The System Owner is not subject to this election-specific exclusion.
+- Super Administrator and ordinary Administrator may create and prepare the technical IEC workspace through `elections.iec.setup`.
+- Setup includes creating the IEC workspace, entering proposed Commissioner details and submitting the proposed composition for General Assembly consideration. This does not constitute the IEC, approve its members, or confer Commissioner authority.
+- The setup permission is protected from assignment to ordinary custom roles. It is granted through the controlled system-role mapping; Super Administrator and Administrator may use it for setup.
+- The protected System Owner retains the existing platform-owner authority.
+- IEC decision and operational routes remain protected by `IecAuthorityGuard`, explicit permissions and service-level checks for an approved Commissioner. This includes candidate vetting, internal Commission decisions, ballot controls, voter-roll freeze, tally, petition determinations, final results, oath/assumption and closure.
+- General Assembly approval is a separate constitutional act. Platform administrators cannot approve the IEC on behalf of the General Assembly or acquire that authority from their platform role.
+- The `elections.iec.approval.record`, `elections.iec.commissioner`, `elections.iec.close` and voter-roll freeze permissions remain protected from ordinary custom-role delegation and must be assigned only through the appropriate constitutional authority mapping.
 
 
 ## Confirmed Executive Board position catalogue update
