@@ -7,18 +7,8 @@ import {
 import { ElectoralCommissionStatus, ElectoralCommissionerOffice, ElectoralCommissionerStatus } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { hashVoterRoll } from './election-voter-roll';
+import { parseInstitutionalDate } from './institutional-date';
 
-function parseInstitutionalDate(value: string): Date {
-  const trimmed = value?.trim();
-  if (!trimmed) return new Date(Number.NaN);
-  const hasExplicitZone = /(?:Z|[+-]\d{2}:\d{2})$/i.test(trimmed);
-  const normalized = hasExplicitZone
-    ? trimmed
-    : /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
-      ? `${trimmed}T00:00:00+03:00`
-      : `${trimmed}:00+03:00`;
-  return new Date(normalized);
-}
 
 @Injectable()
 export class ElectionsService {
