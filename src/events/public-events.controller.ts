@@ -15,6 +15,11 @@ export class PublicEventsController {
     return this.eventsService.findPublicEvents();
   }
 
+  @Get('archive')
+  archive() {
+    return this.eventsService.findPublicEventArchive();
+  }
+
   @Get(':slug')
   detail(@Param('slug') slug: string) {
     return this.eventsService.findPublicEvent(slug);
