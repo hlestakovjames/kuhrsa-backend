@@ -312,10 +312,10 @@ export class ElectionsService {
       throw new ConflictException({ code: 'ELECTION_NOMINATIONS_CLOSED' });
     }
     const position = await this.prisma.position.findFirst({
-      where: { id: input.positionId, organizationId, status: 'ACTIVE' },
+      where: { id: input.positionId, organizationId, status: 'ACTIVE', operationallyEnabled: true },
     });
     if (!position) throw new NotFoundException('Elective position not found.');
-    if (position.selectionMethod !== 'ELECTIVE') {
+    if (!position.operationallyEnabled || position.selectionMethod !== 'ELECTIVE') {
       throw new ConflictException({ code: 'POSITION_NOT_ELECTIVE' });
     }
     if (position.code === 'VICE_CHAIRPERSON') {
@@ -409,7 +409,7 @@ export class ElectionsService {
     if (status === 'APPROVED') {
       const position = await this.prisma.position.findFirst({ where: { id: application.positionId, organizationId } });
       if (!position) throw new NotFoundException('Election position not found.');
-      if (position.selectionMethod !== 'ELECTIVE') throw new ConflictException({ code: 'POSITION_NOT_ELECTIVE' });
+      if (!position.operationallyEnabled || position.selectionMethod !== 'ELECTIVE') throw new ConflictException({ code: 'POSITION_NOT_ELECTIVE_OR_DISABLED' });
       candidateEligibility = await this.assertEligibleStudent(organizationId, application.memberId, 'ELECTIVE');
       if (application.runningMateMemberId) {
         runningMateEligibility = await this.assertEligibleStudent(organizationId, application.runningMateMemberId, 'ELECTIVE');
@@ -481,7 +481,7 @@ export class ElectionsService {
 
   async listElectivePositions(organizationId: string) {
     return this.prisma.position.findMany({
-      where: { organizationId, status: 'ACTIVE', selectionMethod: 'ELECTIVE' },
+      where: { organizationId, status: 'ACTIVE', operationallyEnabled: true, selectionMethod: 'ELECTIVE' },
       select: { id: true, code: true, name: true, description: true },
       orderBy: { name: 'asc' },
     });
