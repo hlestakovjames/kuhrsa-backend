@@ -20,6 +20,10 @@ import { UpdatePositionAssignmentDto } from './dto/update-position-assignment.dt
 import { UpdatePositionDto } from './dto/update-position.dto';
 import { UpdateTermDto } from './dto/update-term.dto';
 import { CreateElectionGovernanceHandoffDto } from './dto/create-election-governance-handoff.dto';
+import { CreateAppointmentRecommendationDto } from './dto/create-appointment-recommendation.dto';
+import { DecideAppointmentNominationDto } from './dto/decide-appointment-nomination.dto';
+import { FormalizeAppointmentDto } from './dto/formalize-appointment.dto';
+import { RecordAppointmentOathDto } from './dto/record-appointment-oath.dto';
 
 const PROTECTED_GOVERNANCE_ROLE_CODES = new Set([
   'SYSTEM_OWNER',
