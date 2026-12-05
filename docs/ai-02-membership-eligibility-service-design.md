@@ -176,6 +176,9 @@ For `CURRENT_MEMBER`, it delegates to the shared active-membership evaluator. PU
 
 This is an isolated, tested policy primitive only. There is no service catalogue persistence, organization configuration UI/API, database model, Member Services request workflow or controller integration yet. Callers must still enforce authentication, ownership and AI-01 permissions. No default lapse duration or service list has been selected.
 
+
+**Additional fail-closed checks added:** former-member access now requires the member record to be explicitly `INACTIVE`; an `ACTIVE` member with no current active period is not silently reclassified as lapsed. Any future-dated membership period (including a pending renewal/activation period) blocks former-member access until resolved. Overlapping historical periods also return a source-data-inconsistent decision rather than selecting one arbitrarily. These safeguards are covered by unit tests.
+
 ### 6.6 Secretariat
 
 Secretariat staff access is controlled by AI-01 permissions and assigned responsibility. A member's eligibility status may affect the member-facing action (for example, requesting a member-only certificate) but must not grant staff access to correspondence, meeting records or case files.
