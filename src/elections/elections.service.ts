@@ -1030,7 +1030,7 @@ export class ElectionsService {
     return this.prisma.$transaction(async (tx) => {
       const petition = await tx.electionPetition.create({ data: {
         organizationId, electionCycleId: cycleId, filerMemberId: member.id,
-        filerRole: candidate ? 'CANDIDATE_AND_VOTER' : 'VOTER',
+        filerRole: candidate && voter ? 'CANDIDATE_AND_VOTER' : candidate ? 'CANDIDATE' : 'VOTER',
         grounds: input.grounds.trim(), evidenceReference: input.evidenceReference.trim(),
       }});
       await tx.auditLog.create({ data: {
