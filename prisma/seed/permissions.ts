@@ -115,6 +115,12 @@ export const canonicalPermissions: PermissionDefinition[] = [
   permission('governance', 'assignments', 'end', 'End active position assignments.'),
   permission('governance', 'assignments', 'revoke', 'Revoke position assignments.'),
 
+  permission('governance', 'appointments', 'view', 'View appointed-officer nominations and appointment evidence.'),
+  permission('governance', 'appointments', 'recommend', 'Submit an Executive Board recommendation for an appointed office.'),
+  permission('governance', 'appointments', 'ga_approve', 'Record a General Assembly decision on an appointed-officer nomination.'),
+  permission('governance', 'appointments', 'formalize', 'Formally appoint a General Assembly-approved nominee and assign the office.'),
+  permission('governance', 'appointments', 'oath_record', 'Record constitutional oath and integrity/confidentiality declaration evidence.'),
+
   // ============================================================
   // 03. SECRETARIAT
   // ============================================================
