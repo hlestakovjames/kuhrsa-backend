@@ -78,6 +78,7 @@ describe('EventsService', () => {
       $queryRaw: jest.fn().mockResolvedValue([{ id: 'event-1' }]),
       event: { findFirst: jest.fn().mockResolvedValue({
         id: 'event-1',
+        title: 'Annual Meeting',
         status: 'PUBLISHED',
         startsAt: new Date('2027-01-10T10:00:00.000Z'),
         registrationOpensAt: null,
@@ -99,7 +100,7 @@ describe('EventsService', () => {
     await expect(service.register('org-1', 'member-1', 'event-1')).resolves.toEqual(created);
     expect(notifications.notifyMemberEvent).toHaveBeenCalledWith(
       'member-1', 'org-1', 'event-1', 'registration:registration-new',
-      'Event registration confirmed', expect.stringContaining('Invalid'),
+      'Event registration confirmed', expect.stringContaining('Annual Meeting'),
     );
 
     expect(tx.eventRegistration.findFirst).toHaveBeenCalledWith({
