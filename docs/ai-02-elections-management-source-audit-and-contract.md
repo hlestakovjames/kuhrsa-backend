@@ -61,7 +61,24 @@ The system must support:
 
 The IEC's internal Vice Chairperson is an officer of the Commission; it does not create a second Vice Chairperson office in the elected Executive Board. IEC permissions must be scoped to the approved commission and electoral cycle and cease on constitutional closure.
 
-## 6. Constitution-driven election workflow and safeguards
+## 6. Electoral control and authority boundaries
+
+The Constitution's allocation of authority must be reflected in both the operating model and application permissions. **The IEC is the independent operational controller of the election process for its electoral cycle.** The system must not place election administration under the ordinary Executive Board, an individual executive officer, a general system administrator or the Project Owner acting outside constitutional authority.
+
+| Actor / organ | Constitutional role | System authority boundary |
+|---|---|---|
+| Independent Electoral Commission (IEC) | Independent constitutional organ responsible for administering the electoral process under Article X | Owns operational election administration within its approved cycle: nominations, candidate vetting/registration, electoral timetable administration, campaign supervision, voting, tallying, results, petitions and electoral regulations. Its permissions are cycle-scoped and auditable. |
+| Executive Board | Invites applications/nominations for the seven Commissioner positions (Article X 10.6) | May initiate the Commissioner recruitment/invitation process. This does not confer authority to select/approve Commissioners, control ballots, alter results or administer the election. |
+| General Assembly | Approves the seven Commissioners (Article X 10.6); may establish additional offices under Article VII 7.2(j) | Approval must be recorded before Commissioners assume office and receive active IEC permissions. Additional offices require a recorded General Assembly decision and classification. |
+| University | Approves the election period (Article IX 9.4); election method is subject to IEC and University approval (Article IX 9.13) | Store the relevant approval/evidence and enforce the approved election period and permitted voting method. The University is not represented as the day-to-day election administrator by this design. |
+| Ordinary Members (Students) | Exercise the franchise in accordance with Article IX and the clarified membership rule | May apply/contest where qualified and cast their own eligible ballots. They do not administer election configuration or access other voters' choices. |
+| Project Owner / system administrators | Product/system stewardship; no independent constitutional election office is created by software ownership | May maintain platform infrastructure and approved access configuration, but must not use technical super-admin powers to alter candidate eligibility, voter rolls, ballots, tallies, petitions or results contrary to the Constitution or IEC authority. Emergency technical intervention must be narrowly scoped, logged and must not change electoral outcomes. |
+
+**Control rule:** the application must distinguish (a) system administration, (b) constitutional election authority and (c) membership/governance administration. A platform Super Admin is not automatically an IEC member and must not inherit election-operational permissions. The IEC's authority is active only after General Assembly approval of its membership and ends with constitutional closure of that electoral cycle.
+
+No Executive Board member, candidate, incumbent or platform administrator may unilaterally change a frozen voter roll, ballot, vote, tally or result. Corrections and exceptional interventions must follow the Constitution, IEC authority and any approved dispute process, with immutable audit evidence. The software must not invent an appeal body or override authority where the Constitution does not specify one.
+
+## 7. Constitution-driven election workflow and safeguards
 
 - Elections are held during the period approved by the University (Article IX 9.4).
 - Candidate nomination and vetting are administered by the IEC.
@@ -73,7 +90,7 @@ The IEC's internal Vice Chairperson is an officer of the Commission; it does not
 - The system must distinguish tally completion from final results, petition resolution, oath and assumption of office. It must not automatically publish or activate elected assignments merely because votes have been tallied.
 - The IEC's final report and closure are part of the constitutional lifecycle (Article X).
 
-## 7. Membership eligibility and meaning of Ordinary Member
+## 8. Membership eligibility and meaning of Ordinary Member
 
 The Project Owner has clarified that **Ordinary Members means Students** in KUHRSA. Accordingly, the Constitution's Article IX 9.2 reference to duly registered Ordinary Members is consistent with the approved Student-only voting policy; it does not create a separate Alumni or Lecturer voter class.
 
@@ -81,7 +98,7 @@ For election eligibility, Ordinary Member status must map to the Students member
 
 Eligibility must be evaluated server-side against authoritative records and the policy version applicable to the election. Do not silently use financial arrears, generic good-standing or disciplinary labels as election disqualifiers without explicit approval.
 
-## 8. Proposed domain model (not schema-frozen)
+## 9. Proposed domain model (not schema-frozen)
 
 - Election: organization, reference, name, approved electoral period, lifecycle status, creator and approved configuration version.
 - ElectionPosition: election-to-position relationship; only explicitly classified ELECTIVE positions may be attached.
@@ -98,7 +115,7 @@ Eligibility must be evaluated server-side against authoritative records and the 
 
 Final fields, privacy model and schema must align with AI-01 conventions and Project Owner decisions.
 
-## 9. Security and integrity requirements
+## 10. Security and integrity requirements
 
 - Resolve organization, actor and member identity from the authenticated server-side principal; never trust browser-supplied IDs as authorization.
 - Enforce election-specific permissions and organization scope on every read and mutation.
@@ -115,7 +132,7 @@ Final fields, privacy model and schema must align with AI-01 conventions and Pro
 - No email/SMS delivery or result publication until AI-03 notification integration and constitutional/Project Owner authority are approved.
 - Use AI-01 trusted time and UTC timestamp conventions; institutional timezone is used for calendar interpretation.
 
-## 10. Decisions still requiring explicit approval or interpretation
+## 11. Decisions still requiring explicit approval or interpretation
 
 - Election calendar dates and University approval evidence for each cycle.
 - Voter-roll cutoff and treatment of suspension, expiry, graduation, category change or data correction after freeze.
@@ -130,7 +147,7 @@ Final fields, privacy model and schema must align with AI-01 conventions and Pro
 
 These are not permission to delay work that can be implemented safely; they are gates only for the affected policy-dependent behavior.
 
-## 11. Implementation sequence
+## 12. Implementation sequence
 
 1. Freeze constitutional position register and title/code mapping.
 2. Agree shared auth, permission, time, audit and event conventions with AI-01.
