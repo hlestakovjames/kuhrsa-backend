@@ -615,7 +615,13 @@ export class NotificationsService {
       // PENDING means another worker owns delivery (or an earlier worker stopped).
       // SENT is terminal. FAILED after three attempts remains durable for review.
       const latest = await this.prisma.notification.findUnique({ where: { id: existing.id } });
-      return { notificationId: existing.id, status: latest?.status ?? existing.status, duplicate: true, retryExhausted: (latest?.attempts ?? existing.attempts) >= 3 };
+      const retryExhausted = (latest?.attempts ?? existing.attempts) >= 3;
+      return {
+        notificationId: existing.id,
+        status: latest?.status ?? existing.status,
+        duplicate: true,
+        ...(retryExhausted ? { retryExhausted: true } : {}),
+      };
     }
     const escapedMessage = message.replace(/[&<>"']/g, (character) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
