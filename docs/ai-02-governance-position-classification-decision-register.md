@@ -1,16 +1,14 @@
 # AI-02 Governance & Leadership — Position Classification Decision Register
 
-**Status:** Updated from the Project Owner's clarification and the Revised KUHRSA Constitution, 2026. This is a policy register; no runtime policy changes are included.
+**Status:** Updated from the Project Owner's latest clarification and the Revised KUHRSA Constitution, 2026. This is a policy register; no runtime policy changes are included.
 
 ## 1. Source of authority and interpretation
 
-The earlier blanket statement that all Deputy positions are appointed is expressly excluded from this classification.
+The Project Owner has clarified that **Vice Chairperson is the only vice position**. There are no Deputy Secretary General, Deputy Treasurer, Deputy Publicity Secretary, Deputy Organizing Secretary, or other deputy/vice offices. Such offices must not appear in the KUHRSA position register, election vacancies, seed data or governance administration UI.
 
 The Revised KUHRSA Constitution, 2026 is the governing source for the approved offices and electoral structure. The Project Owner has additionally directed that **Organizing Secretary** be included among the elected offices.
 
-Where the Constitution does not expressly define the selection route or appointing authority for a non-elective office, the system must not invent that authority. Such offices are recorded as non-elective, with the appointment/selection authority requiring constitutional or General Assembly confirmation where applicable.
-
-The `isExecutive` flag remains independent from selection method. An executive title does not automatically make a role elective.
+Where the Constitution does not expressly define the selection route or appointing authority for a non-elective office, the system must not invent that authority. The `isExecutive` flag remains independent from selection method. An executive title does not automatically make a role elective.
 
 ## 2. Elective positions
 
@@ -33,21 +31,13 @@ Article IX, section 9.3 of the Constitution lists the elective offices. The Chai
 
 ## 3. Non-elective positions
 
-The following existing positions are not included in the Constitution's Article IX list of elective offices, and are therefore not enabled for election by default:
+The following existing non-deputy position is not included in the Constitution's Article IX list of elective offices and must not be enabled for election by default:
 
 | Existing position code | Existing position | Selection classification |
 |---|---|---|
-| DEPUTY_SECRETARY_GENERAL | Deputy Secretary General | NON_ELECTIVE — appointment route/authority not inferred |
-| DEPUTY_TREASURER | Deputy Treasurer | NON_ELECTIVE — appointment route/authority not inferred |
-| DEPUTY_PUBLICITY_SECRETARY | Deputy Publicity Secretary | NON_ELECTIVE — appointment route/authority not inferred |
-| DEPUTY_ORGANIZING_SECRETARY | Deputy Organizing Secretary | NON_ELECTIVE — appointment route/authority not inferred |
-| LEGAL_REPRESENTATIVE_YEAR_1 | Legal Representative – Year 1 | NON_ELECTIVE — appointment route/authority not inferred |
-| LEGAL_REPRESENTATIVE_YEAR_2 | Legal Representative – Year 2 | NON_ELECTIVE — appointment route/authority not inferred |
-| LEGAL_REPRESENTATIVE_YEAR_3 | Legal Representative – Year 3 | NON_ELECTIVE — appointment route/authority not inferred |
-| LEGAL_REPRESENTATIVE_YEAR_4 | Legal Representative – Year 4 | NON_ELECTIVE — appointment route/authority not inferred |
 | ICT_MANAGER | ICT Manager | NON_ELECTIVE — appointment route/authority not inferred |
 
-The Constitution also allows other offices to be established by the General Assembly in accordance with the Constitution (Article VII 7.2(j)). Any such office must be classified through an approved decision before it can be filled.
+No deputy positions are recognized in this register. Any additional office established by the General Assembly under Article VII 7.2(j) must be explicitly approved and classified before it is added to the system; it must not be assumed to exist.
 
 ## 4. Independent Electoral Commission (IEC)
 
@@ -71,6 +61,7 @@ The platform should model each IEC as a separate, time-bounded commission instan
 - Keep selection method separate from `isExecutive`.
 - Only positions classified ELECTIVE may be included in an election.
 - Non-elective positions must not appear as election vacancies.
+- No deputy positions may be seeded, displayed, assigned or offered as vacancies.
 - Do not infer appointment authority, eligibility rules or ratification procedures for non-elective offices where the Constitution does not specify them.
 - Chairperson/Vice Chairperson must be represented as a joint ticket.
 - IEC membership and officer selection must follow Article X; the General Assembly approval record is required before commissioners receive active IEC permissions.
