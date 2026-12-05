@@ -645,21 +645,32 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     return this.prisma.eventLogisticsItem.findMany({ where: { organizationId, eventId }, orderBy: [{ category: 'asc' }, { createdAt: 'desc' }] });
   }
 
-  async createLogistics(organizationId: string, eventId: string, dto: CreateEventLogisticsDto) {
+  async createLogistics(organizationId: string, actorUserId: string, eventId: string, dto: CreateEventLogisticsDto) {
     await this.assertEvent(organizationId, eventId);
-    return this.prisma.eventLogisticsItem.create({ data: { organizationId, eventId, category: dto.category.trim(), title: dto.title.trim(), description: dto.description?.trim() || null, quantity: dto.quantity ?? null, owner: dto.owner?.trim() || null, status: dto.status?.trim() || 'PENDING', notes: dto.notes?.trim() || null } });
+    return this.prisma.$transaction(async (tx) => {
+      const item = await tx.eventLogisticsItem.create({ data: { organizationId, eventId, category: dto.category.trim(), title: dto.title.trim(), description: dto.description?.trim() || null, quantity: dto.quantity ?? null, owner: dto.owner?.trim() || null, status: dto.status?.trim() || 'PENDING', notes: dto.notes?.trim() || null } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'CREATE', entityType: 'EventLogisticsItem', entityId: item.id, newValue: { eventId, category: item.category, title: item.title, status: item.status } } });
+      return item;
+    });
   }
 
-  async updateLogistics(organizationId: string, eventId: string, itemId: string, dto: UpdateEventLogisticsDto) {
-    const item = await this.prisma.eventLogisticsItem.findFirst({ where: { id: itemId, eventId, organizationId } });
-    if (!item) throw new NotFoundException('Event logistics item not found.');
-    return this.prisma.eventLogisticsItem.update({ where: { id: itemId }, data: { ...(dto.category !== undefined ? { category: dto.category.trim() } : {}), ...(dto.title !== undefined ? { title: dto.title.trim() } : {}), ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}), ...(dto.quantity !== undefined ? { quantity: dto.quantity } : {}), ...(dto.owner !== undefined ? { owner: dto.owner?.trim() || null } : {}), ...(dto.status !== undefined ? { status: dto.status.trim() } : {}), ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}) } });
+  async updateLogistics(organizationId: string, actorUserId: string, eventId: string, itemId: string, dto: UpdateEventLogisticsDto) {
+    const current = await this.prisma.eventLogisticsItem.findFirst({ where: { id: itemId, eventId, organizationId } });
+    if (!current) throw new NotFoundException('Event logistics item not found.');
+    return this.prisma.$transaction(async (tx) => {
+      const item = await tx.eventLogisticsItem.update({ where: { id: itemId }, data: { ...(dto.category !== undefined ? { category: dto.category.trim() } : {}), ...(dto.title !== undefined ? { title: dto.title.trim() } : {}), ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}), ...(dto.quantity !== undefined ? { quantity: dto.quantity } : {}), ...(dto.owner !== undefined ? { owner: dto.owner?.trim() || null } : {}), ...(dto.status !== undefined ? { status: dto.status.trim() } : {}), ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}) } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'EventLogisticsItem', entityId: itemId, oldValue: { title: current.title, status: current.status }, newValue: { title: item.title, status: item.status } } });
+      return item;
+    });
   }
 
-  async deleteLogistics(organizationId: string, eventId: string, itemId: string) {
+  async deleteLogistics(organizationId: string, actorUserId: string, eventId: string, itemId: string) {
     const item = await this.prisma.eventLogisticsItem.findFirst({ where: { id: itemId, eventId, organizationId } });
     if (!item) throw new NotFoundException('Event logistics item not found.');
-    await this.prisma.eventLogisticsItem.delete({ where: { id: itemId } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.eventLogisticsItem.delete({ where: { id: itemId } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'DELETE', entityType: 'EventLogisticsItem', entityId: itemId, oldValue: { title: item.title, category: item.category, status: item.status } } });
+    });
     return { deleted: true };
   }
 
@@ -738,7 +749,9 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     const storedSize = Number(objectResponse.headers.get('content-length'));
     const storedType = objectResponse.headers.get('content-type')?.split(';')[0];
     if (storedSize !== dto.sizeBytes || storedType !== dto.mimeType) throw new BadRequestException('Uploaded document metadata does not match the stored object.');
-    return this.prisma.eventDocument.create({ data: { organizationId, eventId, name: dto.name.trim(), description: dto.description?.trim() || null, storageKey: dto.storageKey, storageProvider: dto.storageProvider, mimeType: dto.mimeType, sizeBytes: dto.sizeBytes, visibility: dto.visibility, uploadedBy: actorUserId }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true } });
+    const document = await this.prisma.eventDocument.create({ data: { organizationId, eventId, name: dto.name.trim(), description: dto.description?.trim() || null, storageKey: dto.storageKey, storageProvider: dto.storageProvider, mimeType: dto.mimeType, sizeBytes: dto.sizeBytes, visibility: dto.visibility, uploadedBy: actorUserId }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true } });
+    await this.prisma.auditLog.create({ data: { organizationId, actorUserId, action: 'CREATE', entityType: 'EventDocument', entityId: document.id, newValue: { eventId, name: document.name, mimeType: document.mimeType, sizeBytes: document.sizeBytes, visibility: document.visibility } } });
+    return document;
   }
 
 
@@ -749,10 +762,13 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     return { deleteUrl: signed.url, expiresInSeconds: 300, documentId: document.id };
   }
 
-  async removeDocumentRecord(organizationId: string, eventId: string, documentId: string) {
+  async removeDocumentRecord(organizationId: string, actorUserId: string, eventId: string, documentId: string) {
     const document = await this.prisma.eventDocument.findFirst({ where: { id: documentId, organizationId, eventId } });
     if (!document) throw new NotFoundException('Event document not found.');
-    await this.prisma.eventDocument.delete({ where: { id: documentId } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.eventDocument.delete({ where: { id: documentId } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'DELETE', entityType: 'EventDocument', entityId: documentId, oldValue: { eventId, name: document.name, storageProvider: document.storageProvider } } });
+    });
     return { deleted: true };
   }
 
