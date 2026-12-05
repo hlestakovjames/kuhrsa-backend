@@ -191,7 +191,7 @@ async function main() {
 
   const restrictedElectionDecisionPermissionIds = [...permissionRecords.values()]
     .filter((permission) =>
-      (permission.code.startsWith('elections.iec.') && permission.code !== 'elections.iec.setup') ||
+      (permission.code.startsWith('elections.iec.')) ||
       permission.code === 'elections.voters.roll.freeze' ||
       protectedElectionDecisionPermissionCodes.has(permission.code),
     )
