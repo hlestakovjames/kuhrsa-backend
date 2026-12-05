@@ -103,6 +103,7 @@ export class NotificationsService {
     recipient: string;
     subject?: string;
     templateKey?: string;
+    deduplicationKey?: string;
     metadata?: Prisma.InputJsonValue;
     status?: NotificationStatus;
     sentAt?: Date;
@@ -119,6 +120,7 @@ export class NotificationsService {
         recipient: data.recipient,
         subject: data.subject,
         templateKey: data.templateKey,
+        deduplicationKey: data.deduplicationKey,
         metadata: data.metadata,
       },
     });
@@ -561,6 +563,34 @@ export class NotificationsService {
     });
   }
 
+  async notifyMemberEvent(
+    memberId: string, organizationId: string, eventId: string, eventVersion: string,
+    subject: string, message: string,
+  ) {
+    const member = await this.getMember(memberId, organizationId);
+    if (!member.email) return { status: 'SKIPPED', reason: 'MEMBER_EMAIL_UNAVAILABLE' };
+    const deduplicationKey = `event:${eventId}:member:${memberId}:${eventVersion}`;
+    const existing = await this.prisma.notification.findUnique({ where: { deduplicationKey } });
+    if (existing) return { notificationId: existing.id, status: existing.status, duplicate: true };
+    const escapedMessage = message.replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    })[character] || character);
+    let notification;
+    try {
+      notification = await this.createNotification({
+        organizationId: member.organizationId, memberId: member.id, userId: member.user?.id,
+        type: NotificationType.GENERAL_NOTICE, channel: NotificationChannel.EMAIL,
+        recipient: member.email, subject, templateKey: 'event-lifecycle', deduplicationKey,
+        metadata: { text: message, html: `<p>${escapedMessage.replace(/\n/g, '<br/>')}</p>` },
+      });
+    } catch (error) {
+      if ((error as { code?: string })?.code !== 'P2002') throw error;
+      const duplicate = await this.prisma.notification.findUnique({ where: { deduplicationKey } });
+      if (!duplicate) throw error;
+      return { notificationId: duplicate.id, status: duplicate.status, duplicate: true };
+    }
+    return this.sendNotification(notification.id);
+  }
   async notifyMemberAccountActivated(
     memberId: string,
     organizationId: string,
