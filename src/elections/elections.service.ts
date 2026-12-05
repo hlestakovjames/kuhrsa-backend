@@ -188,7 +188,7 @@ export class ElectionsService {
     });
   }
 
-  async electInternalOffice(organizationId: string, actorUserId: string, commissionId: string, commissionerId: string, office: ElectoralCommissionerOffice) {
+  async electInternalOffice(organizationId: string, actorUserId: string, commissionId: string, commissionerId: string, office: ElectoralCommissionerOffice, electionReference: string) {
     const commission = await this.getCommission(organizationId, commissionId);
     if (commission.status !== ElectoralCommissionStatus.ACTIVE) throw new ConflictException({ code: 'IEC_NOT_ACTIVE' });
     const actorMember = await this.prisma.member.findFirst({ where: { organizationId, userId: actorUserId }, select: { id: true } });
@@ -198,16 +198,17 @@ export class ElectionsService {
     const target = commission.commissioners.find((c) => c.id === commissionerId && c.status === ElectoralCommissionerStatus.APPROVED);
     if (!target) throw new NotFoundException('Approved Commissioner not found.');
     if (target.office && target.office !== office) throw new ConflictException({ code: 'IEC_INTERNAL_OFFICER_ALREADY_ELECTED' });
+    if (!electionReference?.trim()) throw new ConflictException({ code: 'IEC_INTERNAL_ELECTION_EVIDENCE_REQUIRED' });
     return this.prisma.$transaction(async (tx) => {
-      await tx.electoralCommissioner.updateMany({ where: { commissionId, office }, data: { office: null, officeElectedAt: null } });
+      await tx.electoralCommissioner.updateMany({ where: { commissionId, office }, data: { office: null, officeElectedAt: null, officeElectionReference: null } });
       const updated = await tx.electoralCommissioner.update({
         where: { id: commissionerId },
-        data: { office, officeElectedAt: new Date() },
+        data: { office, officeElectedAt: new Date(), officeElectionReference: electionReference.trim() },
       });
       await tx.auditLog.create({ data: {
         organizationId, actorUserId, action: 'UPDATE',
         entityType: 'ElectoralCommissioner', entityId: commissionerId,
-        newValue: { office, electedByCommissionerMemberId: actorMember.id },
+        newValue: { office, officeElectionReference: electionReference.trim(), electedByCommissionerMemberId: actorMember.id },
       }});
       return updated;
     });
