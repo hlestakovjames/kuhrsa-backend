@@ -1824,6 +1824,20 @@ export class MembersService {
   }
 
 
+
+  async lookupStudentEntitlement(organizationId: string, memberNumber: string) {
+    const member = await this.prisma.member.findFirst({
+      where: { organizationId, memberNumber: memberNumber.trim(), category: 'STUDENT' },
+      select: {
+        id: true, memberNumber: true, category: true, status: true,
+        studentEntitlementStatus: true, studentEntitlementEvidenceReference: true,
+        studentEntitlementVerifiedAt: true,
+      },
+    });
+    if (!member) throw new NotFoundException('Student member not found.');
+    return member;
+  }
+
   async updateStudentEntitlement(
     id: string,
     organizationId: string,
