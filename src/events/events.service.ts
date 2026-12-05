@@ -893,9 +893,11 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     if (!venue) throw new NotFoundException('Active event venue not found.');
     const upcoming = await this.prisma.event.count({ where: { organizationId, venueId, status: EventStatus.PUBLISHED, endsAt: { gte: new Date() } } });
     if (upcoming > 0) throw new BadRequestException('Reassign or cancel upcoming published events before deactivating this venue.');
-    const updated = await this.prisma.eventVenue.update({ where: { id: venueId }, data: { isActive: false } });
-    await this.prisma.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'EventVenue', entityId: venueId, oldValue: { isActive: true }, newValue: { isActive: false }, reason: 'Venue deactivated by administrator.' } });
-    return updated;
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.eventVenue.update({ where: { id: venueId }, data: { isActive: false } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'EventVenue', entityId: venueId, oldValue: { isActive: true }, newValue: { isActive: false }, reason: 'Venue deactivated by administrator.' } });
+      return updated;
+    });
   }
 
   private async findVenue(organizationId: string, venueId: string) {
