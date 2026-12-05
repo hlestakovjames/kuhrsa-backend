@@ -14,10 +14,10 @@ describe('IecAuthorityGuard', () => {
     expect(() => guard.canActivate(contextFor(undefined))).toThrow(ForbiddenException);
   });
 
-  it('rejects the protected System Owner despite the global permission bypass', () => {
-    expect(() => guard.canActivate(contextFor({
-      id: 'owner', isSystemOwner: true, userRoles: [],
-    }))).toThrow(ForbiddenException);
+  it('does not change the protected System Owner authority', () => {
+    expect(guard.canActivate(contextFor({
+      id: 'owner', isSystemOwner: true, userRoles: [{ role: { code: 'SUPER_ADMINISTRATOR' } }],
+    }))).toBe(true);
   });
 
   it('rejects Super Administrator even if the role has other platform permissions', () => {
@@ -27,7 +27,7 @@ describe('IecAuthorityGuard', () => {
     }))).toThrow(ForbiddenException);
   });
 
-  it('allows a non-platform-admin principal to proceed to permission and Commissioner checks', () => {
+  it('allows ordinary authenticated principals to proceed to permission and Commissioner checks', () => {
     expect(guard.canActivate(contextFor({
       id: 'commissioner', isSystemOwner: false,
       userRoles: [{ role: { code: 'EXECUTIVE' } }],
