@@ -64,7 +64,7 @@ export class ElectionsController {
   @UseGuards(PermissionsGuard)
   @Permissions('elections.iec.approval.record')
   recordGaApproval(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
-    const isSuperAdmin = req.user.userRoles?.some((item) => item.role.code === 'SUPER_ADMINISTRATOR') ?? false;
+    const isSuperAdmin = req.user.isSystemOwner || (req.user.userRoles?.some((item) => item.role.code === 'SUPER_ADMINISTRATOR') ?? false);
     if (isSuperAdmin) throw new ForbiddenException({ code: 'SUPER_ADMIN_HAS_NO_IEC_DECISION_AUTHORITY' });
     return this.elections.recordGaApproval(req.user.organizationId, req.user.id, id, body, isSuperAdmin);
   }
