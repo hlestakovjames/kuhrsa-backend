@@ -480,6 +480,8 @@ export class ElectionsService {
 
   async openNominations(organizationId: string, actorUserId: string, cycleId: string, input: {
     nominationsOpenAt: string; nominationsCloseAt: string;
+    campaignStartsAt: string; campaignEndsAt: string;
+    votingStartsAt: string; votingEndsAt: string;
     universityApprovalReference: string; universityApprovalAt: string;
   }) {
     const cycle = await this.prisma.electionCycle.findFirst({
@@ -508,8 +510,14 @@ export class ElectionsService {
     }
     const opensAt = parseInstitutionalDate(input.nominationsOpenAt);
     const closesAt = parseInstitutionalDate(input.nominationsCloseAt);
+    const campaignStartsAt = parseInstitutionalDate(input.campaignStartsAt);
+    const campaignEndsAt = parseInstitutionalDate(input.campaignEndsAt);
+    const votingStartsAt = parseInstitutionalDate(input.votingStartsAt);
+    const votingEndsAt = parseInstitutionalDate(input.votingEndsAt);
     const universityApprovalAt = parseInstitutionalDate(input.universityApprovalAt);
-    if (![opensAt, closesAt, universityApprovalAt].every((date) => Number.isFinite(date.getTime())) || closesAt <= opensAt || universityApprovalAt > opensAt) {
+    if (![opensAt, closesAt, campaignStartsAt, campaignEndsAt, votingStartsAt, votingEndsAt, universityApprovalAt].every((date) => Number.isFinite(date.getTime())) ||
+        closesAt <= opensAt || campaignStartsAt < closesAt || campaignEndsAt <= campaignStartsAt ||
+        votingStartsAt < campaignEndsAt || votingEndsAt <= votingStartsAt || universityApprovalAt > opensAt) {
       throw new ConflictException({ code: 'INVALID_ELECTION_TIMETABLE' });
     }
     return this.prisma.$transaction(async (tx) => {
@@ -519,6 +527,10 @@ export class ElectionsService {
           status: 'NOMINATIONS_OPEN',
           nominationsOpenAt: opensAt,
           nominationsCloseAt: closesAt,
+          campaignStartsAt,
+          campaignEndsAt,
+          votingStartsAt,
+          votingEndsAt,
           universityApprovalReference: input.universityApprovalReference.trim(),
           universityApprovalAt,
         },
@@ -527,7 +539,7 @@ export class ElectionsService {
         organizationId, actorUserId, action: 'UPDATE',
         entityType: 'ElectionCycle', entityId: cycleId,
         oldValue: { status: cycle.status },
-        newValue: { status: updated.status, nominationsOpenAt: opensAt.toISOString(), nominationsCloseAt: closesAt.toISOString(), universityApprovalReference: updated.universityApprovalReference, universityApprovalAt: universityApprovalAt.toISOString() },
+        newValue: { status: updated.status, nominationsOpenAt: opensAt.toISOString(), nominationsCloseAt: closesAt.toISOString(), campaignStartsAt: campaignStartsAt.toISOString(), campaignEndsAt: campaignEndsAt.toISOString(), votingStartsAt: votingStartsAt.toISOString(), votingEndsAt: votingEndsAt.toISOString(), universityApprovalReference: updated.universityApprovalReference, universityApprovalAt: universityApprovalAt.toISOString() },
       }});
       return updated;
     });
