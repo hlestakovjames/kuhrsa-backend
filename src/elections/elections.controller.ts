@@ -34,7 +34,7 @@ export class ElectionsController {
   }
 
   @Post('cycles/:id/commission')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.setup')
   createCommission(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
     return this.elections.createCommission(req.user.organizationId, req.user.id, id, body);
@@ -48,14 +48,14 @@ export class ElectionsController {
   }
 
   @Post('commissions/:id/commissioners')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.setup')
   replaceCommissioners(@Param('id') id: string, @Body() body: { commissioners: any[] }, @Request() req: AuthenticatedRequest) {
     return this.elections.replaceCommissioners(req.user.organizationId, req.user.id, id, body.commissioners);
   }
 
   @Post('commissions/:id/submit-for-ga-approval')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.setup')
   submitForGaApproval(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     return this.elections.submitForGaApproval(req.user.organizationId, req.user.id, id);
