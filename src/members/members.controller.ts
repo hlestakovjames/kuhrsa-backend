@@ -7,6 +7,7 @@ import {
   Post,
   Request,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 
@@ -31,6 +32,17 @@ export class MembersController {
   @Permissions('membership.members.view')
   async findAll(@Request() req: AuthenticatedRequest) {
     return this.membersService.findAll(req.user.organizationId);
+  }
+
+
+  @Get('student-entitlement/lookup')
+  @UseGuards(PermissionsGuard)
+  @Permissions('membership.members.view')
+  async lookupStudentEntitlement(
+    @Query('memberNumber') memberNumber: string,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.membersService.lookupStudentEntitlement(req.user.organizationId, memberNumber);
   }
 
   @Get(':id')
