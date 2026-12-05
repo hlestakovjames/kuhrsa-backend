@@ -1,0 +1,80 @@
+# AI-02 Elections and IEC API implementation contract
+
+Status: implementation branch; review required. No migration is applied to a live database.
+
+## Ownership
+- AI-02 owns election-cycle and candidate application workflows, IEC workspace lifecycle, constitutional membership eligibility evaluation, and audit records.
+- AI-01 owns shared authentication, permission assignment conventions and platform identity/role foundations.
+- The General Assembly remains the constitutional authority to approve the seven proposed Commissioners.
+- The seven Commissioners elect their own internal Chairperson, Vice Chairperson and Secretary.
+- Super Administrator/System Owner access is not IEC decision authority.
+
+## Persisted records
+- `ElectionCycle`: organization-scoped cycle, nomination window, election status, ballot method and University approval evidence.
+- `ElectoralCommission`: one per cycle; SETUP, AWAITING_GA_APPROVAL, ACTIVE, CLOSURE_PENDING, CLOSED.
+- `ElectoralCommissioner`: exactly seven proposed names before GA submission; optional member-number linkage when a Commissioner has a KUHRSA member account.
+- `ElectionApplication`: member-owned application, selected elective Position, optional running-mate member for the Chairperson joint ticket, status and IEC review audit.
+
+## IEC workflow
+1. Authorized setup actor creates the election cycle and non-operational IEC workspace.
+2. Setup actor records the Executive Board invitation reference/date.
+3. Exactly seven proposed Commissioner names are recorded. Optional KUHRSA member numbers are resolved within the same organization.
+4. Setup actor submits the workspace for GA approval. IEC status becomes AWAITING_GA_APPROVAL.
+5. A different, explicitly authorized GA actor records resolution reference/date. Super Administrator and System Owner acting only in those capacities are rejected. IEC status becomes ACTIVE and the seven nominations become APPROVED.
+6. Approved Commissioners elect their own internal officers. The acting user must be linked to one of the approved Commissioner member records. One Commissioner cannot hold multiple internal offices.
+7. An approved Commissioner may open nominations only with University election-period approval evidence and a valid nomination window.
+
+## Member application workflow
+- Member endpoints require an authenticated linked member account.
+- The member portal loads open cycles and Positions whose selection method is explicitly ELECTIVE.
+- Candidate eligibility is evaluated with `evaluateMembershipEligibility` and policy version `KUHRSA-MEMBERSHIP-ELIGIBILITY-1`.
+- Candidate and running mate must be Student members, active, account-active, have a current active MembershipPeriod and have VERIFIED four-year entitlement.
+- Student entitlement defaults to UNVERIFIED. Membership staff can record VERIFIED or LIMIT_REACHED only with an evidence reference using `POST /members/:id/student-entitlement` and `membership.verification.verify`.
+- Chairperson is submitted as one joint ticket with a running mate. Vice Chairperson cannot be applied for separately.
+- The backend revalidates the candidate and running mate at IEC approval.
+- IEC queue/review routes require an active IEC and an actor linked to one of its approved Commissioner member records.
+
+## Routes
+
+### Administrative / IEC setup
+- `GET /elections/cycles` — requires `elections.elections.view`.
+- `POST /elections/cycles` — requires `elections.elections.create`.
+- `POST /elections/cycles/:id/commission` — requires `elections.iec.setup`.
+- `GET /elections/commissions/:id` — requires `elections.elections.view`.
+- `POST /elections/commissions/:id/commissioners` — requires `elections.iec.setup`; exactly seven entries.
+- `POST /elections/commissions/:id/submit-for-ga-approval` — requires `elections.iec.setup`.
+- `POST /elections/commissions/:id/ga-approval` — requires `elections.iec.approval.record`; separate actor; no Super Administrator/System Owner bypass.
+- `POST /elections/commissions/:id/internal-leadership` — requires `elections.iec.commissioner`; approved Commissioner only.
+- `POST /elections/cycles/:id/open-nominations` — requires `elections.iec.commissioner`; approved Commissioner and University approval evidence required.
+- `GET /elections/cycles/:id/applications` — requires `elections.candidates.view`; active IEC required.
+- `POST /elections/applications/:id/review` — requires `elections.candidates.review`; approved Commissioner only.
+
+### Member-facing
+- `GET /elections/member/eligibility`
+- `GET /elections/member/open-cycles`
+- `GET /elections/member/elective-positions`
+- `GET /elections/member/running-mate?memberNumber=...`
+- `GET /elections/applications/mine`
+- `POST /elections/cycles/:id/applications`
+
+### Membership-owned eligibility evidence
+- `POST /members/:id/student-entitlement` — requires `membership.verification.verify`; accepts UNVERIFIED, VERIFIED or LIMIT_REACHED; evidence reference required for VERIFIED/LIMIT_REACHED.
+
+## Permission registration for AI-01
+Registered in the seed catalogue, not granted to ordinary Administrator:
+- `elections.iec.setup`
+- `elections.iec.approval.record`
+- `elections.iec.commissioner`
+- `elections.iec.close`
+
+AI-01 must assign GA approval permission only to the authorized GA actor(s), and Commissioner permission only to the appointed Commissioners (or their verified account links). The existing broad Super Administrator visibility permission is not accepted as constitutional authority.
+
+## Explicitly not implemented
+- Electronic or physical ballot casting, anonymous ballot storage, duplicate-vote prevention and ballot secrecy workflow.
+- Election stage transitions through campaign, voting, tally, petitions, final results, oath and assumption.
+- Petition submission/adjudication and final report/IEC closure workflow.
+- University/IEC-approved ballot-method configuration.
+- Commissioner account association for Commissioners who do not have a KUHRSA member account.
+- Production role grants, database migration execution or deployment.
+
+These are not silently inferred from the portal mock. They require the remaining constitutional, AI-01 identity/permission and Project Owner policy decisions before enabling voting or final results.
