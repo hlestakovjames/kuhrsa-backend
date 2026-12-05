@@ -7,6 +7,18 @@ import {
 import { ElectoralCommissionStatus, ElectoralCommissionerOffice, ElectoralCommissionerStatus } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
+function parseInstitutionalDate(value: string): Date {
+  const trimmed = value?.trim();
+  if (!trimmed) return new Date(Number.NaN);
+  const hasExplicitZone = /(?:Z|[+-]\\d{2}:\\d{2})$/i.test(trimmed);
+  const normalized = hasExplicitZone
+    ? trimmed
+    : /^\\d{4}-\\d{2}-\\d{2}$/.test(trimmed)
+      ? `${trimmed}T00:00:00+03:00`
+      : `${trimmed}:00+03:00`;
+  return new Date(normalized);
+}
+
 @Injectable()
 export class ElectionsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -55,7 +67,7 @@ export class ElectionsService {
   }) {
     const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId } });
     if (!cycle) throw new NotFoundException('Election cycle not found.');
-    if (input.invitationDate && !Number.isFinite(new Date(input.invitationDate).getTime())) throw new ConflictException({ code: 'INVALID_IEC_INVITATION_DATE' });
+    if (input.invitationDate && !Number.isFinite(parseInstitutionalDate(input.invitationDate).getTime())) throw new ConflictException({ code: 'INVALID_IEC_INVITATION_DATE' });
     const existing = await this.prisma.electoralCommission.findUnique({ where: { electionCycleId: cycleId } });
     if (existing) throw new ConflictException({ code: 'IEC_ALREADY_EXISTS' });
     return this.prisma.$transaction(async (tx) => {
@@ -165,7 +177,7 @@ export class ElectionsService {
     if (commission.commissioners.length !== 7 || !input.resolutionReference?.trim() || !input.approvalDate) {
       throw new ConflictException({ code: 'GA_APPROVAL_EVIDENCE_REQUIRED' });
     }
-    const approvalDate = new Date(input.approvalDate);
+    const approvalDate = parseInstitutionalDate(input.approvalDate);
     if (!Number.isFinite(approvalDate.getTime()) || approvalDate.getTime() > Date.now()) throw new ConflictException({ code: 'INVALID_GA_APPROVAL_DATE' });
     return this.prisma.$transaction(async (tx) => {
       await tx.electoralCommissioner.updateMany({
@@ -444,9 +456,9 @@ export class ElectionsService {
     if (!input.universityApprovalReference?.trim() || !input.universityApprovalAt) {
       throw new ConflictException({ code: 'UNIVERSITY_ELECTION_APPROVAL_REQUIRED' });
     }
-    const opensAt = new Date(input.nominationsOpenAt);
-    const closesAt = new Date(input.nominationsCloseAt);
-    const universityApprovalAt = new Date(input.universityApprovalAt);
+    const opensAt = parseInstitutionalDate(input.nominationsOpenAt);
+    const closesAt = parseInstitutionalDate(input.nominationsCloseAt);
+    const universityApprovalAt = parseInstitutionalDate(input.universityApprovalAt);
     if (![opensAt, closesAt, universityApprovalAt].every((date) => Number.isFinite(date.getTime())) || closesAt <= opensAt || universityApprovalAt > opensAt) {
       throw new ConflictException({ code: 'INVALID_ELECTION_TIMETABLE' });
     }
