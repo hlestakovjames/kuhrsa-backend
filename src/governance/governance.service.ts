@@ -1197,6 +1197,167 @@ export class GovernanceService {
   }
 
 
+
+  // ---------------------------------------------------------------------------
+  // APPOINTED OFFICER NOMINATIONS — Executive Board recommendation, GA decision,
+  // administrative formal appointment, then oath before activation.
+  // ---------------------------------------------------------------------------
+
+  async listAppointmentNominations(organizationId: string) {
+    return this.prisma.appointmentNomination.findMany({
+      where: { organizationId },
+      orderBy: [{ recommendedAt: 'desc' }, { createdAt: 'desc' }],
+      include: {
+        member: { select: { id: true, memberNumber: true, category: true, yearOfStudy: true, user: { select: { firstName: true, lastName: true } } } },
+        position: { select: { id: true, code: true, name: true, selectionMethod: true, status: true } },
+        term: { select: { id: true, code: true, name: true, startsAt: true, endsAt: true, status: true } },
+        assignment: { select: { id: true, status: true, startsAt: true, endsAt: true } },
+      },
+    });
+  }
+
+  async recommendAppointment(organizationId: string, actorUserId: string, dto: CreateAppointmentRecommendationDto) {
+    const [member, position, term] = await Promise.all([
+      this.prisma.member.findFirst({ where: { id: dto.memberId, organizationId }, select: {
+        id: true, memberNumber: true, category: true, constitutionalCategory: true,
+        status: true, goodStandingStatus: true, financialStatus: true,
+        disciplinaryStatus: true, yearOfStudy: true,
+      } }),
+      this.prisma.position.findFirst({ where: { id: dto.positionId, organizationId } }),
+      this.prisma.term.findFirst({ where: { id: dto.termId, organizationId } }),
+    ]);
+    if (!member) throw new NotFoundException('KUHRSA member not found.');
+    if (!position) throw new NotFoundException('Governance position not found.');
+    if (!term) throw new NotFoundException('Leadership term not found.');
+
+    const appointedCodes = new Set([
+      'LEGAL_REPRESENTATIVE_YEAR_1', 'LEGAL_REPRESENTATIVE_YEAR_2',
+      'LEGAL_REPRESENTATIVE_YEAR_3', 'LEGAL_REPRESENTATIVE_YEAR_4', 'ICT_MANAGER',
+    ]);
+    if (!appointedCodes.has(position.code) || position.selectionMethod !== 'APPOINTED' || position.status !== PositionStatus.ACTIVE) {
+      throw new ConflictException({ code: 'POSITION_NOT_APPOINTED', message: 'Only an active, approved appointed office can use this workflow.' });
+    }
+    if (member.category !== 'STUDENT' || member.constitutionalCategory !== 'ORDINARY' ||
+        member.status !== 'ACTIVE' || member.goodStandingStatus !== 'GOOD_STANDING' ||
+        member.financialStatus !== 'PAID' || member.disciplinaryStatus !== 'CLEAR') {
+      throw new ConflictException({ code: 'APPOINTMENT_CANDIDATE_INELIGIBLE', message: 'The nominee must be an active Ordinary Student Member in good standing, financially compliant and free of a current disciplinary sanction.' });
+    }
+    const yearByPosition: Record<string, number> = {
+      LEGAL_REPRESENTATIVE_YEAR_1: 1, LEGAL_REPRESENTATIVE_YEAR_2: 2,
+      LEGAL_REPRESENTATIVE_YEAR_3: 3, LEGAL_REPRESENTATIVE_YEAR_4: 4,
+    };
+    const requiredYear = yearByPosition[position.code];
+    if (requiredYear && member.yearOfStudy !== requiredYear) {
+      throw new ConflictException({ code: 'LEGAL_REPRESENTATIVE_YEAR_MISMATCH', message: 'A Legal Representative must be a current student in the specific year represented.' });
+    }
+    if (term.status !== TermStatus.ACTIVE) {
+      throw new ConflictException({ code: 'APPOINTMENT_TERM_NOT_ACTIVE', message: 'Appointed officers must serve within the current active Executive Board term.' });
+    }
+    const startsAt = new Date(dto.startsAt);
+    const endsAt = new Date(dto.endsAt);
+    if (endsAt.getTime() !== term.endsAt.getTime() || startsAt < term.startsAt || startsAt >= endsAt) {
+      throw new ConflictException({ code: 'APPOINTMENT_MUST_END_WITH_EXECUTIVE_TERM', message: 'The appointment must end with the current Executive Board term.' });
+    }
+    const existing = await this.prisma.appointmentNomination.findFirst({
+      where: { organizationId, positionId: position.id, termId: term.id, status: { in: ['RECOMMENDED','GA_APPROVED','APPOINTED','OATH_COMPLETED'] } },
+    });
+    if (existing) throw new ConflictException({ code: 'POSITION_HAS_PENDING_OR_FILLED_NOMINATION', message: 'This appointed office already has a live nomination or appointment for the selected term.' });
+
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const nomination = await tx.appointmentNomination.create({ data: {
+        organizationId, memberId: member.id, positionId: position.id, termId: term.id,
+        startsAt, endsAt, executiveBoardResolutionReference: dto.executiveBoardResolutionReference.trim(),
+        recommendedByUserId: actorUserId, notes: dto.notes?.trim() || null,
+      } });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'CREATE', entityType: 'AppointmentNomination', entityId: nomination.id,
+        newValue: { memberId: member.id, positionId: position.id, termId: term.id, status: nomination.status, executiveBoardResolutionReference: nomination.executiveBoardResolutionReference, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },
+      } });
+      return nomination;
+    });
+  }
+
+  async decideAppointmentNomination(id: string, organizationId: string, actorUserId: string, dto: DecideAppointmentNominationDto) {
+    const nomination = await this.prisma.appointmentNomination.findFirst({ where: { id, organizationId } });
+    if (!nomination) throw new NotFoundException('Appointment nomination not found.');
+    if (nomination.status !== 'RECOMMENDED') throw new ConflictException({ code: 'NOMINATION_NOT_AWAITING_GA', message: 'Only a recommended nomination can receive a General Assembly decision.' });
+    if (nomination.recommendedByUserId === actorUserId) throw new ForbiddenException({ code: 'GA_DECISION_ACTOR_MUST_BE_INDEPENDENT', message: 'The General Assembly decision must be recorded by an actor other than the Executive Board recommender.' });
+    if (!dto.approved && !dto.rejectionReason?.trim()) throw new ConflictException({ code: 'REJECTION_REASON_REQUIRED', message: 'A reason must be recorded when a nomination is rejected.' });
+
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const updated = await tx.appointmentNomination.update({ where: { id }, data: {
+        status: dto.approved ? 'GA_APPROVED' : 'GA_REJECTED',
+        gaResolutionReference: dto.resolutionReference.trim(),
+        gaResolutionDate: new Date(dto.resolutionDate),
+        gaApprovedByUserId: actorUserId,
+        gaDecisionAt: new Date(),
+        rejectionReason: dto.approved ? null : dto.rejectionReason!.trim(),
+      } });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: dto.approved ? 'APPROVE' : 'REJECT',
+        entityType: 'AppointmentNomination', entityId: id,
+        oldValue: { status: nomination.status },
+        newValue: { status: updated.status, resolutionReference: updated.gaResolutionReference, resolutionDate: updated.gaResolutionDate?.toISOString(), rejectionReason: updated.rejectionReason },
+      } });
+      return updated;
+    });
+  }
+
+  async formalizeAppointment(id: string, organizationId: string, actorUserId: string, dto: FormalizeAppointmentDto) {
+    const nomination = await this.prisma.appointmentNomination.findFirst({
+      where: { id, organizationId },
+      include: { position: true, term: true },
+    });
+    if (!nomination) throw new NotFoundException('Appointment nomination not found.');
+    if (nomination.status !== 'GA_APPROVED' || !nomination.gaResolutionReference) {
+      throw new ConflictException({ code: 'GENERAL_ASSEMBLY_APPROVAL_REQUIRED', message: 'Admin may only formally appoint a nominee after recorded General Assembly approval.' });
+    }
+    if (!dto.constitutionalAuthorityReference.trim()) {
+      throw new ConflictException({ code: 'CONSTITUTIONAL_AUTHORITY_EVIDENCE_REQUIRED', message: 'Record the General Assembly resolution or constitutional amendment establishing/authorizing this office before formal appointment.' });
+    }
+    if (nomination.term.status !== TermStatus.ACTIVE || nomination.endsAt.getTime() !== nomination.term.endsAt.getTime()) {
+      throw new ConflictException({ code: 'APPOINTMENT_TERM_INVALID', message: 'The appointment must remain within the current Executive Board term.' });
+    }
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const assignment = await tx.positionAssignment.create({ data: {
+        organizationId, memberId: nomination.memberId, positionId: nomination.positionId, termId: nomination.termId,
+        appointmentNominationId: nomination.id, status: PositionAssignmentStatus.PENDING,
+        startsAt: nomination.startsAt, endsAt: nomination.endsAt, assignedBy: actorUserId,
+        notes: 'Formal appointment following General Assembly approval. Awaiting constitutional oath and activation.',
+      } });
+      const updated = await tx.appointmentNomination.update({ where: { id }, data: {
+        status: 'APPOINTED', constitutionalAuthorityReference: dto.constitutionalAuthorityReference.trim(),
+        appointmentLetterReference: dto.appointmentLetterReference.trim(),
+        appointedByUserId: actorUserId, appointedAt: new Date(),
+      } });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'APPROVE', entityType: 'AppointmentNomination', entityId: id,
+        oldValue: { status: nomination.status },
+        newValue: { status: updated.status, assignmentId: assignment.id, constitutionalAuthorityReference: updated.constitutionalAuthorityReference, appointmentLetterReference: updated.appointmentLetterReference },
+      } });
+      return { nomination: updated, assignment };
+    });
+  }
+
+  async recordAppointmentOath(id: string, organizationId: string, actorUserId: string, dto: RecordAppointmentOathDto) {
+    const nomination = await this.prisma.appointmentNomination.findFirst({ where: { id, organizationId }, include: { assignment: true } });
+    if (!nomination) throw new NotFoundException('Appointment nomination not found.');
+    if (nomination.status !== 'APPOINTED' || !nomination.assignment) throw new ConflictException({ code: 'FORMAL_APPOINTMENT_REQUIRED', message: 'A formal appointment must exist before oath evidence can be recorded.' });
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const updated = await tx.appointmentNomination.update({ where: { id }, data: {
+        status: 'OATH_COMPLETED', oathEvidenceReference: dto.oathEvidenceReference.trim(),
+        declarationEvidenceReference: dto.declarationEvidenceReference.trim(),
+        oathRecordedByUserId: actorUserId, oathCompletedAt: new Date(),
+      } });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'UPDATE', entityType: 'AppointmentNomination', entityId: id,
+        oldValue: { status: nomination.status },
+        newValue: { status: updated.status, oathEvidenceReference: updated.oathEvidenceReference, declarationEvidenceReference: updated.declarationEvidenceReference, oathCompletedAt: updated.oathCompletedAt?.toISOString() },
+      } });
+      return updated;
+    });
+  }
+
   async listEligibleElectionHandoffs(organizationId: string) {
     return this.prisma.electionCycle.findMany({
       where: {
@@ -1620,6 +1781,7 @@ export class GovernanceService {
       include: {
         position: true,
         term: true,
+        appointmentNomination: true,
       },
     });
 
@@ -1632,6 +1794,12 @@ export class GovernanceService {
         code: 'ASSIGNMENT_NOT_PENDING',
         message: 'Only a pending position assignment can be activated.',
       });
+    }
+
+    if (assignment.position.selectionMethod === 'APPOINTED' &&
+        (!assignment.appointmentNomination || assignment.appointmentNomination.status !== 'OATH_COMPLETED' ||
+         !assignment.appointmentNomination.oathEvidenceReference || !assignment.appointmentNomination.declarationEvidenceReference)) {
+      throw new ConflictException({ code: 'APPOINTED_OFFICER_OATH_REQUIRED', message: 'The appointed officer must complete the constitutional oath and integrity/confidentiality declaration before activation.' });
     }
 
     if (assignment.position.status !== PositionStatus.ACTIVE) {
