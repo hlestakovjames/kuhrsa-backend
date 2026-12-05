@@ -288,9 +288,18 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     const startsAt = dto.startsAt ? new Date(dto.startsAt) : current.startsAt;
     const endsAt = dto.endsAt ? new Date(dto.endsAt) : current.endsAt;
     if (endsAt <= startsAt) throw new BadRequestException('Event end must be after its start.');
+    const registrationOpensAt = dto.registrationOpensAt !== undefined
+      ? (dto.registrationOpensAt ? new Date(dto.registrationOpensAt) : null)
+      : current.registrationOpensAt;
     const registrationClosesAt = dto.registrationClosesAt !== undefined
       ? (dto.registrationClosesAt ? new Date(dto.registrationClosesAt) : null)
       : current.registrationClosesAt;
+    if (registrationOpensAt && registrationOpensAt >= startsAt) {
+      throw new BadRequestException('Registration must open before the event starts.');
+    }
+    if (registrationOpensAt && registrationClosesAt && registrationClosesAt <= registrationOpensAt) {
+      throw new BadRequestException('Registration closing must be after opening.');
+    }
     if (registrationClosesAt && registrationClosesAt > startsAt) {
       throw new BadRequestException('Registration must close no later than the event start.');
     }
