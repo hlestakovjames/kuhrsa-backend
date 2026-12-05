@@ -144,6 +144,11 @@ export const canonicalPermissions: PermissionDefinition[] = [
 
   permission('secretariat', 'reports', 'view', 'View Secretariat reports.'),
 
+  // Member Services
+  permission('member-services', 'requests', 'view', 'View member service requests.'),
+  permission('member-services', 'requests', 'manage', 'Manage member service requests.'),
+  permission('member-services', 'catalogue', 'manage', 'Manage the member service catalogue.'),
+
   // ============================================================
   // 04. EVENTS
   // ============================================================

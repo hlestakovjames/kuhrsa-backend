@@ -356,6 +356,11 @@ async function main() {
     'secretariat.documents.manage',
     'secretariat.reports.view',
 
+    // Member Services
+    'member-services.requests.view',
+    'member-services.requests.manage',
+    'member-services.catalogue.manage',
+
     // Events
     'events.events.view',
     'events.events.create',
