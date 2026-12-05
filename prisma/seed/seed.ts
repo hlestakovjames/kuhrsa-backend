@@ -188,6 +188,8 @@ async function main() {
     'elections.voters.manage',
     'elections.voting.manage',
     'elections.results.finalize',
+    'governance.appointments.recommend',
+    'governance.appointments.ga_approve',
   ]);
 
   const restrictedElectionDecisionPermissionIds = [...permissionRecords.values()]
@@ -304,6 +306,8 @@ async function main() {
     'governance.assignments.activate',
     'governance.assignments.end',
     'governance.assignments.revoke',
+    'governance.appointments.view',
+    'governance.appointments.formalize',
 
     // Secretariat
     'secretariat.correspondence.view',
@@ -629,6 +633,8 @@ async function main() {
     'governance.actions.view',
     'governance.records.view',
     'governance.assignments.view',
+    'governance.appointments.view',
+    'governance.appointments.recommend',
 
     'events.events.view',
     'events.registration.view',
