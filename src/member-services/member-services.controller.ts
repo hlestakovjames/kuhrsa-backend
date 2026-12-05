@@ -5,6 +5,7 @@ import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
 import { AuthenticatedRequest } from '../auth/types/authenticated-request';
 import { CreateMemberServiceRequestDto } from './dto/create-member-service-request.dto';
 import { CreateMemberServiceDefinitionDto } from './dto/create-member-service-definition.dto';
+import { UpdateMemberServiceRequestStatusDto } from './dto/update-member-service-request-status.dto';
 import { MemberServicesService } from './member-services.service';
 
 @Controller('member-services')
@@ -30,6 +31,20 @@ export class MemberServicesController {
   @Post('requests')
   createRequest(@Body() dto: CreateMemberServiceRequestDto, @Headers('idempotency-key') key: string | undefined, @Request() req: AuthenticatedRequest) {
     return this.service.createRequest(req.user.id, req.user.organizationId, key, dto);
+  }
+
+  @Get('requests')
+  @UseGuards(PermissionsGuard)
+  @Permissions('member-services.requests.manage')
+  findAllRequests(@Request() req: AuthenticatedRequest) {
+    return this.service.findAllRequests(req.user.organizationId);
+  }
+
+  @Post('requests/:id/status')
+  @UseGuards(PermissionsGuard)
+  @Permissions('member-services.requests.manage')
+  updateRequestStatus(@Param('id') id: string, @Body() dto: UpdateMemberServiceRequestStatusDto, @Request() req: AuthenticatedRequest) {
+    return this.service.updateRequestStatus(id, req.user.organizationId, req.user.id, dto);
   }
 
   @Post('catalogue')
