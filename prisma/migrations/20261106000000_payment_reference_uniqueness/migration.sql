@@ -24,7 +24,7 @@ BEGIN
     RAISE EXCEPTION
       'Cannot enforce external payment reference uniqueness: duplicate non-null external references exist within an organization. Resolve duplicates before retrying this migration.';
   END IF;
-END $;
+END $$;
 
 -- Remove the former single-column indexes replaced by the
 -- organization-scoped composite unique indexes below.
