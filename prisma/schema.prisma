@@ -366,7 +366,6 @@ model Member {
   receipts            Receipt[]
   electionApplications ElectionApplication[] @relation("ElectionCandidate")
   runningMateApplications ElectionApplication[] @relation("ElectionRunningMate")
-  governanceAssignments PositionAssignment[]
   commissionerNominations ElectoralCommissioner[]
   eligibleVoterEntries ElectionEligibleVoter[]
 
@@ -721,7 +720,7 @@ model PositionAssignment {
   position     Position                 @relation(fields: [positionId], references: [id], onDelete: Cascade)
   term         Term                     @relation(fields: [termId], references: [id], onDelete: Cascade)
   roles        PositionAssignmentRole[]
-  sourceElectionApplication ElectionApplication? @relation(fields: [sourceElectionApplicationId], references: [id], onDelete: SetNull)
+  sourceElectionApplication ElectionApplication? @relation("ElectionApplicationSource", fields: [sourceElectionApplicationId], references: [id], onDelete: SetNull)
   appointmentNomination AppointmentNomination? @relation(fields: [appointmentNominationId], references: [id], onDelete: SetNull)
 
   @@unique([memberId, positionId, termId])
@@ -1289,7 +1288,7 @@ model ElectionApplication {
   member Member @relation("ElectionCandidate", fields: [memberId], references: [id], onDelete: Cascade)
   runningMate Member? @relation("ElectionRunningMate", fields: [runningMateMemberId], references: [id], onDelete: SetNull)
   position Position @relation(fields: [positionId], references: [id], onDelete: Restrict)
-  governanceAssignments PositionAssignment[]
+  governanceAssignments PositionAssignment[] @relation("ElectionApplicationSource")
 
   @@unique([electionCycleId, memberId, positionId])
   @@index([organizationId, electionCycleId, status])
