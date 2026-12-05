@@ -72,7 +72,7 @@ export class ElectionsController {
   @Post('commissions/:id/internal-leadership')
   @UseGuards(PermissionsGuard)
   @Permissions('elections.iec.commissioner')
-  electInternalOffice(@Param('id') id: string, @Body() body: { commissionerId: string; office: 'CHAIRPERSON' | 'VICE_CHAIRPERSON' | 'SECRETARY' }, @Request() req: AuthenticatedRequest) {
+  electInternalOffice(@Param('id') id: string, @Body() body: { commissionerId: string; office: 'CHAIRPERSON' | 'VICE_CHAIRPERSON' | 'SECRETARY'; electionReference: string }, @Request() req: AuthenticatedRequest) {
     return this.elections.electInternalOffice(req.user.organizationId, req.user.id, id, body.commissionerId, body.office);
   }
 
