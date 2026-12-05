@@ -167,3 +167,12 @@ The system does not silently infer ballot methods, tie remedies, appointment aut
 
 ### Handoff concurrency safeguard
 - Election-to-governance duplicate and overlapping-assignment checks execute inside the same serializable database transaction as pending assignment creation. This prevents concurrent handoff requests from relying on stale preflight reads. A database serialization conflict must be retried by the caller as a fresh request; it must not be treated as a successful handoff.
+
+
+## AI-01 security correction — platform administrator exclusion
+
+IEC setup and decision endpoints are protected by the dedicated `IecAuthorityGuard` in addition to the normal permission checks. The guard explicitly rejects the protected System Owner and Super Administrator, because the shared `PermissionsGuard` intentionally gives the System Owner a general platform bypass. Decision operations still require the service-level approved-Commissioner membership checks.
+
+The permission seed also removes and withholds `elections.iec.*` and `elections.voters.roll.freeze` grants from the Super Administrator role. Re-running the seed therefore removes legacy grants as well as preventing new ones. These permissions must not be assigned to platform administrators or ordinary Administrator by default.
+
+The Secretariat and Governance controller permission decorators were aligned with the canonical permission catalogue; Member Services now has dedicated read/manage/catalogue permissions with separate read and mutation access.
