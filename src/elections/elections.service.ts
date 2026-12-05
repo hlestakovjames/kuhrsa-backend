@@ -1017,7 +1017,7 @@ export class ElectionsService {
     }
     const [voter, candidate] = await Promise.all([
       this.prisma.electionEligibleVoter.findFirst({
-        where: { organizationId, snapshot: { electionCycleId: cycleId }, memberId: member.id }, select: { id: true },
+        where: { organizationId, snapshot: { is: { electionCycleId: cycleId } }, memberId: member.id }, select: { id: true },
       }),
       this.prisma.electionApplication.findFirst({
         where: { organizationId, electionCycleId: cycleId, memberId: member.id, status: 'APPROVED' }, select: { id: true },
