@@ -391,4 +391,74 @@ describe('MembersService', () => {
 
   });
 
+
+  it.each([
+    ['empty', ''],
+    ['whitespace-only', '   '],
+    ['malformed', 'not-an-email'],
+    ['null', null],
+  ])('rejects a %s email update before writing to the database', async (_label, email) => {
+    prisma.member.findFirst.mockResolvedValue({
+      id: 'member-email-guard',
+      organizationId: 'organization-1',
+      email: 'member@example.test',
+      status: MemberStatus.ACTIVE,
+      source: MemberSource.MANUAL_ENTRY,
+      activationStatus: MemberActivationStatus.COMPLETED,
+      user: {
+        id: 'user-email-guard',
+        email: 'member@example.test',
+        status: UserStatus.ACTIVE,
+        isSystemOwner: false,
+      },
+    });
+
+    await expect(
+      service.update(
+        'member-email-guard',
+        'organization-1',
+        'admin-1',
+        { email } as any,
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'MEMBER_EMAIL_REQUIRED',
+      }),
+    });
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('does not allow ordinary member editing to change a linked account email', async () => {
+    prisma.member.findFirst.mockResolvedValue({
+      id: 'member-email-change',
+      organizationId: 'organization-1',
+      email: 'member@example.test',
+      status: MemberStatus.ACTIVE,
+      source: MemberSource.MANUAL_ENTRY,
+      activationStatus: MemberActivationStatus.COMPLETED,
+      user: {
+        id: 'user-email-change',
+        email: 'member@example.test',
+        status: UserStatus.ACTIVE,
+        isSystemOwner: false,
+      },
+    });
+
+    await expect(
+      service.update(
+        'member-email-change',
+        'organization-1',
+        'admin-1',
+        { email: 'new-address@example.test' },
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'MEMBER_EMAIL_CHANGE_REQUIRES_ACCOUNT_FLOW',
+      }),
+    });
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
 });
