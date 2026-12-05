@@ -122,3 +122,5 @@ WHERE "code" IN (
   'DEPUTY_PUBLICITY_SECRETARY',
   'DEPUTY_ORGANIZING_SECRETARY'
 );
+
+ALTER TABLE "ElectoralCommissioner" ADD COLUMN "officeElectionReference" TEXT;
