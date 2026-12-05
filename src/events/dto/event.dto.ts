@@ -23,6 +23,25 @@ export class CreateEventDto {
   @IsEnum(EventKind)
   kind?: EventKind;
 
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  publicSummary?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  category?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  coverImageUrl?: string;
+
+  @IsOptional()
+  @IsInt()
+  isFeatured?: boolean;
+
   @IsDateString()
   startsAt: string;
 
@@ -57,6 +76,25 @@ export class UpdateEventDto {
   @IsString()
   @MaxLength(5000)
   description?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  publicSummary?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  category?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  coverImageUrl?: string | null;
+
+  @IsOptional()
+  @IsInt()
+  isFeatured?: boolean;
 
   @IsOptional()
   @IsDateString()
