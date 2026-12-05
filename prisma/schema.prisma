@@ -1207,3 +1207,54 @@ model ElectionApplication {
   @@index([memberId])
   @@index([positionId])
 }
+
+
+model ElectionTally {
+  id String @id @default(uuid())
+  organizationId String
+  electionCycleId String @unique
+  results Json
+  eligibleVoterCount Int
+  evidenceReference String
+  iecResolutionReference String
+  declaredAt DateTime
+  declaredBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId, declaredAt])
+}
+
+model ElectionPetition {
+  id String @id @default(uuid())
+  organizationId String
+  electionCycleId String
+  filerMemberId String
+  filerRole String
+  grounds String
+  evidenceReference String
+  status String @default("FILED")
+  decisionText String?
+  decisionResolutionReference String?
+  decidedAt DateTime?
+  recordedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId, electionCycleId, status])
+  @@index([filerMemberId, createdAt])
+}
+
+model ElectionPetitionConflict {
+  id String @id @default(uuid())
+  organizationId String
+  petitionId String
+  commissionerId String
+  declaration String
+  reason String?
+  declaredAt DateTime @default(now())
+  declaredBy String
+
+  @@unique([petitionId, commissionerId])
+  @@index([organizationId, petitionId])
+}
