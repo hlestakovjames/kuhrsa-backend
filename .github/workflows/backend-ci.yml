@@ -9,6 +9,7 @@ on:
   pull_request:
     branches:
       - main
+      - "ai-02/**"
   workflow_dispatch:
 
 permissions:
