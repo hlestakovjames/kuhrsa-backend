@@ -107,3 +107,29 @@ AI-01 must assign GA approval permission only to the authorized GA actor(s), and
 - Production role grants, database migration execution or deployment.
 
 These are not silently inferred from the portal mock. They require the remaining constitutional, AI-01 identity/permission and Project Owner policy decisions before enabling voting or final results.
+
+
+## Tally, petitions and final-results workflow (AI-02 implementation)
+
+- After physical voting closes, an approved Commissioner records the externally conducted tally using a source/evidence reference and IEC resolution reference. The backend does not accept ballots or derive vote totals from voter identities.
+- Tally records contain per-position candidate application IDs and vote totals, plus valid/invalid ballot totals. Every approved candidate for every approved elective position must be represented. Vote totals are validated as non-negative integers and cannot exceed the frozen eligible voter count.
+- Declaring a tally moves the cycle from TALLY_PENDING to PETITIONS and starts the constitutional 48-hour petition window.
+- A petition may be filed by an authenticated member who is either on the frozen voter roll or is an approved candidate in that cycle. The filing endpoint requires grounds and an evidence reference. It rejects submissions after 48 hours from tally declaration.
+- Petition determination requires the seven approved Commissioners to each record either NO_CONFLICT or RECUSED for that petition. A recused Commissioner cannot record the determination. The determination must cite the Commission resolution and record the decision text and timestamp.
+- The seven-day constitutional determination target is measured from petition filing. A late determination is still recorded and explicitly flagged in the audit event rather than blocked and left unresolved.
+- Final results require expiry of the full 48-hour petition window, resolution of every filed petition, an active Commissioner action and a final Commission resolution reference.
+- The API does not prescribe petition remedies, voting method, recount rules, adjudication quorum or substantive grounds/outcomes beyond what is provided by the Constitution and valid IEC regulations. Those remain governed by the Commission and constitutional instruments.
+- Tally/petition endpoints are implemented in the backend. Portal integration, permission catalogue registration/assignment by AI-01, tests, Prisma validation and CI remain outstanding. No migration has been applied to a live database.
+
+### New routes
+- POST /elections/cycles/:id/tally — active approved Commissioner records external tally evidence and results.
+- GET /elections/cycles/:id/tally — authorized Elections viewer reads the declared tally.
+- POST /elections/cycles/:id/petitions — authenticated candidate/voter files within 48 hours.
+- GET /elections/cycles/:id/petitions — Elections petitions view permission; Commissioner context is checked.
+- POST /elections/petitions/:id/conflict-declaration — Commissioner records NO_CONFLICT or RECUSED and reason.
+- POST /elections/petitions/:id/determination — non-recused Commissioner records the Commission's resolution-backed determination after all seven declarations.
+- POST /elections/cycles/:id/finalize-results — active Commissioner records final-results resolution after the petition window and all petitions are resolved.
+
+### Required permission catalogue additions for AI-01
+- elections.petitions.view — view petitions and conflict declarations.
+- Existing elections.iec.commissioner — tally declaration, conflict declaration, determination recording and final-results transition. Must remain assigned only to approved Commissioners, not general Super Administrators by virtue of visibility.
