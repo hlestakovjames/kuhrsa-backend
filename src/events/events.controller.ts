@@ -17,6 +17,7 @@ import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
 import { AuthenticatedRequest } from '../auth/types/authenticated-request';
 import { CheckInDto, CreateEventDto, CreateVenueDto, UpdateEventDto } from './dto/event.dto';
 import { QrCheckInDto } from './dto/qr-check-in.dto';
+import { CreateEventDocumentUploadDto } from './dto/event-document-upload.dto';
 import { CreateEventTaskDto, UpdateEventTaskDto, CreateEventLogisticsDto, UpdateEventLogisticsDto, CreateEventDocumentDto, IssueCertificateDto, RevokeCertificateDto } from './dto/event-operations.dto';
 import { EventsService } from './events.service';
 
@@ -211,6 +212,20 @@ export class EventsController {
   @Permissions('events.documents.manage')
   registerDocument(@Param('id') id: string, @Request() req: AuthenticatedRequest, @Body() dto: CreateEventDocumentDto) {
     return this.eventsService.registerDocument(req.user.organizationId, req.user.id, id, dto);
+  }
+
+  @Post(':id/documents/upload-url')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.documents.manage')
+  documentUploadUrl(@Param('id') id: string, @Request() req: AuthenticatedRequest, @Body() dto: CreateEventDocumentUploadDto) {
+    return this.eventsService.createDocumentUploadUrl(req.user.organizationId, id, dto);
+  }
+
+  @Get(':id/documents/:documentId/download-url')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.documents.view')
+  documentDownloadUrl(@Param('id') id: string, @Param('documentId') documentId: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.getDocumentDownloadUrl(req.user.organizationId, id, documentId);
   }
 
   @Get(':id/certificates')
