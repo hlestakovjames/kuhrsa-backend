@@ -90,6 +90,20 @@ export class MembersController {
     );
   }
 
+
+  @Post(':id/student-entitlement')
+  @UseGuards(PermissionsGuard)
+  @Permissions('membership.verification.verify')
+  async updateStudentEntitlement(
+    @Param('id') id: string,
+    @Body() body: { status: 'UNVERIFIED' | 'VERIFIED' | 'LIMIT_REACHED'; evidenceReference?: string },
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.membersService.updateStudentEntitlement(
+      id, req.user.organizationId, req.user.id, body.status, body.evidenceReference,
+    );
+  }
+
   @Post(':id/approve')
   @UseGuards(PermissionsGuard)
   @Permissions('membership.pending.approve')
