@@ -920,7 +920,13 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     if (!objectResponse.ok) throw new BadRequestException('The uploaded document could not be verified in private quarantine storage.');
     const storedSize = Number(objectResponse.headers.get('content-length'));
     const storedType = objectResponse.headers.get('content-type')?.split(';')[0];
-    if (storedSize !== dto.sizeBytes || storedType !== dto.mimeType) throw new BadRequestException('Uploaded document metadata does not match the stored object.');
+    const allowedTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']);
+    if (!allowedTypes.has(dto.mimeType) || storedSize !== dto.sizeBytes || storedType !== dto.mimeType) {
+      try { await this.deleteStoredDocument(dto.storageKey); } catch (cleanupError) {
+        this.logger.warn('Quarantine cleanup is pending for invalid event document ' + dto.storageKey + ': ' + (cleanupError instanceof Error ? cleanupError.message : 'Unknown error'));
+      }
+      throw new BadRequestException('Uploaded document type or metadata does not match the allowed file policy and stored object.');
+    }
 
     let bytes: Buffer;
     try {
