@@ -51,17 +51,17 @@ const memberCategories = [
 ] as const;
 
 const governancePositions = [
-  { code: 'CHAIRPERSON', name: 'Chairperson', description: 'Elected head of the KUHRSA Executive Board.', selectionMethod: 'ELECTIVE' },
-  { code: 'VICE_CHAIRPERSON', name: 'Vice Chairperson', description: 'Elected jointly with the Chairperson as one ticket.', selectionMethod: 'ELECTIVE' },
-  { code: 'SECRETARY_GENERAL', name: 'Secretary General', description: 'Leads official administration, records and executive correspondence.', selectionMethod: 'ELECTIVE' },
-  { code: 'FINANCE_DIRECTOR', name: 'Finance Director', description: 'Leads KUHRSA financial administration and reporting.', selectionMethod: 'ELECTIVE' },
-  { code: 'PUBLIC_RELATIONS_OFFICER', name: 'Public Relations Officer', description: 'Leads KUHRSA publicity, communication and public information.', selectionMethod: 'ELECTIVE' },
-  { code: 'LEGAL_AFFAIRS_SECRETARY', name: 'Legal Affairs Secretary', description: 'Oversees KUHRSA legal affairs and provides organizational legal guidance.', selectionMethod: 'ELECTIVE' },
-  { code: 'MEMBERSHIP_WELFARE_DIRECTOR', name: 'Membership and Welfare Director', description: 'Leads member welfare and membership support.', selectionMethod: 'ELECTIVE' },
-  { code: 'LEGAL_REPRESENTATIVE_YEAR_1', name: 'Legal Representative Year 1', description: 'Appointed legal representative for Year 1.', selectionMethod: 'APPOINTED' },
-  { code: 'LEGAL_REPRESENTATIVE_YEAR_2', name: 'Legal Representative Year 2', description: 'Appointed legal representative for Year 2.', selectionMethod: 'APPOINTED' },
-  { code: 'LEGAL_REPRESENTATIVE_YEAR_3', name: 'Legal Representative Year 3', description: 'Appointed legal representative for Year 3.', selectionMethod: 'APPOINTED' },
-  { code: 'LEGAL_REPRESENTATIVE_YEAR_4', name: 'Legal Representative Year 4', description: 'Appointed legal representative for Year 4.', selectionMethod: 'APPOINTED' },
+  { code: 'CHAIRPERSON', name: 'Chairperson', description: 'Head of the KUHRSA Executive Board.' },
+  { code: 'VICE_CHAIRPERSON', name: 'Vice Chairperson', description: 'Elected jointly with the Chairperson as one ticket.' },
+  { code: 'SECRETARY_GENERAL', name: 'Secretary General', description: 'Leads official administration, records and executive correspondence.' },
+  { code: 'TREASURER', name: 'Treasurer / Finance Director', description: 'Leads KUHRSA financial administration and reporting.' },
+  { code: 'PUBLICITY_SECRETARY', name: 'Publicity Secretary / Public Relations Officer', description: 'Leads KUHRSA publicity, communication and public information.' },
+  { code: 'LEGAL_AFFAIRS_OFFICER', name: 'Legal Affairs Secretary', description: 'Oversees KUHRSA legal affairs and provides organizational legal guidance.' },
+  { code: 'ACADEMIC_RESEARCH_DIRECTOR', name: 'Academic and Research Director', description: 'Leads academic and research programmes.' },
+  { code: 'MEMBERSHIP_WELFARE_DIRECTOR', name: 'Membership and Welfare Director', description: 'Leads member welfare and membership support.' },
+  { code: 'SPORTS_CULTURE_TALENT_DIRECTOR', name: 'Sports, Culture and Talent Director', description: 'Leads sports, culture and talent programmes.' },
+  { code: 'ORGANIZING_SECRETARY', name: 'Organizing Secretary', description: 'Coordinates KUHRSA events, programmes and organizational activities.' },
+  { code: 'ICT_MANAGER', name: 'ICT Manager', description: 'Leads KUHRSA information technology and technical operations.' },
 ] as const;
 
 async function main() {
@@ -209,7 +209,7 @@ async function main() {
 
   for (const permission of permissionRecords.values()) {
     if (
-      permission.code.startsWith('elections.iec.') ||
+      (permission.code.startsWith('elections.iec.') && permission.code !== 'elections.iec.setup') ||
       permission.code === 'elections.voters.roll.freeze' ||
       protectedElectionDecisionPermissionCodes.has(permission.code)
     ) {
@@ -715,7 +715,7 @@ async function main() {
         name: positionData.name,
         description: positionData.description,
         isExecutive: true,
-        selectionMethod: positionData.selectionMethod,
+        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','ACADEMIC_RESEARCH_DIRECTOR','MEMBERSHIP_WELFARE_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR','ORGANIZING_SECRETARY'].includes(positionData.code) ? 'ELECTIVE' : positionData.code === 'ICT_MANAGER' ? 'NON_ELECTIVE' : 'UNCLASSIFIED',
       },
       create: {
         organizationId: organization.id,
@@ -724,7 +724,7 @@ async function main() {
         description: positionData.description,
         status: 'ACTIVE',
         isExecutive: true,
-        selectionMethod: positionData.selectionMethod,
+        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','ACADEMIC_RESEARCH_DIRECTOR','MEMBERSHIP_WELFARE_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR','ORGANIZING_SECRETARY'].includes(positionData.code) ? 'ELECTIVE' : positionData.code === 'ICT_MANAGER' ? 'NON_ELECTIVE' : 'UNCLASSIFIED',
       },
     });
   }
