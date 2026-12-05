@@ -731,10 +731,63 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     return this.prisma.eventDocument.findMany({ where: { organizationId, eventId, visibility }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true }, orderBy: { createdAt: 'desc' } });
   }
 
-  private assertDocumentScanningAvailable(): never {
-    // No malware-scanning provider/quarantine pipeline is integrated yet. Fail closed:
-    // do not accept or serve files until scanning has been implemented and approved.
-    throw new ServiceUnavailableException('Event document uploads and downloads are disabled until malware scanning and quarantine are configured.');
+  private documentScannerConfig() {
+    const endpoint = process.env.EVENT_DOCUMENT_SCANNER_URL?.trim().replace(/\\/+$/, '');
+    const apiKey = process.env.EVENT_DOCUMENT_SCANNER_API_KEY?.trim();
+    if (!endpoint || !apiKey) {
+      throw new ServiceUnavailableException('Event document scanning is not configured. Uploads and downloads remain unavailable.');
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(endpoint);
+    } catch {
+      throw new ServiceUnavailableException('The event document scanner URL is invalid.');
+    }
+    if (parsed.protocol !== 'https:' && process.env.NODE_ENV === 'production') {
+      throw new ServiceUnavailableException('The event document scanner must use HTTPS in production.');
+    }
+    return { endpoint: endpoint + '/scan', apiKey };
+  }
+
+  private async deleteStoredDocument(storageKey: string) {
+    const signed = this.presignR2('DELETE', storageKey, 60);
+    const response = await fetch(signed.url, { method: 'DELETE' });
+    if (!response.ok && response.status !== 404) {
+      throw new Error('Private R2 object cleanup failed with status ' + response.status);
+    }
+  }
+
+  private async scanDocument(storageKey: string, fileName: string, expectedSize: number, mimeType: string) {
+    const scanner = this.documentScannerConfig();
+    const download = await fetch(this.presignR2('GET', storageKey, 120).url, { method: 'GET' });
+    if (!download.ok) throw new ServiceUnavailableException('The quarantined document could not be retrieved for scanning.');
+    const bytes = Buffer.from(await download.arrayBuffer());
+    if (bytes.length !== expectedSize || bytes.length > 20 * 1024 * 1024) {
+      throw new BadRequestException('The uploaded document size does not match its declared size.');
+    }
+    const result = await fetch(scanner.endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + scanner.apiKey,
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': String(bytes.length),
+        'X-Filename': encodeURIComponent(fileName.slice(0, 180)),
+        'X-Expected-Content-Type': mimeType,
+      },
+      body: new Uint8Array(bytes),
+      signal: AbortSignal.timeout(90_000),
+    });
+    if (!result.ok) {
+      throw new ServiceUnavailableException('The malware scanner is unavailable or could not complete the scan.');
+    }
+    const verdict = await result.json() as { status?: string; signature?: string };
+    if (verdict.status === 'infected') {
+      throw new BadRequestException('The uploaded document was rejected because malware was detected.');
+    }
+    if (verdict.status !== 'clean') {
+      throw new ServiceUnavailableException('The malware scanner returned an invalid or inconclusive result.');
+    }
+    return bytes;
   }
 
   async listParticipantDocuments(organizationId: string, eventId: string, memberId: string) {
@@ -819,19 +872,19 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async createDocumentUploadUrl(organizationId: string, eventId: string, dto: CreateEventDocumentUploadDto) {
-    this.assertDocumentScanningAvailable();
+    this.documentScannerConfig();
     await this.assertEvent(organizationId, eventId);
     const allowedTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']);
     if (!allowedTypes.has(dto.contentType)) throw new BadRequestException('Unsupported event document file type.');
     if (dto.sizeBytes > 20 * 1024 * 1024) throw new BadRequestException('Event documents cannot exceed 20 MB.');
     const safeName = dto.fileName.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-120);
-    const key = organizationId + '/' + eventId + '/' + randomUUID() + '-' + safeName;
+    const key = 'quarantine/' + organizationId + '/' + eventId + '/' + randomUUID() + '-' + safeName;
     const signed = this.presignR2('PUT', key, 600);
     return { uploadUrl: signed.url, storageKey: key, storageProvider: 'R2', expiresInSeconds: 600, requiredHeaders: { 'Content-Type': dto.contentType } };
   }
 
   async getDocumentDownloadUrl(organizationId: string, eventId: string, documentId: string, allowedVisibility: 'INTERNAL' | 'PARTICIPANTS' | 'PUBLIC' = 'INTERNAL') {
-    this.assertDocumentScanningAvailable();
+    this.documentScannerConfig();
     const document = await this.prisma.eventDocument.findFirst({ where: { id: documentId, organizationId, eventId, visibility: allowedVisibility } });
     if (!document) throw new NotFoundException('Event document not found.');
     const signed = this.presignR2('GET', document.storageKey, 300);
@@ -839,22 +892,56 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async registerDocument(organizationId: string, actorUserId: string, eventId: string, dto: CreateEventDocumentDto) {
-    this.assertDocumentScanningAvailable();
+    this.documentScannerConfig();
     await this.assertEvent(organizationId, eventId);
     if (dto.storageProvider !== 'R2') throw new BadRequestException('Only the configured private R2 storage provider is supported.');
-    if (!dto.storageKey.startsWith(organizationId + '/' + eventId + '/')) throw new BadRequestException('Document storage key must be scoped to its organization and event.');
+    const quarantinePrefix = 'quarantine/' + organizationId + '/' + eventId + '/';
+    if (!dto.storageKey.startsWith(quarantinePrefix)) throw new BadRequestException('Document uploads must use the event quarantine storage path.');
     if (dto.sizeBytes > 20 * 1024 * 1024) throw new BadRequestException('Event documents cannot exceed 20 MB.');
     const headUrl = this.presignR2('HEAD', dto.storageKey, 60).url;
     const objectResponse = await fetch(headUrl, { method: 'HEAD' });
-    if (!objectResponse.ok) throw new BadRequestException('The uploaded document could not be verified in private storage.');
+    if (!objectResponse.ok) throw new BadRequestException('The uploaded document could not be verified in private quarantine storage.');
     const storedSize = Number(objectResponse.headers.get('content-length'));
     const storedType = objectResponse.headers.get('content-type')?.split(';')[0];
     if (storedSize !== dto.sizeBytes || storedType !== dto.mimeType) throw new BadRequestException('Uploaded document metadata does not match the stored object.');
-    return this.prisma.$transaction(async (tx) => {
-      const document = await tx.eventDocument.create({ data: { organizationId, eventId, name: dto.name.trim(), description: dto.description?.trim() || null, storageKey: dto.storageKey, storageProvider: dto.storageProvider, mimeType: dto.mimeType, sizeBytes: dto.sizeBytes, visibility: dto.visibility, uploadedBy: actorUserId }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true } });
-      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'CREATE', entityType: 'EventDocument', entityId: document.id, newValue: { eventId, name: document.name, mimeType: document.mimeType, sizeBytes: document.sizeBytes, visibility: document.visibility } } });
-      return document;
+
+    let bytes: Buffer;
+    try {
+      bytes = await this.scanDocument(dto.storageKey, dto.name, dto.sizeBytes, dto.mimeType);
+    } catch (error) {
+      try { await this.deleteStoredDocument(dto.storageKey); } catch (cleanupError) {
+        this.logger.error('Could not remove rejected or unscanned quarantine object ' + dto.storageKey + ': ' + (cleanupError instanceof Error ? cleanupError.message : 'Unknown error'));
+      }
+      throw error;
+    }
+
+    const safeName = dto.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-120);
+    const approvedKey = 'documents/' + organizationId + '/' + eventId + '/' + randomUUID() + '-' + safeName;
+    const approvedUpload = await fetch(this.presignR2('PUT', approvedKey, 120).url, {
+      method: 'PUT',
+      headers: { 'Content-Type': dto.mimeType, 'Content-Length': String(bytes.length) },
+      body: new Uint8Array(bytes),
     });
+    if (!approvedUpload.ok) {
+      try { await this.deleteStoredDocument(dto.storageKey); } catch { /* private quarantine cleanup is retried operationally */ }
+      throw new ServiceUnavailableException('The clean document could not be promoted to approved private storage.');
+    }
+    try {
+      const document = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.eventDocument.create({ data: { organizationId, eventId, name: dto.name.trim(), description: dto.description?.trim() || null, storageKey: approvedKey, storageProvider: dto.storageProvider, mimeType: dto.mimeType, sizeBytes: dto.sizeBytes, visibility: dto.visibility, uploadedBy: actorUserId }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true } });
+        await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'CREATE', entityType: 'EventDocument', entityId: created.id, newValue: { eventId, name: created.name, mimeType: created.mimeType, sizeBytes: created.sizeBytes, visibility: created.visibility, malwareScan: 'CLEAN' } } });
+        return created;
+      });
+      try { await this.deleteStoredDocument(dto.storageKey); } catch (cleanupError) {
+        this.logger.warn('Clean document was promoted but quarantine cleanup is pending for ' + dto.storageKey + ': ' + (cleanupError instanceof Error ? cleanupError.message : 'Unknown error'));
+      }
+      return document;
+    } catch (error) {
+      try { await this.deleteStoredDocument(approvedKey); } catch (cleanupError) {
+        this.logger.error('Could not remove unregistered approved object ' + approvedKey + ': ' + (cleanupError instanceof Error ? cleanupError.message : 'Unknown error'));
+      }
+      throw error;
+    }
   }
 
 
