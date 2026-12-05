@@ -376,4 +376,24 @@ export class ElectionsService {
       return updated;
     });
   }
+\n
+  async listMemberCycles(organizationId: string) {
+    const now = new Date();
+    return this.prisma.electionCycle.findMany({
+      where: {
+        organizationId, status: 'NOMINATIONS_OPEN',
+        nominationsOpenAt: { lte: now }, nominationsCloseAt: { gt: now },
+      },
+      select: { id: true, code: true, title: true, description: true, status: true, nominationsOpenAt: true, nominationsCloseAt: true },
+      orderBy: { nominationsCloseAt: 'asc' },
+    });
+  }
+
+  async listElectivePositions(organizationId: string) {
+    return this.prisma.position.findMany({
+      where: { organizationId, status: 'ACTIVE', selectionMethod: 'ELECTIVE' },
+      select: { id: true, code: true, name: true, description: true },
+      orderBy: { name: 'asc' },
+    });
+  }
 \n}
