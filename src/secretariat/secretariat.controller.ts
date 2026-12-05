@@ -40,42 +40,42 @@ export class SecretariatController {
 
   @Get('letter-drafts')
   @UseGuards(PermissionsGuard)
-  @Permissions('secretariat.drafts.read')
+  @Permissions('secretariat.letters.view')
   listLetterDrafts(@Request() req: AuthenticatedRequest) {
     return this.service.listLetterDrafts(req.user.organizationId);
   }
 
   @Post('letter-drafts')
   @UseGuards(PermissionsGuard)
-  @Permissions('secretariat.drafts.manage')
+  @Permissions('secretariat.letters.create')
   createLetterDraft(@Body() dto: CreateLetterDraftDto, @Request() req: AuthenticatedRequest) {
     return this.service.createLetterDraft(req.user.organizationId, req.user.id, dto);
   }
 
   @Post('letter-drafts/:id/status')
   @UseGuards(PermissionsGuard)
-  @Permissions('secretariat.drafts.manage')
+  @Permissions('secretariat.letters.update')
   updateLetterDraftStatus(@Param('id') id: string, @Body() dto: UpdateDraftStatusDto, @Request() req: AuthenticatedRequest) {
     return this.service.updateLetterDraftStatus(id, req.user.organizationId, req.user.id, dto);
   }
 
   @Get('notice-drafts')
   @UseGuards(PermissionsGuard)
-  @Permissions('secretariat.drafts.read')
+  @Permissions('secretariat.notices.view')
   listNoticeDrafts(@Request() req: AuthenticatedRequest) {
     return this.service.listNoticeDrafts(req.user.organizationId);
   }
 
   @Post('notice-drafts')
   @UseGuards(PermissionsGuard)
-  @Permissions('secretariat.drafts.manage')
+  @Permissions('secretariat.notices.manage')
   createNoticeDraft(@Body() dto: CreateNoticeDraftDto, @Request() req: AuthenticatedRequest) {
     return this.service.createNoticeDraft(req.user.organizationId, req.user.id, dto);
   }
 
   @Post('notice-drafts/:id/status')
   @UseGuards(PermissionsGuard)
-  @Permissions('secretariat.drafts.manage')
+  @Permissions('secretariat.notices.manage')
   updateNoticeDraftStatus(@Param('id') id: string, @Body() dto: UpdateDraftStatusDto, @Request() req: AuthenticatedRequest) {
     return this.service.updateNoticeDraftStatus(id, req.user.organizationId, req.user.id, dto);
   }
@@ -83,14 +83,14 @@ export class SecretariatController {
 
   @Patch('letter-drafts/:id')
   @UseGuards(PermissionsGuard)
-  @Permissions('secretariat.drafts.manage')
+  @Permissions('secretariat.letters.update')
   editLetterDraft(@Param('id') id: string, @Body() dto: UpdateLetterDraftDto, @Request() req: AuthenticatedRequest) {
     return this.service.editLetterDraft(id, req.user.organizationId, req.user.id, dto);
   }
 
   @Patch('notice-drafts/:id')
   @UseGuards(PermissionsGuard)
-  @Permissions('secretariat.drafts.manage')
+  @Permissions('secretariat.notices.manage')
   editNoticeDraft(@Param('id') id: string, @Body() dto: UpdateNoticeDraftDto, @Request() req: AuthenticatedRequest) {
     return this.service.editNoticeDraft(id, req.user.organizationId, req.user.id, dto);
   }
