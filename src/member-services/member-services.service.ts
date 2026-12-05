@@ -1,14 +1,56 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { MemberServiceRequestStatus, Prisma, ServiceAccessClassification } from '../../generated/prisma/client';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMemberServiceRequestDto } from './dto/create-member-service-request.dto';
 import { CreateMemberServiceDefinitionDto } from './dto/create-member-service-definition.dto';
 import { UpdateMemberServiceRequestStatusDto } from './dto/update-member-service-request-status.dto';
 
+type MemberServiceRequestWithDefinition = Prisma.MemberServiceRequestGetPayload<{
+  include: { serviceDefinition: { select: { title: true; code: true } } };
+}>;
+
+function requestFingerprint(serviceCode: string, subject: string, description: string): string {
+  return createHash('sha256')
+    .update(JSON.stringify([serviceCode, subject, description]))
+    .digest('hex');
+}
+
 @Injectable()
 export class MemberServicesService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async resolveIdempotentReplay(
+    existing: MemberServiceRequestWithDefinition,
+    fingerprint: string,
+    serviceCode: string,
+    subject: string,
+    description: string,
+  ) {
+    const matches = existing.requestFingerprint
+      ? existing.requestFingerprint === fingerprint
+      : existing.serviceDefinition.code === serviceCode &&
+        existing.subject === subject &&
+        existing.description === description;
+
+    if (!matches) {
+      throw new ConflictException({
+        code: 'IDEMPOTENCY_KEY_REUSED',
+        message: 'This Idempotency-Key was already used for a different service request.',
+      });
+    }
+
+    if (!existing.requestFingerprint) {
+      const updated = await this.prisma.memberServiceRequest.update({
+        where: { id: existing.id },
+        data: { requestFingerprint: fingerprint },
+        include: { serviceDefinition: { select: { title: true, code: true } } },
+      });
+      return this.toMemberRequest(updated);
+    }
+
+    return this.toMemberRequest(existing);
+  }
 
   private async getMember(userId: string, organizationId: string) {
     const member = await this.prisma.member.findFirst({
@@ -92,15 +134,23 @@ export class MemberServicesService {
     if (!idempotencyKey || idempotencyKey.length < 16 || idempotencyKey.length > 128) {
       throw new ConflictException({ code: 'IDEMPOTENCY_KEY_REQUIRED', message: 'A valid Idempotency-Key header is required.' });
     }
+
+    const serviceCode = dto.serviceCode.trim().toUpperCase();
+    const subject = dto.subject.trim();
+    const description = dto.description.trim();
+    const fingerprint = requestFingerprint(serviceCode, subject, description);
     const member = await this.getMember(userId, organizationId);
+
     const existing = await this.prisma.memberServiceRequest.findFirst({
       where: { memberId: member.id, idempotencyKey },
       include: { serviceDefinition: { select: { title: true, code: true } } },
     });
-    if (existing) return this.toMemberRequest(existing);
+    if (existing) {
+      return this.resolveIdempotentReplay(existing, fingerprint, serviceCode, subject, description);
+    }
 
     const service = await this.prisma.memberServiceDefinition.findFirst({
-      where: { organizationId, code: dto.serviceCode.trim().toUpperCase(), enabled: true },
+      where: { organizationId, code: serviceCode, enabled: true },
     });
     if (!service) throw new NotFoundException('The selected service is not available.');
     if (!(await this.canAccess(service.accessClassification, member.id))) {
@@ -108,24 +158,35 @@ export class MemberServicesService {
     }
 
     const reference = `MS-${new Date().getUTCFullYear()}-${randomUUID().slice(0, 8).toUpperCase()}`;
-    const created = await this.prisma.$transaction(async (tx) => {
-      const request = await tx.memberServiceRequest.create({
-        data: {
-          organizationId, memberId: member.id, serviceDefinitionId: service.id,
-          reference, idempotencyKey, subject: dto.subject.trim(),
-          description: dto.description.trim(), status: MemberServiceRequestStatus.SUBMITTED,
-          activities: { create: { actorUserId: userId, message: 'Request submitted by member.', isMemberVisible: true, toStatus: MemberServiceRequestStatus.SUBMITTED } },
-        },
+    try {
+      const created = await this.prisma.$transaction(async (tx) => {
+        const request = await tx.memberServiceRequest.create({
+          data: {
+            organizationId, memberId: member.id, serviceDefinitionId: service.id,
+            reference, idempotencyKey, requestFingerprint: fingerprint,
+            subject, description, status: MemberServiceRequestStatus.SUBMITTED,
+            activities: { create: { actorUserId: userId, message: 'Request submitted by member.', isMemberVisible: true, toStatus: MemberServiceRequestStatus.SUBMITTED } },
+          },
+          include: { serviceDefinition: { select: { title: true, code: true } } },
+        });
+        await tx.auditLog.create({
+          data: { organizationId, actorUserId: userId, action: 'CREATE', entityType: 'MemberServiceRequest', entityId: request.id, newValue: { reference, serviceCode: service.code, status: request.status } },
+        });
+        return request;
+      });
+      return this.toMemberRequest(created);
+    } catch (error) {
+      // Two identical requests can race between the initial lookup and insert.
+      // The unique (memberId, idempotencyKey) constraint chooses the winner.
+      if ((error as { code?: string })?.code !== 'P2002') throw error;
+      const raced = await this.prisma.memberServiceRequest.findFirst({
+        where: { memberId: member.id, idempotencyKey },
         include: { serviceDefinition: { select: { title: true, code: true } } },
       });
-      await tx.auditLog.create({
-        data: { organizationId, actorUserId: userId, action: 'CREATE', entityType: 'MemberServiceRequest', entityId: request.id, newValue: { reference, serviceCode: service.code, status: request.status } },
-      });
-      return request;
-    });
-    return this.toMemberRequest(created);
+      if (!raced) throw error;
+      return this.resolveIdempotentReplay(raced, fingerprint, serviceCode, subject, description);
+    }
   }
-
 
   async findAllRequests(organizationId: string) {
     const requests = await this.prisma.memberServiceRequest.findMany({
@@ -170,23 +231,43 @@ export class MemberServicesService {
 
     const response = dto.memberVisibleResponse?.trim() || null;
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.memberServiceRequest.update({
-        where: { id },
+      const changed = await tx.memberServiceRequest.updateMany({
+        where: {
+          id,
+          organizationId,
+          status: existing.status,
+          updatedAt: existing.updatedAt,
+        },
         data: {
           status: dto.status,
           ...(response ? { latestMemberVisibleResponse: response } : {}),
-          activities: {
-            create: {
-              actorUserId,
-              message: response || `Request status changed to ${dto.status}.`,
-              isMemberVisible: !!response,
-              fromStatus: existing.status,
-              toStatus: dto.status,
-            },
-          },
+          updatedAt: new Date(),
         },
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException({
+          code: 'SERVICE_REQUEST_CONCURRENT_UPDATE',
+          message: 'This request changed while you were updating it. Reload the request and try again.',
+        });
+      }
+
+      await tx.memberServiceRequestActivity.create({
+        data: {
+          requestId: id,
+          actorUserId,
+          message: response || `Request status changed to ${dto.status}.`,
+          isMemberVisible: !!response,
+          fromStatus: existing.status,
+          toStatus: dto.status,
+        },
+      });
+
+      const updated = await tx.memberServiceRequest.findFirst({
+        where: { id, organizationId },
         include: { serviceDefinition: { select: { title: true, code: true } } },
       });
+      if (!updated) throw new NotFoundException('Service request not found.');
+
       await tx.auditLog.create({
         data: {
           organizationId, actorUserId, action: 'UPDATE',
