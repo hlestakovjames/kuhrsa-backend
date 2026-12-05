@@ -16,6 +16,7 @@ import { Permissions } from '../auth/decorators/permissions/permissions.decorato
 import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
 import { AuthenticatedRequest } from '../auth/types/authenticated-request';
 import { CheckInDto, CreateEventDto, CreateVenueDto, UpdateEventDto } from './dto/event.dto';
+import { QrCheckInDto } from './dto/qr-check-in.dto';
 import { CreateEventTaskDto, UpdateEventTaskDto, CreateEventLogisticsDto, UpdateEventLogisticsDto, CreateEventDocumentDto, IssueCertificateDto, RevokeCertificateDto } from './dto/event-operations.dto';
 import { EventsService } from './events.service';
 
@@ -238,6 +239,19 @@ export class EventsController {
   @Permissions('events.reports.view')
   report(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     return this.eventsService.eventReport(req.user.organizationId, id);
+  }
+
+  @Get(':id/qr-token')
+  qrToken(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    if (!req.user.member?.id) throw new BadRequestException('A linked member profile is required to obtain an event QR credential.');
+    return this.eventsService.issueQrToken(req.user.organizationId, req.user.member.id, id);
+  }
+
+  @Post(':id/qr-check-in')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.qr_checkin.scan')
+  qrCheckIn(@Param('id') id: string, @Request() req: AuthenticatedRequest, @Body() dto: QrCheckInDto) {
+    return this.eventsService.checkInWithQr(req.user.organizationId, req.user.id, id, dto);
   }
 
   @Get(':id/attendance')
