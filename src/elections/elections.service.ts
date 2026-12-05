@@ -485,6 +485,48 @@ export class ElectionsService {
 
 
 
+
+  private async assertEligibleStudent(
+    organizationId: string,
+    memberId: string,
+    selectionMethod: 'ELECTIVE',
+  ) {
+    const member = await this.prisma.member.findFirst({
+      where: { id: memberId, organizationId, category: 'STUDENT' },
+      include: { user: { select: { status: true } }, membershipPeriods: true },
+    });
+    const { evaluateMembershipEligibility } = await import('../members/membership-eligibility');
+    const decision = evaluateMembershipEligibility({
+      organizationId,
+      purpose: 'ELECTIVE_CANDIDACY',
+      evaluatedAt: new Date(),
+      requiresActiveUser: true,
+      positionSelectionMethod: selectionMethod,
+      member: member ? {
+        organizationId: member.organizationId,
+        category: member.category,
+        status: member.status,
+        activationStatus: member.activationStatus,
+        userStatus: member.user?.status ?? null,
+        studentEntitlement: member.studentEntitlementStatus,
+        graduationStatus: 'NOT_APPLICABLE',
+        membershipPeriods: member.membershipPeriods.map((period) => ({
+          status: period.status,
+          startsAt: period.startsAt,
+          endsAt: period.endsAt,
+        })),
+      } : null,
+    });
+    if (!decision.eligible) {
+      throw new ForbiddenException({
+        code: 'ELECTION_CANDIDATE_INELIGIBLE',
+        reasonCodes: decision.reasonCodes,
+        policyVersion: decision.policyVersion,
+      });
+    }
+    return decision;
+  }
+
   async getMemberEligibility(organizationId: string, memberId: string) {
     const member = await this.prisma.member.findFirst({
       where: { id: memberId, organizationId },
