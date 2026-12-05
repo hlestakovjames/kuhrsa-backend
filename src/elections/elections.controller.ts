@@ -191,7 +191,7 @@ export class ElectionsController {
   @UseGuards(PermissionsGuard)
   @Permissions('elections.petitions.view')
   listPetitions(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
-    return this.elections.listPetitions(req.user.organizationId, id, req.user.id);
+    return this.elections.listPetitions(req.user.organizationId, id);
   }
 
   @Post('petitions/:id/conflict-declaration')
