@@ -54,14 +54,15 @@ const governancePositions = [
   { code: 'CHAIRPERSON', name: 'Chairperson', description: 'Head of the KUHRSA Executive Board.' },
   { code: 'VICE_CHAIRPERSON', name: 'Vice Chairperson', description: 'Elected jointly with the Chairperson as one ticket.' },
   { code: 'SECRETARY_GENERAL', name: 'Secretary General', description: 'Leads official administration, records and executive correspondence.' },
-  { code: 'TREASURER', name: 'Treasurer / Finance Director', description: 'Leads KUHRSA financial administration and reporting.' },
-  { code: 'PUBLICITY_SECRETARY', name: 'Publicity Secretary / Public Relations Officer', description: 'Leads KUHRSA publicity, communication and public information.' },
-  { code: 'LEGAL_AFFAIRS_OFFICER', name: 'Legal Affairs Secretary', description: 'Oversees KUHRSA legal affairs and provides organizational legal guidance.' },
-  { code: 'ACADEMIC_RESEARCH_DIRECTOR', name: 'Academic and Research Director', description: 'Leads academic and research programmes.' },
+  { code: 'FINANCE_DIRECTOR', name: 'Finance Director', description: 'Leads KUHRSA financial administration and reporting.' },
+  { code: 'PUBLIC_RELATIONS_OFFICER', name: 'Public Relations Officer', description: 'Leads KUHRSA publicity, communication and public information.' },
+  { code: 'LEGAL_AFFAIRS_SECRETARY', name: 'Legal Affairs Secretary', description: 'Oversees KUHRSA legal affairs and provides organizational legal guidance.' },
   { code: 'MEMBERSHIP_WELFARE_DIRECTOR', name: 'Membership and Welfare Director', description: 'Leads member welfare and membership support.' },
-  { code: 'SPORTS_CULTURE_TALENT_DIRECTOR', name: 'Sports, Culture and Talent Director', description: 'Leads sports, culture and talent programmes.' },
-  { code: 'ORGANIZING_SECRETARY', name: 'Organizing Secretary', description: 'Coordinates KUHRSA events, programmes and organizational activities.' },
-  { code: 'ICT_MANAGER', name: 'ICT Manager', description: 'Leads KUHRSA information technology and technical operations.' },
+  { code: 'LEGAL_REPRESENTATIVE_YEAR_1', name: 'Legal Representative Year 1', description: 'Appointed legal representative for Year 1. Appointment authority and procedure require an approved governance decision.' },
+  { code: 'LEGAL_REPRESENTATIVE_YEAR_2', name: 'Legal Representative Year 2', description: 'Appointed legal representative for Year 2. Appointment authority and procedure require an approved governance decision.' },
+  { code: 'LEGAL_REPRESENTATIVE_YEAR_3', name: 'Legal Representative Year 3', description: 'Appointed legal representative for Year 3. Appointment authority and procedure require an approved governance decision.' },
+  { code: 'LEGAL_REPRESENTATIVE_YEAR_4', name: 'Legal Representative Year 4', description: 'Appointed legal representative for Year 4. Appointment authority and procedure require an approved governance decision.' },
+  { code: 'ICT_MANAGER', name: 'ICT Manager', description: 'Leads KUHRSA information technology and technical operations; selection route remains unclassified.' },
 ] as const;
 
 async function main() {
@@ -716,7 +717,7 @@ async function main() {
         name: positionData.name,
         description: positionData.description,
         isExecutive: true,
-        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','ACADEMIC_RESEARCH_DIRECTOR','MEMBERSHIP_WELFARE_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR','ORGANIZING_SECRETARY'].includes(positionData.code) ? 'ELECTIVE' : positionData.code === 'ICT_MANAGER' ? 'NON_ELECTIVE' : 'UNCLASSIFIED',
+        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','FINANCE_DIRECTOR','PUBLIC_RELATIONS_OFFICER','LEGAL_AFFAIRS_SECRETARY','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'ELECTIVE' : positionData.code.startsWith('LEGAL_REPRESENTATIVE_YEAR_') ? 'APPOINTED' : 'UNCLASSIFIED',
       },
       create: {
         organizationId: organization.id,
@@ -725,7 +726,7 @@ async function main() {
         description: positionData.description,
         status: 'ACTIVE',
         isExecutive: true,
-        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','ACADEMIC_RESEARCH_DIRECTOR','MEMBERSHIP_WELFARE_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR','ORGANIZING_SECRETARY'].includes(positionData.code) ? 'ELECTIVE' : positionData.code === 'ICT_MANAGER' ? 'NON_ELECTIVE' : 'UNCLASSIFIED',
+        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','FINANCE_DIRECTOR','PUBLIC_RELATIONS_OFFICER','LEGAL_AFFAIRS_SECRETARY','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'ELECTIVE' : positionData.code.startsWith('LEGAL_REPRESENTATIVE_YEAR_') ? 'APPOINTED' : 'UNCLASSIFIED',
       },
     });
   }
