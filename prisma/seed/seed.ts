@@ -189,7 +189,7 @@ async function main() {
     'elections.results.finalize',
   ]);
 
-  const commissionerOnlyPermissions = [...permissionRecords.values()]
+  const restrictedElectionDecisionPermissionIds = [...permissionRecords.values()]
     .filter((permission) =>
       (permission.code.startsWith('elections.iec.') && permission.code !== 'elections.iec.setup') ||
       permission.code === 'elections.voters.roll.freeze' ||
@@ -198,11 +198,11 @@ async function main() {
     .map((permission) => permission.id);
 
   // Remove any previously seeded grants as well as preventing new grants.
-  if (commissionerOnlyPermissions.length > 0) {
+  if (restrictedElectionDecisionPermissionIds.length > 0) {
     await prisma.rolePermission.deleteMany({
       where: {
         roleId: superAdmin.id,
-        permissionId: { in: commissionerOnlyPermissions },
+        permissionId: { in: restrictedElectionDecisionPermissionIds },
       },
     });
   }
@@ -537,8 +537,8 @@ async function main() {
     'system.health.view',
   ];
 
-  // Remove legacy system-administration grants from the Administrator role.
-  // These capabilities are reserved for the Super Administrator role.
+  // Remove legacy system-administration and election-decision grants from
+  // the Administrator role; constitutional election authority is IEC-scoped.
   const restrictedAdministratorPermissionCodes = [
     'system.configuration.manage',
     'system.security.manage',
