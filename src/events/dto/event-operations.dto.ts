@@ -1,4 +1,4 @@
-import { IsDateString, IsEnum, IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 import { EventTaskStatus, EventDocumentVisibility } from '../../../generated/prisma/client';
 
 export class CreateEventTaskDto {
@@ -22,7 +22,7 @@ export class CreateEventLogisticsDto {
   @IsOptional() @IsString() @MaxLength(2000) description?: string;
   @IsOptional() @IsInt() @Min(1) quantity?: number;
   @IsOptional() @IsString() owner?: string;
-  @IsOptional() @IsString() @MaxLength(40) status?: string;
+  @IsOptional() @IsIn(['PENDING', 'IN_PROGRESS', 'READY', 'COMPLETED', 'CANCELLED']) status?: string;
   @IsOptional() @IsString() @MaxLength(1000) notes?: string;
 }
 
