@@ -2,7 +2,9 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   AttendanceMethod,
@@ -11,11 +13,36 @@ import {
   EventStatus,
 } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { CheckInDto, CreateEventDto, CreateVenueDto, UpdateEventDto } from './dto/event.dto';
 
 @Injectable()
 export class EventsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(EventsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly notificationsService?: NotificationsService,
+  ) {}
+
+  private async notifyMember(memberId: string, organizationId: string, eventId: string, eventVersion: string, subject: string, message: string) {
+    if (!this.notificationsService) return;
+    try {
+      await this.notificationsService.notifyMemberEvent(memberId, organizationId, eventId, eventVersion, subject, message);
+    } catch (error) {
+      this.logger.warn('Event notification could not be queued for member ' + memberId + ': ' + (error instanceof Error ? error.message : 'Unknown error'));
+    }
+  }
+
+  private async notifyRegisteredMembers(organizationId: string, eventId: string, eventVersion: string, subject: string, message: string) {
+    const registrations = await this.prisma.eventRegistration.findMany({
+      where: { organizationId, eventId, status: EventRegistrationStatus.REGISTERED },
+      select: { memberId: true },
+    });
+    await Promise.all(registrations.map((registration) => this.notifyMember(
+      registration.memberId, organizationId, eventId, eventVersion, subject, message,
+    )));
+  }
 
   private validateDates(input: {
     startsAt?: string;
@@ -166,7 +193,7 @@ export class EventsService {
       throw new BadRequestException('Registration must close no later than the event start.');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.event.update({
         where: { id },
         data: {
@@ -195,6 +222,9 @@ export class EventsService {
       });
       return updated;
     });
+    await this.notifyRegisteredMembers(organizationId, id, 'updated:' + updated.updatedAt.toISOString(),
+      'Event details updated', 'The details for ' + updated.title + ' have been updated. Please review KUHRSA for the latest information.');
+    return updated;
   }
 
   async publish(organizationId: string, actorUserId: string, id: string) {
@@ -203,7 +233,7 @@ export class EventsService {
       throw new BadRequestException('Only draft events can be published.');
     }
     if (event.endsAt <= new Date()) throw new BadRequestException('Past events cannot be published.');
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.event.update({
         where: { id },
         data: { status: EventStatus.PUBLISHED, publishedAt: new Date(), updatedBy: actorUserId },
@@ -217,13 +247,16 @@ export class EventsService {
       });
       return updated;
     });
+    await this.notifyRegisteredMembers(organizationId, id, 'published:' + (updated.publishedAt?.toISOString() || updated.updatedAt.toISOString()),
+      'Event published', updated.title + ' has been published. You can review the event details in KUHRSA.');
+    return updated;
   }
 
   async cancel(organizationId: string, actorUserId: string, id: string) {
     const event = await this.findOne(organizationId, id);
     if (event.status === EventStatus.CANCELLED) return event;
     if (event.status === EventStatus.COMPLETED) throw new BadRequestException('Completed events cannot be cancelled.');
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.event.update({
         where: { id },
         data: { status: EventStatus.CANCELLED, cancelledAt: new Date(), updatedBy: actorUserId },
@@ -238,10 +271,13 @@ export class EventsService {
       });
       return updated;
     });
+    await this.notifyRegisteredMembers(organizationId, id, 'cancelled:' + (updated.cancelledAt?.toISOString() || updated.updatedAt.toISOString()),
+      'Event cancelled', updated.title + ' has been cancelled. Please check KUHRSA for further information.');
+    return updated;
   }
 
   async register(organizationId: string, memberId: string, eventId: string) {
-    return this.prisma.$transaction(async (tx) => {
+    const registration = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Event" WHERE "id" = ${eventId} AND "organizationId" = ${organizationId} FOR UPDATE`;
       const event = await tx.event.findFirst({ where: { id: eventId, organizationId } });
       if (!event) throw new NotFoundException('Event or activity not found.');
@@ -270,6 +306,9 @@ export class EventsService {
         include: { event: true },
       });
     }, { isolationLevel: 'Serializable' });
+    await this.notifyMember(memberId, organizationId, eventId, 'registration:' + registration.id,
+      'Event registration confirmed', 'Your registration for ' + registration.event.title + ' is confirmed. The event starts ' + registration.event.startsAt.toISOString() + '.');
+    return registration;
   }
 
   async cancelRegistration(
@@ -278,7 +317,7 @@ export class EventsService {
     memberId: string,
     eventId: string,
   ) {
-    return this.prisma.$transaction(async (tx) => {
+    const cancelled = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Event" WHERE "id" = ${eventId} AND "organizationId" = ${organizationId} FOR UPDATE`;
       const registration = await tx.eventRegistration.findFirst({
         where: { organizationId, eventId, memberId, status: EventRegistrationStatus.REGISTERED },
@@ -291,6 +330,7 @@ export class EventsService {
       const cancelled = await tx.eventRegistration.update({
         where: { id: registration.id },
         data: { status: EventRegistrationStatus.CANCELLED, cancelledAt: new Date() },
+        include: { event: true },
       });
       await tx.auditLog.create({
         data: {
@@ -306,6 +346,9 @@ export class EventsService {
       });
       return cancelled;
     });
+    await this.notifyMember(memberId, organizationId, eventId, 'registration-cancelled:' + cancelled.id,
+      'Event registration cancelled', 'Your registration for ' + cancelled.event.title + ' has been cancelled.');
+    return cancelled;
   }
 
   async findMyRegistrations(organizationId: string, memberId: string) {
