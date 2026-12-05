@@ -136,7 +136,19 @@ enum NotificationStatus {
   CANCELLED
 }
 
-enum StudentEntitlementStatus {\n  UNVERIFIED\n  VERIFIED\n  LIMIT_REACHED\n}\n\nenum PositionSelectionMethod {\n  ELECTIVE\n  NON_ELECTIVE\n  UNCLASSIFIED\n}\n\nenum PositionStatus {
+enum StudentEntitlementStatus {\n  UNVERIFIED\n  VERIFIED\n  LIMIT_REACHED\n}\n\nenum PositionSelectionMethod {\n  ELECTIVE\n  NON_ELECTIVE\n  UNCLASSIFIED\n}\n\nenum StudentEntitlementStatus {
+  UNVERIFIED
+  VERIFIED
+  LIMIT_REACHED
+}
+
+enum PositionSelectionMethod {
+  ELECTIVE
+  NON_ELECTIVE
+  UNCLASSIFIED
+}
+
+enum PositionStatus {
   ACTIVE
   INACTIVE
   ARCHIVED
@@ -312,6 +324,10 @@ model Member {
   county  String?
 
   status MemberStatus @default(PENDING)
+  studentEntitlementStatus StudentEntitlementStatus @default(UNVERIFIED)
+  studentEntitlementEvidenceReference String?
+  studentEntitlementVerifiedAt DateTime?
+  studentEntitlementVerifiedBy String?
 
   source           MemberSource           @default(REGISTRATION)
   activationStatus MemberActivationStatus @default(PENDING)
@@ -609,6 +625,7 @@ model Position {
   description String?
   status      PositionStatus @default(ACTIVE)
   isExecutive Boolean        @default(true)
+  selectionMethod PositionSelectionMethod @default(UNCLASSIFIED)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
