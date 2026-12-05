@@ -571,7 +571,29 @@ export class NotificationsService {
     if (!member.email) return { status: 'SKIPPED', reason: 'MEMBER_EMAIL_UNAVAILABLE' };
     const deduplicationKey = `event:${eventId}:member:${memberId}:${eventVersion}`;
     const existing = await this.prisma.notification.findUnique({ where: { deduplicationKey } });
-    if (existing) return { notificationId: existing.id, status: existing.status, duplicate: true };
+    if (existing) {
+      // A FAILED delivery may be retried up to three total attempts. The conditional
+      // update is the atomic claim: concurrent callers cannot both reclaim it.
+      if (existing.status === NotificationStatus.FAILED && existing.attempts < 3) {
+        const claimed = await this.prisma.notification.updateMany({
+          where: {
+            id: existing.id,
+            status: NotificationStatus.FAILED,
+            attempts: { lt: 3 },
+          },
+          data: {
+            status: NotificationStatus.PENDING,
+            failedAt: null,
+            errorMessage: null,
+          },
+        });
+        if (claimed.count === 1) return this.sendNotification(existing.id);
+      }
+      // PENDING means another worker owns delivery (or an earlier worker stopped).
+      // SENT is terminal. FAILED after three attempts remains durable for review.
+      const latest = await this.prisma.notification.findUnique({ where: { id: existing.id } });
+      return { notificationId: existing.id, status: latest?.status ?? existing.status, duplicate: true, retryExhausted: (latest?.attempts ?? existing.attempts) >= 3 };
+    }
     const escapedMessage = message.replace(/[&<>"']/g, (character) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     })[character] || character);
