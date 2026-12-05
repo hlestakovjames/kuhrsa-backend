@@ -136,7 +136,7 @@ enum NotificationStatus {
   CANCELLED
 }
 
-enum PositionStatus {
+enum StudentEntitlementStatus {\n  UNVERIFIED\n  VERIFIED\n  LIMIT_REACHED\n}\n\nenum PositionSelectionMethod {\n  ELECTIVE\n  NON_ELECTIVE\n  UNCLASSIFIED\n}\n\nenum PositionStatus {
   ACTIVE
   INACTIVE
   ARCHIVED
