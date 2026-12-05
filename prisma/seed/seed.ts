@@ -553,6 +553,7 @@ async function main() {
     'elections.voting.manage',
     'elections.results.finalize',
     'elections.voters.roll.freeze',
+    'elections.iec.setup',
     'elections.iec.commissioner',
     'elections.iec.approval.record',
     'elections.iec.close',
