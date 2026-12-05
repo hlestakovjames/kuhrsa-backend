@@ -516,4 +516,6 @@ export const allSeedPermissions = [
   permission('elections', 'iec', 'approval.record', 'Record General Assembly approval evidence for an IEC.'),
   permission('elections', 'iec', 'commissioner', 'Access Commissioner-only internal IEC leadership actions.'),
   permission('elections', 'iec', 'close', 'Close an IEC after constitutional completion and final report.'),
+  permission('elections', 'voters.roll', 'view', 'View an approved voter-roll snapshot summary.'),
+  permission('elections', 'voters.roll', 'freeze', 'Approve and freeze the election voter roll as an IEC Commissioner.'),
 ];
