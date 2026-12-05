@@ -21,6 +21,7 @@ describe('MembersService', () => {
   let service: MembersService;
   let prisma: {
     member: { findFirst: jest.Mock };
+    user: { findUnique: jest.Mock };
     memberActivation: { findMany: jest.Mock };
     $transaction: jest.Mock;
   };
@@ -30,6 +31,9 @@ describe('MembersService', () => {
     prisma = {
       member: {
         findFirst: jest.fn(),
+      },
+      user: {
+        findUnique: jest.fn(),
       },
       memberActivation: {
         findMany: jest.fn(),
@@ -455,6 +459,69 @@ describe('MembersService', () => {
     ).rejects.toMatchObject({
       response: expect.objectContaining({
         code: 'MEMBER_EMAIL_CHANGE_REQUIRES_ACCOUNT_FLOW',
+      }),
+    });
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+
+  it('rejects assigning an email already used by another member record', async () => {
+    prisma.member.findFirst
+      .mockResolvedValueOnce({
+        id: 'member-email-edit',
+        organizationId: 'organization-1',
+        email: 'old@example.test',
+        userId: null,
+        status: MemberStatus.INACTIVE,
+        source: MemberSource.MANUAL_ENTRY,
+        activationStatus: MemberActivationStatus.COMPLETED,
+        user: null,
+      })
+      .mockResolvedValueOnce({ id: 'member-email-owner' });
+
+    await expect(
+      service.update(
+        'member-email-edit',
+        'organization-1',
+        'admin-1',
+        { email: 'claimed@example.test' },
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'MEMBER_EMAIL_IN_USE',
+      }),
+    });
+
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects assigning an email already used by another account', async () => {
+    prisma.member.findFirst
+      .mockResolvedValueOnce({
+        id: 'member-email-edit',
+        organizationId: 'organization-1',
+        email: 'old@example.test',
+        userId: null,
+        status: MemberStatus.INACTIVE,
+        source: MemberSource.MANUAL_ENTRY,
+        activationStatus: MemberActivationStatus.COMPLETED,
+        user: null,
+      })
+      .mockResolvedValueOnce(null);
+    prisma.user.findUnique.mockResolvedValue({ id: 'another-user' });
+
+    await expect(
+      service.update(
+        'member-email-edit',
+        'organization-1',
+        'admin-1',
+        { email: 'claimed@example.test' },
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'MEMBER_EMAIL_IN_USE',
       }),
     });
 
