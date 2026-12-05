@@ -155,6 +155,12 @@ enum PositionStatus {
   ARCHIVED
 }
 
+enum PositionConstitutionalBasis {
+  CONSTITUTIONALLY_LISTED
+  GA_ESTABLISHMENT_REQUIRED
+  UNVERIFIED
+}
+
 enum TermStatus {
   DRAFT
   ACTIVE
@@ -642,6 +648,11 @@ model Position {
   status      PositionStatus @default(ACTIVE)
   isExecutive Boolean        @default(true)
   selectionMethod PositionSelectionMethod @default(UNCLASSIFIED)
+  constitutionalBasis PositionConstitutionalBasis @default(UNVERIFIED)
+  constitutionalReference String?
+  establishmentResolutionReference String?
+  establishmentResolutionDate DateTime?
+  operationallyEnabled Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -655,6 +666,8 @@ model Position {
   @@index([organizationId])
   @@index([status])
   @@index([isExecutive])
+  @@index([constitutionalBasis])
+  @@index([operationallyEnabled])
 }
 
 model Term {
