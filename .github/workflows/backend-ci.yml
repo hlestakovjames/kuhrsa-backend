@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - "fix/**"
+      - "ai-02/**"
   pull_request:
     branches:
       - main
