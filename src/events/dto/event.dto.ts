@@ -5,6 +5,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUrl,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -35,7 +36,7 @@ export class CreateEventDto {
   category?: string;
 
   @IsOptional()
-  @IsString()
+  @IsUrl({ protocols: ['https'], require_protocol: true })
   @MaxLength(1000)
   coverImageUrl?: string;
 
@@ -89,7 +90,8 @@ export class UpdateEventDto {
   category?: string | null;
 
   @IsOptional()
-  @IsString()
+  @IsOptional()
+  @IsUrl({ protocols: ['https'], require_protocol: true })
   @MaxLength(1000)
   coverImageUrl?: string | null;
 
