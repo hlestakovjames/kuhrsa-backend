@@ -1123,6 +1123,7 @@ model ElectionApplication {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   electionCycle ElectionCycle @relation(fields: [electionCycleId], references: [id], onDelete: Cascade)
   member Member @relation("ElectionCandidate", fields: [memberId], references: [id], onDelete: Cascade)
   runningMate Member? @relation("ElectionRunningMate", fields: [runningMateMemberId], references: [id], onDelete: SetNull)
