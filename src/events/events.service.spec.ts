@@ -217,4 +217,24 @@ describe('EventsService', () => {
     );
   });
 
+
+  it('exposes only explicitly published upcoming KUHRSA events through the public projection', async () => {
+    prisma.event.findMany.mockResolvedValue([]);
+    await service.findPublicEvents();
+    const query = prisma.event.findMany.mock.calls[0][0];
+    expect(query.where).toEqual(expect.objectContaining({
+      organization: { code: 'KUHRSA' },
+      status: 'PUBLISHED',
+      endsAt: expect.objectContaining({ gte: expect.any(Date) }),
+    }));
+    expect(query.select).not.toHaveProperty('registrations');
+    expect(query.select).not.toHaveProperty('attendances');
+  });
+
+  it('rejects malformed QR credentials before attempting attendance writes', async () => {
+    await expect(service.checkInWithQr('org-123', 'user-123', 'event-123', { token: 'not-a-signed-token' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
 });
