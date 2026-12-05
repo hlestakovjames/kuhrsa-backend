@@ -93,8 +93,14 @@ describe('EventsService', () => {
       },
     };
     prisma.$transaction.mockImplementation(async (callback: (client: typeof tx) => unknown) => callback(tx));
+    const notifications = { notifyMemberEvent: jest.fn().mockResolvedValue({ status: 'SENT' }) };
+    service = new EventsService(prisma as unknown as PrismaService, notifications as any);
 
     await expect(service.register('org-1', 'member-1', 'event-1')).resolves.toEqual(created);
+    expect(notifications.notifyMemberEvent).toHaveBeenCalledWith(
+      'member-1', 'org-1', 'event-1', 'registration:registration-new',
+      'Event registration confirmed', expect.stringContaining('Invalid'),
+    );
 
     expect(tx.eventRegistration.findFirst).toHaveBeenCalledWith({
       where: {
@@ -186,6 +192,27 @@ describe('EventsService', () => {
       .rejects.toThrow('Attendance has already been recorded.');
     expect(tx.eventAttendance.create).not.toHaveBeenCalled();
     expect(tx.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('dispatches one idempotent 24-hour reminder to active registrants', async () => {
+    const notifications = { notifyMemberEvent: jest.fn().mockResolvedValue({ status: 'SENT' }) };
+    service = new EventsService(prisma as unknown as PrismaService, notifications as any);
+    prisma.event.findMany.mockResolvedValue([{
+      id: 'event-1', organizationId: 'org-1', title: 'Annual Meeting',
+      startsAt: new Date('2027-01-10T10:00:00.000Z'),
+      registrations: [{ memberId: 'member-1' }, { memberId: 'member-2' }],
+    }]);
+
+    await service.processUpcomingReminders();
+
+    expect(prisma.event.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ status: 'PUBLISHED', startsAt: expect.objectContaining({ gte: expect.any(Date), lt: expect.any(Date) }) }),
+    }));
+    expect(notifications.notifyMemberEvent).toHaveBeenCalledTimes(2);
+    expect(notifications.notifyMemberEvent).toHaveBeenCalledWith(
+      'member-1', 'org-1', 'event-1', 'reminder-24h',
+      'Reminder: Annual Meeting is tomorrow', expect.stringContaining('Annual Meeting'),
+    );
   });
 
 });
