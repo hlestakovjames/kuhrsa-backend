@@ -225,4 +225,155 @@ export class ElectionsService {
       return updated;
     });
   }
-}
+
+  private async assertEligibleStudent(organizationId: string, memberId: string, positionSelectionMethod: string) {
+    const member = await this.prisma.member.findFirst({
+      where: { id: memberId, organizationId },
+      include: { user: { select: { status: true } }, membershipPeriods: true },
+    });
+    if (!member) throw new NotFoundException('Member not found.');
+    const { evaluateMembershipEligibility } = await import('../members/membership-eligibility');
+    const decision = evaluateMembershipEligibility({
+      organizationId,
+      purpose: 'ELECTIVE_CANDIDACY',
+      evaluatedAt: new Date(),
+      requiresActiveUser: true,
+      positionSelectionMethod: positionSelectionMethod === 'ELECTIVE' ? 'ELECTIVE' : positionSelectionMethod === 'NON_ELECTIVE' ? 'APPOINTED' : undefined,
+      member: {
+        organizationId: member.organizationId,
+        category: member.category,
+        status: member.status,
+        activationStatus: member.activationStatus,
+        userStatus: member.user?.status ?? null,
+        studentEntitlement: member.studentEntitlementStatus,
+        graduationStatus: member.category === 'ALUMNI' ? 'UNCONFIRMED' : 'NOT_APPLICABLE',
+        membershipPeriods: member.membershipPeriods.map((period) => ({
+          status: period.status,
+          startsAt: period.startsAt,
+          endsAt: period.endsAt,
+        })),
+      },
+    });
+    if (!decision.eligible) {
+      throw new ConflictException({
+        code: 'ELECTION_CANDIDACY_INELIGIBLE',
+        message: 'The member does not currently meet the verified constitutional membership eligibility requirements.',
+        reasons: decision.reasonCodes,
+        policyVersion: decision.policyVersion,
+      });
+    }
+    return member;
+  }
+
+  async submitApplication(organizationId: string, memberId: string, cycleId: string, input: {
+    positionId: string; runningMateMemberId?: string; statement?: string;
+  }) {
+    const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId } });
+    if (!cycle) throw new NotFoundException('Election cycle not found.');
+    const now = new Date();
+    if (cycle.status !== 'NOMINATIONS_OPEN' ||
+        !cycle.nominationsOpenAt || !cycle.nominationsCloseAt ||
+        now < cycle.nominationsOpenAt || now >= cycle.nominationsCloseAt) {
+      throw new ConflictException({ code: 'ELECTION_NOMINATIONS_CLOSED' });
+    }
+    const position = await this.prisma.position.findFirst({
+      where: { id: input.positionId, organizationId, status: 'ACTIVE' },
+    });
+    if (!position) throw new NotFoundException('Elective position not found.');
+    if (position.selectionMethod !== 'ELECTIVE') {
+      throw new ConflictException({ code: 'POSITION_NOT_ELECTIVE' });
+    }
+    if (position.code === 'VICE_CHAIRPERSON') {
+      throw new ConflictException({ code: 'VICE_CHAIRPERSON_JOINT_TICKET_ONLY', message: 'Vice Chairperson applications are submitted together with the Chairperson joint ticket.' });
+    }
+    await this.assertEligibleStudent(organizationId, memberId, position.selectionMethod);
+    let runningMateMemberId: string | null = null;
+    if (position.code === 'CHAIRPERSON') {
+      if (!input.runningMateMemberId || input.runningMateMemberId === memberId) {
+        throw new ConflictException({ code: 'CHAIRPERSON_JOINT_TICKET_REQUIRED' });
+      }
+      await this.assertEligibleStudent(organizationId, input.runningMateMemberId, 'ELECTIVE');
+      runningMateMemberId = input.runningMateMemberId;
+    } else if (input.runningMateMemberId) {
+      throw new ConflictException({ code: 'RUNNING_MATE_NOT_ALLOWED_FOR_POSITION' });
+    }
+    const commission = await this.prisma.electoralCommission.findUnique({ where: { electionCycleId: cycleId } });
+    if (!commission || commission.status !== ElectoralCommissionStatus.ACTIVE) {
+      throw new ConflictException({ code: 'ACTIVE_IEC_REQUIRED' });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const application = await tx.electionApplication.create({
+        data: {
+          organizationId, electionCycleId: cycleId, memberId,
+          positionId: position.id, runningMateMemberId,
+          statement: input.statement?.trim() || null,
+          status: 'SUBMITTED', submittedAt: now,
+        },
+        include: {
+          position: { select: { id: true, code: true, name: true } },
+          member: { select: { id: true, memberNumber: true } },
+          runningMate: { select: { id: true, memberNumber: true } },
+        },
+      });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId: null, action: 'CREATE',
+        entityType: 'ElectionApplication', entityId: application.id,
+        newValue: { electionCycleId: cycleId, memberId, positionId: position.id, status: application.status, jointTicket: Boolean(runningMateMemberId) },
+      }});
+      return application;
+    });
+  }
+
+  async listMyApplications(organizationId: string, memberId: string) {
+    return this.prisma.electionApplication.findMany({
+      where: { organizationId, memberId },
+      include: { electionCycle: { select: { id: true, title: true, status: true } }, position: { select: { id: true, name: true, code: true } }, runningMate: { select: { id: true, memberNumber: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async listApplications(organizationId: string, cycleId: string) {
+    const commission = await this.prisma.electoralCommission.findUnique({ where: { electionCycleId: cycleId } });
+    if (!commission || commission.organizationId !== organizationId || commission.status !== ElectoralCommissionStatus.ACTIVE) {
+      throw new ForbiddenException({ code: 'ACTIVE_IEC_REQUIRED' });
+    }
+    return this.prisma.electionApplication.findMany({
+      where: { organizationId, electionCycleId: cycleId },
+      include: { member: { select: { id: true, memberNumber: true, category: true, email: true } }, position: { select: { id: true, name: true, code: true } }, runningMate: { select: { id: true, memberNumber: true } } },
+      orderBy: { submittedAt: 'asc' },
+    });
+  }
+
+  async reviewApplication(organizationId: string, actorUserId: string, applicationId: string, status: 'UNDER_REVIEW' | 'CLARIFICATION_REQUIRED' | 'APPROVED' | 'REJECTED', reason?: string) {
+    const application = await this.prisma.electionApplication.findFirst({
+      where: { id: applicationId, organizationId },
+      include: { electionCycle: { include: { commission: { include: { commissioners: true } } } } },
+    });
+    if (!application) throw new NotFoundException('Election application not found.');
+    const commission = application.electionCycle.commission;
+    if (!commission || commission.status !== ElectoralCommissionStatus.ACTIVE) throw new ForbiddenException({ code: 'ACTIVE_IEC_REQUIRED' });
+    const actorMember = await this.prisma.member.findFirst({ where: { organizationId, userId: actorUserId }, select: { id: true } });
+    if (!actorMember || !commission.commissioners.some((c) => c.memberId === actorMember.id && c.status === ElectoralCommissionerStatus.APPROVED)) {
+      throw new ForbiddenException({ code: 'IEC_COMMISSIONER_ONLY' });
+    }
+    if (!['SUBMITTED','UNDER_REVIEW','CLARIFICATION_REQUIRED'].includes(application.status)) {
+      throw new ConflictException({ code: 'APPLICATION_NOT_REVIEWABLE' });
+    }
+    if ((status === 'REJECTED' || status === 'CLARIFICATION_REQUIRED') && !reason?.trim()) {
+      throw new ConflictException({ code: 'REVIEW_REASON_REQUIRED' });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.electionApplication.update({
+        where: { id: applicationId },
+        data: { status, reviewedAt: new Date(), reviewedBy: actorUserId, reviewReason: reason?.trim() || null },
+      });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: status === 'APPROVED' ? 'APPROVE' : status === 'REJECTED' ? 'REJECT' : 'UPDATE',
+        entityType: 'ElectionApplication', entityId: applicationId,
+        oldValue: { status: application.status },
+        newValue: { status, reviewReason: reason?.trim() || null },
+      }});
+      return updated;
+    });
+  }
+\n}
