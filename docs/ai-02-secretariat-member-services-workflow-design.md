@@ -71,7 +71,35 @@ The final states, allowed transitions, reopen behavior and who may perform each 
 - Notifications are emitted through AI-03's approved delivery interface after the transaction commits.
 - Member service requests must not imply membership activation, financial settlement or eligibility.
 
-### 4.4 Candidate API surface
+### 4.4 Membership-aware service catalogue and limited access
+
+The Member Services catalogue must support service-by-service eligibility. Membership expiry must not automatically hide every service or permit every service.
+
+Proposed access classifications (names are conceptual until the API/data contract is approved):
+
+| Classification | Access intent |
+|---|---|
+| `PUBLIC` | Public guidance/catalogue; no authenticated membership entitlement |
+| `ACCOUNT_SUPPORT` | Authenticated account, registration, verification and renewal support; no current paid period required |
+| `LIMITED_FORMER_MEMBER` | Selected services available to a member after non-renewal, only within an approved lapse-age window |
+| `CURRENT_MEMBER` | Requires a current active membership period |
+| `STAFF_ONLY` | Controlled by AI-01 staff permissions and assignment scope |
+
+The catalogue should expose a safe eligibility result for each service (available, unavailable, or review required) and a clear next step such as renew membership or contact the Secretariat. The backend must enforce the rule; hiding or disabling a portal button is not security.
+
+A former member's limited-access entitlement must not restore voting, elective candidacy, current-member benefits or staff access. Existing requests should remain visible to the requester under the approved privacy rules after expiry; new submissions and restricted fulfilment must be re-evaluated at the point of action.
+
+The lapse-age calculation must use the authoritative membership-period end instant and institutional calendar/time standard. The Project Owner must decide:
+1. When after the renewal deadline or membership-period end restrictions begin.
+2. The duration of the limited-access window, and whether administrators may configure it.
+3. Which exact Member Services catalogue entries remain available during that window.
+4. Whether any services remain available after the limited-access window ends.
+5. Whether alumni and lecturers have different service entitlements.
+6. Which fulfilment actions require a fresh eligibility check.
+
+Until those decisions are approved, no grace period, window length, or individual service entitlement is assumed. Unclassified services must fail closed for restricted actions and be flagged for policy review.
+
+### 4.5 Candidate API surface
 
 To be finalized with AI-01 API conventions:
 
