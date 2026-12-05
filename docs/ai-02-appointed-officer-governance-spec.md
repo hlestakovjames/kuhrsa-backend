@@ -76,7 +76,7 @@ A formal appointment creates a PENDING PositionAssignment. It does not automatic
 - Each appointed officer serves only for the remainder of the current Executive Board term.
 - The appointment end date must equal the selected current Executive Board term end date.
 - The appointee may be considered for reappointment by a subsequent administration, subject to a fresh recommendation and General Assembly approval.
-- This implementation covers initial appointments to the approved appointed offices. A vacancy replacement must follow the same authority sequence, but must not use this endpoint operationally until Article VII 7.14(6)'s vacancy-specific eligibility rule is interpreted and its additional check is implemented.
+- This implementation covers initial appointments to the approved appointed offices. A vacancy replacement must follow the applicable constitutional succession and replacement provisions. Do not use this initial-appointment endpoint for vacancy replacements until Schedule II, Part 6 has been formally interpreted for the specific office and the resulting eligibility checks are implemented.
 
 ## 6. Constitutional cross-check
 
@@ -96,7 +96,7 @@ The Constitution remains supreme. Relevant provisions include:
 ### Constitutional alignment issues — must not be silently bypassed
 
 1. Article VIII 8.1 continues to recognize nine elective positions. The Project Owner has clarified that seven are currently enabled as operational positions in the KUHRSA system; the remaining two are not currently activated in the system. This is an operational configuration decision, not a constitutional amendment, abolition, or reclassification. All nine constitutional positions must remain represented in the governance reference catalogue, with operational status tracked separately from constitutional status. Before enabling a currently inactive position, map its constitutional title and authority to the system position catalogue and obtain any approvals required by the Constitution. Do not describe the two inactive positions as constitutionally removed or appointed.
-2. Article VII 7.14(6) contains broad appointment/replacement language in the vacancy context. Its interaction with appointed offices, particularly year-specific Legal Representatives, requires a documented constitutional interpretation or amendment before it is treated as a blanket eligibility exemption.
+2. Schedule II, Part/paragraph 6 (Restriction on Succession, Appointment and Replacement) contains broad appointment/replacement language in the vacancy context. Its interaction with appointed offices, particularly year-specific Legal Representatives, requires a documented constitutional interpretation or amendment before it is treated as a blanket eligibility exemption.
 3. The approved policy's no-separate-participation-threshold rule applies only insofar as no other constitutional qualification expressly governs the particular appointment.
 4. The two-thirds gender principle must be considered and documented by the Executive Board/General Assembly where practicable. The current member data model does not provide a reliable basis for automatic enforcement; the application therefore records the decision evidence rather than inventing a gender field or hard-blocking nominations.
 5. The General Assembly resolution establishing each additional office and any required constitutional amendment/authorization must be recorded before Admin formalizes the appointment. A system record is evidence storage, not proof that a resolution was lawfully passed.
