@@ -144,7 +144,6 @@ enum StudentEntitlementStatus {
 
 enum PositionSelectionMethod {
   ELECTIVE
-  APPOINTED
   NON_ELECTIVE
   UNCLASSIFIED
 }
