@@ -673,6 +673,7 @@ async function main() {
         name: positionData.name,
         description: positionData.description,
         isExecutive: true,
+        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','ACADEMIC_RESEARCH_DIRECTOR','MEMBERSHIP_WELFARE_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR','ORGANIZING_SECRETARY'].includes(positionData.code) ? 'ELECTIVE' : positionData.code === 'ICT_MANAGER' ? 'NON_ELECTIVE' : 'UNCLASSIFIED',
       },
       create: {
         organizationId: organization.id,
@@ -681,6 +682,7 @@ async function main() {
         description: positionData.description,
         status: 'ACTIVE',
         isExecutive: true,
+        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','ACADEMIC_RESEARCH_DIRECTOR','MEMBERSHIP_WELFARE_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR','ORGANIZING_SECRETARY'].includes(positionData.code) ? 'ELECTIVE' : positionData.code === 'ICT_MANAGER' ? 'NON_ELECTIVE' : 'UNCLASSIFIED',
       },
     });
   }
