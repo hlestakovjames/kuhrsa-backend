@@ -1017,6 +1017,10 @@ export class GovernanceService {
       throw new NotFoundException('Leadership term not found.');
     }
 
+    if (position.selectionMethod === 'APPOINTED') {
+      throw new ConflictException({ code: 'APPOINTMENT_WORKFLOW_REQUIRED', message: 'Appointed offices must use the Executive Board recommendation and General Assembly approval workflow.' });
+    }
+
     if (position.status !== PositionStatus.ACTIVE) {
       throw new ConflictException({
         code: 'POSITION_NOT_ACTIVE',
@@ -1322,12 +1326,15 @@ export class GovernanceService {
     if (nomination.term.status !== TermStatus.ACTIVE || nomination.endsAt.getTime() !== nomination.term.endsAt.getTime()) {
       throw new ConflictException({ code: 'APPOINTMENT_TERM_INVALID', message: 'The appointment must remain within the current Executive Board term.' });
     }
+    const roleIds = [...new Set(dto.roleIds ?? [])];
+    if (roleIds.length > 0) await this.validatePositionAssignmentRoles(organizationId, roleIds);
     return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const assignment = await tx.positionAssignment.create({ data: {
         organizationId, memberId: nomination.memberId, positionId: nomination.positionId, termId: nomination.termId,
         appointmentNominationId: nomination.id, status: PositionAssignmentStatus.PENDING,
         startsAt: nomination.startsAt, endsAt: nomination.endsAt, assignedBy: actorUserId,
         notes: 'Formal appointment following General Assembly approval. Awaiting constitutional oath and activation.',
+        roles: roleIds.length > 0 ? { create: roleIds.map((roleId) => ({ roleId, assignedBy: actorUserId })) } : undefined,
       } });
       const updated = await tx.appointmentNomination.update({ where: { id }, data: {
         status: 'APPOINTED', constitutionalAuthorityReference: dto.constitutionalAuthorityReference.trim(),
