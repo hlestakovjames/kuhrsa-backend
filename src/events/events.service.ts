@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
   Optional,
   OnModuleDestroy,
   OnModuleInit,
@@ -722,9 +723,17 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     return { deleted: true };
   }
 
-  async listDocuments(organizationId: string, eventId: string) {
+  async listDocuments(organizationId: string, eventId: string, visibility: 'INTERNAL' | 'PARTICIPANTS' | 'PUBLIC' = 'INTERNAL') {
     await this.assertEvent(organizationId, eventId);
-    return this.prisma.eventDocument.findMany({ where: { organizationId, eventId }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true }, orderBy: { createdAt: 'desc' } });
+    // The legacy generic view permission is intentionally limited to INTERNAL.
+    // Participant/public visibility is exposed only through separately permissioned routes.
+    return this.prisma.eventDocument.findMany({ where: { organizationId, eventId, visibility }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true }, orderBy: { createdAt: 'desc' } });
+  }
+
+  private assertDocumentScanningAvailable(): never {
+    // No malware-scanning provider/quarantine pipeline is integrated yet. Fail closed:
+    // do not accept or serve files until scanning has been implemented and approved.
+    throw new ServiceUnavailableException('Event document uploads and downloads are disabled until malware scanning and quarantine are configured.');
   }
 
   private r2Config() {
@@ -769,6 +778,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async createDocumentUploadUrl(organizationId: string, eventId: string, dto: CreateEventDocumentUploadDto) {
+    this.assertDocumentScanningAvailable();
     await this.assertEvent(organizationId, eventId);
     const allowedTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']);
     if (!allowedTypes.has(dto.contentType)) throw new BadRequestException('Unsupported event document file type.');
@@ -779,14 +789,16 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     return { uploadUrl: signed.url, storageKey: key, storageProvider: 'R2', expiresInSeconds: 600, requiredHeaders: { 'Content-Type': dto.contentType } };
   }
 
-  async getDocumentDownloadUrl(organizationId: string, eventId: string, documentId: string) {
-    const document = await this.prisma.eventDocument.findFirst({ where: { id: documentId, organizationId, eventId } });
+  async getDocumentDownloadUrl(organizationId: string, eventId: string, documentId: string, allowedVisibility: 'INTERNAL' | 'PARTICIPANTS' | 'PUBLIC' = 'INTERNAL') {
+    this.assertDocumentScanningAvailable();
+    const document = await this.prisma.eventDocument.findFirst({ where: { id: documentId, organizationId, eventId, visibility: allowedVisibility } });
     if (!document) throw new NotFoundException('Event document not found.');
     const signed = this.presignR2('GET', document.storageKey, 300);
     return { downloadUrl: signed.url, expiresInSeconds: 300, fileName: document.name, contentType: document.mimeType };
   }
 
   async registerDocument(organizationId: string, actorUserId: string, eventId: string, dto: CreateEventDocumentDto) {
+    this.assertDocumentScanningAvailable();
     await this.assertEvent(organizationId, eventId);
     if (dto.storageProvider !== 'R2') throw new BadRequestException('Only the configured private R2 storage provider is supported.');
     if (!dto.storageKey.startsWith(organizationId + '/' + eventId + '/')) throw new BadRequestException('Document storage key must be scoped to its organization and event.');
@@ -797,23 +809,32 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     const storedSize = Number(objectResponse.headers.get('content-length'));
     const storedType = objectResponse.headers.get('content-type')?.split(';')[0];
     if (storedSize !== dto.sizeBytes || storedType !== dto.mimeType) throw new BadRequestException('Uploaded document metadata does not match the stored object.');
-    const document = await this.prisma.eventDocument.create({ data: { organizationId, eventId, name: dto.name.trim(), description: dto.description?.trim() || null, storageKey: dto.storageKey, storageProvider: dto.storageProvider, mimeType: dto.mimeType, sizeBytes: dto.sizeBytes, visibility: dto.visibility, uploadedBy: actorUserId }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true } });
-    await this.prisma.auditLog.create({ data: { organizationId, actorUserId, action: 'CREATE', entityType: 'EventDocument', entityId: document.id, newValue: { eventId, name: document.name, mimeType: document.mimeType, sizeBytes: document.sizeBytes, visibility: document.visibility } } });
-    return document;
+    return this.prisma.$transaction(async (tx) => {
+      const document = await tx.eventDocument.create({ data: { organizationId, eventId, name: dto.name.trim(), description: dto.description?.trim() || null, storageKey: dto.storageKey, storageProvider: dto.storageProvider, mimeType: dto.mimeType, sizeBytes: dto.sizeBytes, visibility: dto.visibility, uploadedBy: actorUserId }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'CREATE', entityType: 'EventDocument', entityId: document.id, newValue: { eventId, name: document.name, mimeType: document.mimeType, sizeBytes: document.sizeBytes, visibility: document.visibility } } });
+      return document;
+    });
   }
 
 
   async removeDocumentRecord(organizationId: string, actorUserId: string, eventId: string, documentId: string) {
     const document = await this.prisma.eventDocument.findFirst({ where: { id: documentId, organizationId, eventId } });
     if (!document) throw new NotFoundException('Event document not found.');
-    const signed = this.presignR2('DELETE', document.storageKey, 60);
-    const objectResponse = await fetch(signed.url, { method: 'DELETE' });
-    if (!objectResponse.ok && objectResponse.status !== 404) throw new BadRequestException('The document could not be deleted from private storage.');
+    // Commit the record removal and audit first. A DB/audit failure therefore
+    // leaves the private object and its metadata intact. A later R2 failure can
+    // only leave an unreferenced private object for storage cleanup, never a live
+    // database record pointing at an object that was deleted prematurely.
     await this.prisma.$transaction(async (tx) => {
       await tx.eventDocument.delete({ where: { id: documentId } });
       await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'DELETE', entityType: 'EventDocument', entityId: documentId, oldValue: { eventId, name: document.name, storageProvider: document.storageProvider } } });
     });
-    return { deleted: true };
+    const signed = this.presignR2('DELETE', document.storageKey, 60);
+    const objectResponse = await fetch(signed.url, { method: 'DELETE' });
+    if (!objectResponse.ok && objectResponse.status !== 404) {
+      this.logger.warn('Event document record was removed but private R2 cleanup is pending for key ' + document.storageKey);
+      return { deleted: true, storageCleanupPending: true };
+    }
+    return { deleted: true, storageCleanupPending: false };
   }
 
   async issueCertificate(organizationId: string, actorUserId: string, eventId: string, dto: IssueCertificateDto) {
@@ -823,9 +844,11 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     const attended = await this.prisma.eventAttendance.findFirst({ where: { organizationId, eventId, memberId: dto.memberId }, include: { member: { include: { user: { select: { firstName: true, lastName: true } } } } } });
     if (!attended) throw new BadRequestException('A certificate can only be issued to a verified attendee.');
     const recipientName = dto.recipientName?.trim() || [attended.member.user?.firstName, attended.member.user?.lastName].filter(Boolean).join(' ') || attended.member.memberNumber;
-    const certificate = await this.prisma.eventCertificate.create({ data: { organizationId, eventId, memberId: dto.memberId, certificateCode: 'KUHRSA-' + randomUUID().toUpperCase(), recipientName, issuedBy: actorUserId } });
-    await this.prisma.auditLog.create({ data: { organizationId, actorUserId, action: 'CREATE', entityType: 'EventCertificate', entityId: certificate.id, newValue: { eventId, memberId: dto.memberId, certificateCode: certificate.certificateCode } } });
-    return certificate;
+    return this.prisma.$transaction(async (tx) => {
+      const certificate = await tx.eventCertificate.create({ data: { organizationId, eventId, memberId: dto.memberId, certificateCode: 'KUHRSA-' + randomUUID().toUpperCase(), recipientName, issuedBy: actorUserId } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'CREATE', entityType: 'EventCertificate', entityId: certificate.id, newValue: { eventId, memberId: dto.memberId, certificateCode: certificate.certificateCode } } });
+      return certificate;
+    });
   }
 
   async listCertificates(organizationId: string, eventId: string) {
@@ -837,9 +860,11 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     const current = await this.prisma.eventCertificate.findFirst({ where: { id: certificateId, organizationId } });
     if (!current) throw new NotFoundException('Certificate not found.');
     if (current.revokedAt) return current;
-    const updated = await this.prisma.eventCertificate.update({ where: { id: certificateId }, data: { revokedAt: new Date(), revokedReason: reason.trim() } });
-    await this.prisma.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'EventCertificate', entityId: certificateId, oldValue: { revokedAt: null }, newValue: { revokedAt: updated.revokedAt, revokedReason: updated.revokedReason } } });
-    return updated;
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.eventCertificate.update({ where: { id: certificateId }, data: { revokedAt: new Date(), revokedReason: reason.trim() } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'EventCertificate', entityId: certificateId, oldValue: { revokedAt: null }, newValue: { revokedAt: updated.revokedAt, revokedReason: updated.revokedReason } } });
+      return updated;
+    });
   }
 
 
