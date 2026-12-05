@@ -219,30 +219,22 @@ export class ElectionsService {
     });
   }
 
-  async electInternalOffice(organizationId: string, actorUserId: string, commissionId: string, commissionerId: string, office: ElectoralCommissionerOffice, electionReference: string) {
-    const commission = await this.getCommission(organizationId, commissionId);
-    if (commission.status !== ElectoralCommissionStatus.ACTIVE) throw new ConflictException({ code: 'IEC_NOT_ACTIVE' });
-    const actorMember = await this.prisma.member.findFirst({ where: { organizationId, userId: actorUserId }, select: { id: true } });
-    if (!actorMember || !commission.commissioners.some((c) => c.memberId === actorMember.id && c.status === ElectoralCommissionerStatus.APPROVED)) {
-      throw new ForbiddenException({ code: 'IEC_COMMISSIONER_ONLY' });
-    }
-    const target = commission.commissioners.find((c) => c.id === commissionerId && c.status === ElectoralCommissionerStatus.APPROVED);
-    if (!target) throw new NotFoundException('Approved Commissioner not found.');
-    if (target.office && target.office !== office) throw new ConflictException({ code: 'IEC_INTERNAL_OFFICER_ALREADY_ELECTED' });
-    const currentHolder = commission.commissioners.find((item) => item.office === office && item.id !== commissionerId);
-    if (currentHolder) throw new ConflictException({ code: 'IEC_INTERNAL_OFFICE_ALREADY_FILLED' });
-    if (!electionReference?.trim()) throw new ConflictException({ code: 'IEC_INTERNAL_ELECTION_EVIDENCE_REQUIRED' });
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.electoralCommissioner.update({
-        where: { id: commissionerId },
-        data: { office, officeElectedAt: new Date(), officeElectionReference: electionReference.trim() },
-      });
-      await tx.auditLog.create({ data: {
-        organizationId, actorUserId, action: 'UPDATE',
-        entityType: 'ElectoralCommissioner', entityId: commissionerId,
-        newValue: { office, officeElectionReference: electionReference.trim(), electedByCommissionerMemberId: actorMember.id },
-      }});
-      return updated;
+  async electInternalOffice(
+    _organizationId: string,
+    _actorUserId: string,
+    _commissionId: string,
+    _commissionerId: string,
+    _office: ElectoralCommissionerOffice,
+    _electionReference: string,
+  ) {
+    // The Constitution requires the Commissioners to elect their own officers.
+    // The current contract stores only one actor's target selection and a free-
+    // text reference; it does not capture or verify the collective decision.
+    // Do not activate an office assignment until the approved collective
+    // decision/evidence model and its rules are established.
+    throw new ConflictException({
+      code: 'IEC_INTERNAL_ELECTION_EVIDENCE_CONTRACT_REQUIRED',
+      message: 'Internal IEC officer assignment is unavailable until collective election evidence can be recorded and verified.',
     });
   }
 
