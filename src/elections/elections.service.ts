@@ -1041,7 +1041,7 @@ export class ElectionsService {
     });
   }
 
-  async listPetitions(organizationId: string, cycleId: string, actorUserId: string) {
+  async listPetitions(organizationId: string, cycleId: string) {
     const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId }, select: { id: true } });
     if (!cycle) throw new NotFoundException('Election cycle not found.');
     return this.prisma.electionPetition.findMany({
