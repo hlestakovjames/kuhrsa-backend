@@ -263,6 +263,7 @@ model Organization {
   secretariatCorrespondence SecretariatCorrespondence[]
   secretariatLetterDrafts SecretariatLetterDraft[]
   secretariatNoticeDrafts SecretariatNoticeDraft[]
+  secretariatDocuments SecretariatDocument[]
 
   @@index([name])
 }
@@ -1089,4 +1090,25 @@ model SecretariatDraftActivity {
   @@index([letterDraftId, createdAt])
   @@index([noticeDraftId, createdAt])
   @@index([actorUserId])
+}
+
+
+model SecretariatDocument {
+  id              String   @id @default(uuid())
+  organizationId  String
+  reference       String
+  title           String
+  documentType    String
+  description     String?
+  registeredBy    String
+  storageStatus   String   @default("PENDING_STORAGE_LINK")
+  storageObjectId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, reference])
+  @@index([organizationId, documentType, createdAt])
+  @@index([organizationId, storageStatus])
 }

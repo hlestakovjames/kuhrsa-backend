@@ -11,6 +11,7 @@ import { CreateNoticeDraftDto } from './dto/create-notice-draft.dto';
 import { UpdateDraftStatusDto } from './dto/update-draft-status.dto';
 import { UpdateLetterDraftDto } from './dto/update-letter-draft.dto';
 import { UpdateNoticeDraftDto } from './dto/update-notice-draft.dto';
+import { CreateSecretariatDocumentDto } from './dto/create-secretariat-document.dto';
 
 @Controller('secretariat')
 @UseGuards(AuthGuard('jwt'))
@@ -93,6 +94,28 @@ export class SecretariatController {
   @Permissions('secretariat.notices.manage')
   editNoticeDraft(@Param('id') id: string, @Body() dto: UpdateNoticeDraftDto, @Request() req: AuthenticatedRequest) {
     return this.service.editNoticeDraft(id, req.user.organizationId, req.user.id, dto);
+  }
+
+
+  @Get('documents')
+  @UseGuards(PermissionsGuard)
+  @Permissions('secretariat.documents.view')
+  listDocuments(@Request() req: AuthenticatedRequest) {
+    return this.service.listDocuments(req.user.organizationId);
+  }
+
+  @Post('documents')
+  @UseGuards(PermissionsGuard)
+  @Permissions('secretariat.documents.manage')
+  createDocument(@Body() dto: CreateSecretariatDocumentDto, @Request() req: AuthenticatedRequest) {
+    return this.service.createDocument(req.user.organizationId, req.user.id, dto);
+  }
+
+  @Get('reports')
+  @UseGuards(PermissionsGuard)
+  @Permissions('secretariat.reports.view')
+  getReports(@Request() req: AuthenticatedRequest) {
+    return this.service.getReports(req.user.organizationId);
   }
 
 }
