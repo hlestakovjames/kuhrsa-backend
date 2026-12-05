@@ -518,4 +518,5 @@ export const allSeedPermissions = [
   permission('elections', 'iec', 'close', 'Close an IEC after constitutional completion and final report.'),
   permission('elections', 'voters.roll', 'view', 'View an approved voter-roll snapshot summary.'),
   permission('elections', 'voters.roll', 'freeze', 'Approve and freeze the election voter roll as an IEC Commissioner.'),
+  permission('elections', 'petitions', 'view', 'View election petitions and Commissioner conflict declarations.'),
 ];
