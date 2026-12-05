@@ -53,8 +53,31 @@ export class NotificationsService {
     return process.env.FRONTEND_URL?.trim() || 'http://localhost:3000';
   }
 
-  private getEmailFrom(): string {
-    return process.env.EMAIL_FROM?.trim() || 'KUHRSA <onboarding@resend.dev>';
+  private getEmailFrom(type: NotificationType): string {
+    const senderByType: Record<NotificationType, string> = {
+      [NotificationType.MIGRATION_WELCOME]:
+        process.env.EMAIL_FROM_GENERAL?.trim() ||
+        'KUHRSA Automated Services <kuhrsa.no-reply@nexushubgroup.co.ke>',
+      [NotificationType.MEMBER_WELCOME]:
+        process.env.EMAIL_FROM_GENERAL?.trim() ||
+        'KUHRSA Automated Services <kuhrsa.no-reply@nexushubgroup.co.ke>',
+      [NotificationType.ACCOUNT_ACTIVATED]:
+        process.env.EMAIL_FROM_NOTIFICATIONS?.trim() ||
+        'KUHRSA Notifications <kuhrsa.notifications@nexushubgroup.co.ke>',
+      [NotificationType.MEMBERSHIP_RENEWAL]:
+        process.env.EMAIL_FROM_NOTIFICATIONS?.trim() ||
+        'KUHRSA Notifications <kuhrsa.notifications@nexushubgroup.co.ke>',
+      [NotificationType.PAYMENT_CONFIRMATION]:
+        process.env.EMAIL_FROM_NOTIFICATIONS?.trim() ||
+        'KUHRSA Notifications <kuhrsa.notifications@nexushubgroup.co.ke>',
+      [NotificationType.PASSWORD_RESET]:
+        process.env.EMAIL_FROM_SECURITY?.trim() ||
+        'KUHRSA Security <kuhrsa.security@nexushubgroup.co.ke>',
+      [NotificationType.GENERAL_NOTICE]:
+        process.env.EMAIL_FROM_NOTIFICATIONS?.trim() ||
+        'KUHRSA Notifications <kuhrsa.notifications@nexushubgroup.co.ke>',
+    };
+    return senderByType[type];
   }
 
   private async getMember(
@@ -177,7 +200,7 @@ export class NotificationsService {
       const subject = notification.subject || 'KUHRSA Notification';
 
       const result = await this.resend.emails.send({
-        from: this.getEmailFrom(),
+        from: this.getEmailFrom(notification.type),
         to: notification.recipient,
         subject,
         html,
