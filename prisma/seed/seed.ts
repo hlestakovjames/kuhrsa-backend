@@ -731,6 +731,24 @@ async function main() {
     });
   }
 
+  // Retire positions removed from the Project Owner-confirmed active catalogue.
+  // Keep Position rows and historical PositionAssignment/ElectionApplication relations intact.
+  await prisma.position.updateMany({
+    where: {
+      organizationId: organization.id,
+      code: {
+        in: [
+          'ACADEMIC_RESEARCH_DIRECTOR',
+          'SPORTS_CULTURE_TALENT_DIRECTOR',
+          'ORGANIZING_SECRETARY',
+        ],
+      },
+    },
+    data: {
+      status: 'INACTIVE',
+    },
+  });
+
   console.log(
     `Governance positions ready: ${governancePositions.length}`,
   );
