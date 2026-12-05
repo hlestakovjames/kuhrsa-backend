@@ -49,15 +49,19 @@ export function resolveUniqueElectionWinners(results: unknown): Map<string, stri
   const winners = new Map<string, string>();
   const seenApplicationIds = new Set<string>();
   for (const result of results as ElectionTallyResult[]) {
+    const positionApplicationIds = new Set<string>();
     if (!result?.positionId || winners.has(result.positionId) ||
         !Array.isArray(result.candidates) || result.candidates.length === 0 ||
-        result.candidates.some((candidate) =>
-          !candidate?.applicationId || seenApplicationIds.has(candidate.applicationId) ||
-          !Number.isInteger(candidate.votes) || candidate.votes < 0,
-        )) {
+        result.candidates.some((candidate) => {
+          if (!candidate?.applicationId || seenApplicationIds.has(candidate.applicationId) ||
+              positionApplicationIds.has(candidate.applicationId) ||
+              !Number.isInteger(candidate.votes) || candidate.votes < 0) return true;
+          positionApplicationIds.add(candidate.applicationId);
+          return false;
+        })) {
       throw new ConflictException({ code: 'TALLY_RESULT_CANDIDATE_DATA_INVALID' });
     }
-    result.candidates.forEach((candidate) => seenApplicationIds.add(candidate.applicationId));
+    positionApplicationIds.forEach((id) => seenApplicationIds.add(id));
     const highest = Math.max(...result.candidates.map((candidate) => candidate.votes));
     const leaders = result.candidates.filter((candidate) => candidate.votes === highest);
     if (leaders.length !== 1) {
