@@ -479,7 +479,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
           action: 'OTHER',
           entityType: 'EventAttendance',
           entityId: attendance.id,
-          newValue: { eventId, memberId: dto.memberId, method: AttendanceMethod.MANUAL },
+          newValue: { eventId, memberId: dto.memberId, method },
         },
       });
       return attendance;
@@ -500,7 +500,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     if (!registration) throw new NotFoundException('Active event registration not found.');
     if (registration.event.status !== EventStatus.PUBLISHED) throw new BadRequestException('QR credentials are available only for published events.');
     if (registration.attendance) throw new ConflictException('Attendance has already been recorded.');
-    const expiresAt = Math.min(Date.now() + 2 * 60 * 1000, registration.event.startsAt.getTime() + 60 * 60 * 1000);
+    const expiresAt = Date.now() + 2 * 60 * 1000;
     const payload = Buffer.from(JSON.stringify({ registrationId: registration.id, eventId, memberId, organizationId, exp: expiresAt })).toString('base64url');
     const signature = createHmac('sha256', this.qrSecret()).update(payload).digest('base64url');
     return { token: payload + '.' + signature, expiresAt: new Date(expiresAt).toISOString(), eventTitle: registration.event.title };
@@ -689,7 +689,9 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
 
   async registerDocument(organizationId: string, actorUserId: string, eventId: string, dto: CreateEventDocumentDto) {
     await this.assertEvent(organizationId, eventId);
+    if (dto.storageProvider !== 'R2') throw new BadRequestException('Only the configured private R2 storage provider is supported.');
     if (!dto.storageKey.startsWith(organizationId + '/' + eventId + '/')) throw new BadRequestException('Document storage key must be scoped to its organization and event.');
+    if (dto.sizeBytes > 20 * 1024 * 1024) throw new BadRequestException('Event documents cannot exceed 20 MB.');
     return this.prisma.eventDocument.create({ data: { organizationId, eventId, name: dto.name.trim(), description: dto.description?.trim() || null, storageKey: dto.storageKey, storageProvider: dto.storageProvider, mimeType: dto.mimeType, sizeBytes: dto.sizeBytes, visibility: dto.visibility, uploadedBy: actorUserId }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true } });
   }
 
