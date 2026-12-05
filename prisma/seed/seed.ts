@@ -62,7 +62,7 @@ const governancePositions = [
   { code: 'LEGAL_REPRESENTATIVE_YEAR_2', name: 'Legal Representative Year 2', description: 'Appointed legal representative for Year 2. Appointment authority and procedure require an approved governance decision.' },
   { code: 'LEGAL_REPRESENTATIVE_YEAR_3', name: 'Legal Representative Year 3', description: 'Appointed legal representative for Year 3. Appointment authority and procedure require an approved governance decision.' },
   { code: 'LEGAL_REPRESENTATIVE_YEAR_4', name: 'Legal Representative Year 4', description: 'Appointed legal representative for Year 4. Appointment authority and procedure require an approved governance decision.' },
-  { code: 'ICT_MANAGER', name: 'ICT Manager', description: 'Leads KUHRSA information technology and technical operations; non-elective operational position.' },
+  { code: 'ICT_MANAGER', name: 'ICT Manager', description: 'Leads KUHRSA information technology and technical operations; appointed office.' },
 ] as const;
 
 async function main() {
