@@ -35,13 +35,20 @@ export class EventsService {
   }
 
   private async notifyRegisteredMembers(organizationId: string, eventId: string, eventVersion: string, subject: string, message: string) {
-    const registrations = await this.prisma.eventRegistration.findMany({
-      where: { organizationId, eventId, status: EventRegistrationStatus.REGISTERED },
-      select: { memberId: true },
-    });
-    await Promise.all(registrations.map((registration) => this.notifyMember(
-      registration.memberId, organizationId, eventId, eventVersion, subject, message,
-    )));
+    try {
+      const registrations = await this.prisma.eventRegistration.findMany({
+        where: { organizationId, eventId, status: EventRegistrationStatus.REGISTERED },
+        select: { memberId: true },
+      });
+      await Promise.all(registrations.map((registration) => this.notifyMember(
+        registration.memberId, organizationId, eventId, eventVersion, subject, message,
+      )));
+    } catch (error) {
+      this.logger.warn(
+        'Event notifications could not be dispatched for ' + eventId + ': ' +
+        (error instanceof Error ? error.message : 'Unknown error'),
+      );
+    }
   }
 
   private validateDates(input: {
