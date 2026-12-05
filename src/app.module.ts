@@ -15,6 +15,7 @@ import { ReportsModule } from './reports/reports.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { GovernanceModule } from './governance/governance.module';
 import { FinanceModule } from './finance/finance.module';
+import { SecretariatModule } from './secretariat/secretariat.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { FinanceModule } from './finance/finance.module';
     NotificationsModule,
     GovernanceModule,
     FinanceModule,
+    SecretariatModule,
   ],
 
   providers: [
