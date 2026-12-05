@@ -876,10 +876,6 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   async updateVenue(organizationId: string, actorUserId: string, venueId: string, dto: UpdateVenueDto) {
     const current = await this.prisma.eventVenue.findFirst({ where: { id: venueId, organizationId } });
     if (!current) throw new NotFoundException('Event venue not found.');
-    if (dto.isActive === false && current.isActive) {
-      const upcoming = await this.prisma.event.count({ where: { organizationId, venueId, status: EventStatus.PUBLISHED, endsAt: { gte: new Date() } } });
-      if (upcoming > 0) throw new BadRequestException('Reassign or cancel upcoming published events before deactivating this venue.');
-    }
     const updated = await this.prisma.$transaction(async (tx) => {
       const venue = await tx.eventVenue.update({ where: { id: venueId }, data: { ...(dto.name !== undefined ? { name: dto.name.trim() } : {}), ...(dto.location !== undefined ? { location: dto.location?.trim() || null } : {}), ...(dto.capacity !== undefined ? { capacity: dto.capacity } : {}), ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}), ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}) } });
       await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'EventVenue', entityId: venueId, oldValue: { name: current.name, isActive: current.isActive, capacity: current.capacity }, newValue: { name: venue.name, isActive: venue.isActive, capacity: venue.capacity } } });
