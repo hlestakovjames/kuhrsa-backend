@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Permissions } from '../auth/decorators/permissions/permissions.decorator';
 import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
@@ -9,6 +9,8 @@ import { SecretariatService } from './secretariat.service';
 import { CreateLetterDraftDto } from './dto/create-letter-draft.dto';
 import { CreateNoticeDraftDto } from './dto/create-notice-draft.dto';
 import { UpdateDraftStatusDto } from './dto/update-draft-status.dto';
+import { UpdateLetterDraftDto } from './dto/update-letter-draft.dto';
+import { UpdateNoticeDraftDto } from './dto/update-notice-draft.dto';
 
 @Controller('secretariat')
 @UseGuards(AuthGuard('jwt'))
@@ -76,6 +78,21 @@ export class SecretariatController {
   @Permissions('secretariat.drafts.manage')
   updateNoticeDraftStatus(@Param('id') id: string, @Body() dto: UpdateDraftStatusDto, @Request() req: AuthenticatedRequest) {
     return this.service.updateNoticeDraftStatus(id, req.user.organizationId, req.user.id, dto);
+  }
+
+
+  @Patch('letter-drafts/:id')
+  @UseGuards(PermissionsGuard)
+  @Permissions('secretariat.drafts.manage')
+  editLetterDraft(@Param('id') id: string, @Body() dto: UpdateLetterDraftDto, @Request() req: AuthenticatedRequest) {
+    return this.service.editLetterDraft(id, req.user.organizationId, req.user.id, dto);
+  }
+
+  @Patch('notice-drafts/:id')
+  @UseGuards(PermissionsGuard)
+  @Permissions('secretariat.drafts.manage')
+  editNoticeDraft(@Param('id') id: string, @Body() dto: UpdateNoticeDraftDto, @Request() req: AuthenticatedRequest) {
+    return this.service.editNoticeDraft(id, req.user.organizationId, req.user.id, dto);
   }
 
 }
