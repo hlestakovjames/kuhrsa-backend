@@ -6,6 +6,7 @@ describe('EventsService', () => {
   const prisma = {
     event: {
       findMany: jest.fn(),
+      findFirst: jest.fn(),
     },
     eventRegistration: {
       findMany: jest.fn(),
