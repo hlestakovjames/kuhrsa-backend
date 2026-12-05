@@ -73,6 +73,33 @@ describe('NotificationsService member access', () => {
       .resolves.toEqual({ notificationId: 'existing-notification', status: 'SENT', duplicate: true });
     expect(prisma.notification.create).not.toHaveBeenCalled();
   });
+  it('atomically reclaims a failed event notification for a bounded retry', async () => {
+    prisma.notification.findUnique
+      .mockResolvedValueOnce({ id: 'existing-notification', status: 'FAILED', attempts: 1 })
+      .mockResolvedValueOnce({ id: 'existing-notification', status: 'PENDING', attempts: 1 });
+    prisma.notification.updateMany.mockResolvedValue({ count: 1 });
+    const send = jest.spyOn(service, 'sendNotification').mockResolvedValue({ status: 'SENT' } as any);
+
+    await expect(service.notifyMemberEvent(memberId, organizationId, 'event-1', 'registration-1', 'Confirmed', 'You are registered.'))
+      .resolves.toEqual({ status: 'SENT' });
+    expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+      where: { id: 'existing-notification', status: 'FAILED', attempts: { lt: 3 } },
+      data: { status: 'PENDING', failedAt: null, errorMessage: null },
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry a failed event notification after three attempts', async () => {
+    prisma.notification.findUnique
+      .mockResolvedValueOnce({ id: 'existing-notification', status: 'FAILED', attempts: 3 })
+      .mockResolvedValueOnce({ id: 'existing-notification', status: 'FAILED', attempts: 3 });
+    const send = jest.spyOn(service, 'sendNotification');
+    await expect(service.notifyMemberEvent(memberId, organizationId, 'event-1', 'registration-1', 'Confirmed', 'You are registered.'))
+      .resolves.toEqual({ notificationId: 'existing-notification', status: 'FAILED', duplicate: true, retryExhausted: true });
+    expect(prisma.notification.updateMany).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('creates an in-app account activation notification for the linked member', async () => {
     const result = await service.notifyMemberAccountActivated(memberId, organizationId);
 
