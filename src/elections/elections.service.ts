@@ -27,7 +27,22 @@ export class ElectionsService {
   async listCycles(organizationId: string) {
     return this.prisma.electionCycle.findMany({
       where: { organizationId },
-      include: { commission: { include: { commissioners: { include: { member: { select: { memberNumber: true } } } } } },
+      include: {
+        commission: {
+          select: {
+            id: true, status: true, invitationReference: true, invitationDate: true,
+            gaApprovalReference: true, gaApprovalDate: true,
+            commissioners: {
+              select: {
+                id: true, memberId: true, fullName: true, status: true, office: true,
+                officeElectedAt: true, officeElectionReference: true,
+                member: { select: { memberNumber: true } },
+              },
+              orderBy: { createdAt: 'asc' },
+            },
+          },
+        },
+      },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -90,7 +105,17 @@ export class ElectionsService {
   async getCommission(organizationId: string, commissionId: string) {
     const commission = await this.prisma.electoralCommission.findFirst({
       where: { id: commissionId, organizationId },
-      include: { commissioners: { orderBy: { createdAt: 'asc' }, include: { member: { select: { memberNumber: true } } } }, electionCycle: true },
+      include: {
+        commissioners: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true, memberId: true, fullName: true, status: true, office: true,
+            officeElectedAt: true, officeElectionReference: true,
+            member: { select: { memberNumber: true } },
+          },
+        },
+        electionCycle: true,
+      },
     });
     if (!commission) throw new NotFoundException('Electoral Commission not found.');
     return commission;
