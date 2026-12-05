@@ -8,6 +8,8 @@ CREATE TABLE "AppointmentNomination" (
   "termId" TEXT NOT NULL,
   "status" "AppointmentNominationStatus" NOT NULL DEFAULT 'RECOMMENDED',
   "executiveBoardResolutionReference" TEXT NOT NULL,
+  "competenceEvidenceReference" TEXT,
+  "diversityConsiderationNote" TEXT,
   "recommendedByUserId" TEXT NOT NULL,
   "recommendedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "gaResolutionReference" TEXT,
