@@ -131,3 +131,12 @@ Public read endpoints are:
 The public API exposes only the fields intended for public presentation. Participant, attendance, document and internal operational records remain behind authenticated and authorized workflows. The public website filters records by `kind` to keep Events and Activities in separate public sections.
 
 The implementation is available on the draft [Events & Activities backend PR #19](https://github.com/hlestakovjames/kuhrsa-backend/pull/19). It has passed the current PR CI checks; end-to-end runtime verification is a separate project-owner testing step. The branch has not been merged or deployed, and its migration has not been applied to a shared database.
+
+
+### Events & Activities review controls
+
+- Event notification delivery preserves a unique lifecycle deduplication key. A previously failed delivery can be atomically reclaimed for retry up to three total attempts; concurrent retries cannot both claim the same failed record. Pending records are not resent, and exhausted failures remain persisted for inspection.
+- Event document visibility is separated: the existing generic document-view route exposes INTERNAL documents only; PARTICIPANTS and PUBLIC records have distinct permission identifiers and endpoints.
+- **Document uploads and downloads are intentionally disabled** until an approved malware-scanning and quarantine integration is implemented. R2 metadata checks alone are not file-content security validation. This module must not be treated as production-ready for document handling.
+- Document registration and certificate issue/revocation now commit their domain writes and audit records in one Prisma transaction. Document deletion commits its database/audit operation before R2 cleanup; a failed storage cleanup is reported as pending and cannot cause a database/audit failure to delete the object.
+- Certificate permission definitions are not role grants. The deployment role matrix must explicitly grant `events.certificates.view`, `events.certificates.issue`, and `events.certificates.revoke` only to the approved event administration roles; document visibility permissions are separately scoped.
