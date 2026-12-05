@@ -161,7 +161,7 @@ export class MemberServicesService {
       WITHDRAWN: [MemberServiceRequestStatus.CLOSED],
       CLOSED: [],
     };
-    if (!transitions[existing.status].includes(dto.status)) {
+    if (dto.status !== existing.status && !transitions[existing.status].includes(dto.status)) {
       throw new ConflictException({
         code: 'INVALID_SERVICE_REQUEST_TRANSITION',
         message: `A request cannot move from ${existing.status} to ${dto.status}.`,
