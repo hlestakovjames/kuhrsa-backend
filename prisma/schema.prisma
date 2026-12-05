@@ -693,6 +693,7 @@ model PositionAssignment {
   position     Position                 @relation(fields: [positionId], references: [id], onDelete: Cascade)
   term         Term                     @relation(fields: [termId], references: [id], onDelete: Cascade)
   roles        PositionAssignmentRole[]
+  sourceElectionApplication ElectionApplication? @relation(fields: [sourceElectionApplicationId], references: [id], onDelete: SetNull)
 
   @@unique([memberId, positionId, termId])
   @@index([organizationId])
@@ -1207,6 +1208,7 @@ model ElectionApplication {
   member Member @relation("ElectionCandidate", fields: [memberId], references: [id], onDelete: Cascade)
   runningMate Member? @relation("ElectionRunningMate", fields: [runningMateMemberId], references: [id], onDelete: SetNull)
   position Position @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  governanceAssignments PositionAssignment[]
 
   @@unique([electionCycleId, memberId, positionId])
   @@index([organizationId, electionCycleId, status])
