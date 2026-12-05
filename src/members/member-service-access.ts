@@ -1,5 +1,6 @@
 import {
   EligibilityMemberSnapshot,
+  EligibilityReasonCode,
   evaluateMembershipEligibility,
 } from './membership-eligibility';
 
@@ -29,7 +30,8 @@ export type MemberServiceAccessReasonCode =
   | 'MEMBER_CATEGORY_NOT_INCLUDED'
   | 'INVALID_ACCESS_CONFIGURATION'
   | 'SOURCE_DATA_INCONSISTENT'
-  | 'CURRENT_MEMBERSHIP_REQUIRED';
+  | 'CURRENT_MEMBERSHIP_REQUIRED'
+  | EligibilityReasonCode;
 
 export interface MemberServiceAccessConfiguration {
   /** Organization-scoped, audited configuration version. */
