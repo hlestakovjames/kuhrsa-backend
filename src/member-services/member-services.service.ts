@@ -128,7 +128,7 @@ export class MemberServicesService {
 
 
   async findAllRequests(organizationId: string) {
-    return this.prisma.memberServiceRequest.findMany({
+    const requests = await this.prisma.memberServiceRequest.findMany({
       where: { organizationId },
       orderBy: { submittedAt: 'desc' },
       include: {
@@ -136,6 +136,10 @@ export class MemberServicesService {
         member: { select: { id: true, memberNumber: true, category: true } },
       },
     });
+    return requests.map((request) => ({
+      ...this.toMemberRequest(request),
+      member: request.member,
+    }));
   }
 
   async updateRequestStatus(id: string, organizationId: string, actorUserId: string, dto: UpdateMemberServiceRequestStatusDto) {
