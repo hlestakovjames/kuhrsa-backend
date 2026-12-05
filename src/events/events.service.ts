@@ -766,6 +766,10 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       throw new ServiceUnavailableException('The private document could not be retrieved for malware scanning.');
     }
     if (!download.ok) throw new ServiceUnavailableException('The private document could not be retrieved for malware scanning.');
+    const remoteSize = Number(download.headers.get('content-length'));
+    if (remoteSize !== expectedSize || remoteSize > 20 * 1024 * 1024) {
+      throw new BadRequestException('The private document size does not match its registered metadata.');
+    }
     const bytes = Buffer.from(await download.arrayBuffer());
     if (bytes.length !== expectedSize || bytes.length > 20 * 1024 * 1024) {
       throw new BadRequestException('The uploaded document size does not match its declared size.');
@@ -777,7 +781,6 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
         headers: {
           Authorization: 'Bearer ' + scanner.apiKey,
           'Content-Type': 'application/octet-stream',
-          'Content-Length': String(bytes.length),
           'X-Filename': encodeURIComponent(fileName.slice(0, 180)),
           'X-Expected-Content-Type': mimeType,
         },
@@ -933,7 +936,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     const approvedKey = 'documents/' + organizationId + '/' + eventId + '/' + randomUUID() + '-' + safeName;
     const approvedUpload = await fetch(this.presignR2('PUT', approvedKey, 120).url, {
       method: 'PUT',
-      headers: { 'Content-Type': dto.mimeType, 'Content-Length': String(bytes.length) },
+      headers: { 'Content-Type': dto.mimeType },
       body: new Uint8Array(bytes),
     });
     if (!approvedUpload.ok) {
