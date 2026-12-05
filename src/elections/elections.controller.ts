@@ -82,6 +82,20 @@ export class ElectionsController {
   closeCommission(@Param('id') id: string, @Body() body: { reportReference: string }, @Request() req: AuthenticatedRequest) {
     return this.elections.closeCommission(req.user.organizationId, req.user.id, id, body.reportReference);
   }
+  @Post('cycles/:id/voter-roll/freeze')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.voters.roll.freeze')
+  freezeVoterRoll(@Param('id') id: string, @Body() body: { cutoffAt: string; approvalReference: string }, @Request() req: AuthenticatedRequest) {
+    return this.elections.freezeVoterRoll(req.user.organizationId, req.user.id, id, body);
+  }
+
+  @Get('cycles/:id/voter-roll')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.voters.roll.view')
+  getVoterRollSummary(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.elections.getVoterRollSummary(req.user.organizationId, id, req.user.id);
+  }
+
   @Get('member/eligibility')
   getMemberEligibility(@Request() req: AuthenticatedRequest) {
     return this.elections.getMyEligibility(req.user.organizationId, req.user.id);
