@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   ConflictException,
   ForbiddenException,
@@ -509,6 +510,138 @@ export class ElectionsService {
 
 
 
+
+
+  async freezeVoterRoll(organizationId: string, actorUserId: string, cycleId: string, input: {
+    cutoffAt: string;
+    approvalReference: string;
+  }) {
+    const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId } });
+    if (!cycle) throw new NotFoundException('Election cycle not found.');
+    if (cycle.status !== 'NOMINATIONS_OPEN' || !cycle.nominationsCloseAt ||
+        !cycle.universityApprovalReference || !cycle.universityApprovalAt) {
+      throw new ConflictException({ code: 'ELECTION_NOT_READY_FOR_VOTER_ROLL' });
+    }
+    if (!cycle.votingStartsAt || !cycle.votingEndsAt || cycle.votingEndsAt <= cycle.votingStartsAt) {
+      throw new ConflictException({ code: 'VOTING_WINDOW_NOT_CONFIGURED' });
+    }
+    const cutoffAt = parseInstitutionalDate(input.cutoffAt);
+    if (!Number.isFinite(cutoffAt.getTime()) || cutoffAt > new Date() ||
+        cutoffAt < cycle.nominationsCloseAt || cutoffAt > cycle.votingStartsAt) {
+      throw new ConflictException({ code: 'INVALID_VOTER_ROLL_CUTOFF' });
+    }
+    if (!input.approvalReference?.trim()) {
+      throw new ConflictException({ code: 'VOTER_ROLL_APPROVAL_REFERENCE_REQUIRED' });
+    }
+    const commission = await this.prisma.electoralCommission.findUnique({
+      where: { electionCycleId: cycleId }, include: { commissioners: true },
+    });
+    if (!commission || commission.status !== ElectoralCommissionStatus.ACTIVE) {
+      throw new ForbiddenException({ code: 'ACTIVE_IEC_REQUIRED' });
+    }
+    const actorMember = await this.prisma.member.findFirst({
+      where: { organizationId, userId: actorUserId }, select: { id: true },
+    });
+    if (!actorMember || !commission.commissioners.some((item) =>
+      item.memberId === actorMember.id && item.status === ElectoralCommissionerStatus.APPROVED)) {
+      throw new ForbiddenException({ code: 'IEC_COMMISSIONER_ONLY' });
+    }
+    const unresolved = await this.prisma.electionApplication.count({
+      where: {
+        organizationId, electionCycleId: cycleId,
+        status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'CLARIFICATION_REQUIRED'] },
+      },
+    });
+    if (unresolved > 0) throw new ConflictException({ code: 'CANDIDATE_VETTING_INCOMPLETE', unresolvedApplications: unresolved });
+    const approvedCandidates = await this.prisma.electionApplication.count({
+      where: { organizationId, electionCycleId: cycleId, status: 'APPROVED' },
+    });
+    if (approvedCandidates === 0) throw new ConflictException({ code: 'NO_APPROVED_CANDIDATES' });
+    const existing = await this.prisma.electionVoterRollSnapshot.findUnique({ where: { electionCycleId: cycleId } });
+    if (existing) throw new ConflictException({ code: 'VOTER_ROLL_ALREADY_FROZEN', snapshotId: existing.id });
+
+    const students = await this.prisma.member.findMany({
+      where: { organizationId, category: 'STUDENT' },
+      include: { user: { select: { status: true } }, membershipPeriods: true },
+    });
+    const { evaluateMembershipEligibility } = await import('../members/membership-eligibility');
+    const eligible = students.filter((member) => evaluateMembershipEligibility({
+      organizationId,
+      purpose: 'VOTE',
+      evaluatedAt: cutoffAt,
+      requiresActiveUser: true,
+      member: {
+        organizationId: member.organizationId,
+        category: member.category,
+        status: member.status,
+        activationStatus: member.activationStatus,
+        userStatus: member.user?.status ?? null,
+        studentEntitlement: member.studentEntitlementStatus,
+        graduationStatus: 'NOT_APPLICABLE',
+        membershipPeriods: member.membershipPeriods.map((period) => ({
+          status: period.status, startsAt: period.startsAt, endsAt: period.endsAt,
+        })),
+      },
+    }).eligible);
+    const eligibleIds = eligible.map((member) => member.id).sort();
+    if (eligibleIds.length === 0) throw new ConflictException({ code: 'VOTER_ROLL_HAS_NO_ELIGIBLE_STUDENTS' });
+    const snapshotHash = createHash('sha256')
+      .update([cycleId, cutoffAt.toISOString(), 'KUHRSA-MEMBERSHIP-ELIGIBILITY-1', ...eligibleIds].join('|'))
+      .digest('hex');
+
+    return this.prisma.$transaction(async (tx) => {
+      const snapshot = await tx.electionVoterRollSnapshot.create({
+        data: {
+          organizationId, electionCycleId: cycleId, cutoffAt,
+          approvedAt: new Date(), approvedBy: actorUserId,
+          approvalReference: input.approvalReference.trim(),
+          policyVersion: 'KUHRSA-MEMBERSHIP-ELIGIBILITY-1',
+          eligibleCount: eligible.length, ineligibleCount: students.length - eligible.length,
+          snapshotHash, createdBy: actorUserId,
+          entries: { createMany: { data: eligible.map((member) => ({
+            organizationId, memberId: member.id, memberNumberSnapshot: member.memberNumber,
+          })) } },
+        },
+      });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'APPROVE',
+        entityType: 'ElectionVoterRollSnapshot', entityId: snapshot.id,
+        newValue: {
+          electionCycleId: cycleId, cutoffAt: cutoffAt.toISOString(),
+          eligibleCount: snapshot.eligibleCount, ineligibleCount: snapshot.ineligibleCount,
+          snapshotHash, policyVersion: snapshot.policyVersion,
+          approvalReference: snapshot.approvalReference,
+        },
+      }});
+      return snapshot;
+    });
+  }
+
+  async getVoterRollSummary(organizationId: string, cycleId: string, actorUserId: string) {
+    const commission = await this.prisma.electoralCommission.findUnique({
+      where: { electionCycleId: cycleId }, include: { commissioners: true },
+    });
+    if (!commission || commission.organizationId !== organizationId ||
+        commission.status !== ElectoralCommissionStatus.ACTIVE) {
+      throw new ForbiddenException({ code: 'ACTIVE_IEC_REQUIRED' });
+    }
+    const actorMember = await this.prisma.member.findFirst({
+      where: { organizationId, userId: actorUserId }, select: { id: true },
+    });
+    if (!actorMember || !commission.commissioners.some((item) =>
+      item.memberId === actorMember.id && item.status === ElectoralCommissionerStatus.APPROVED)) {
+      throw new ForbiddenException({ code: 'IEC_COMMISSIONER_ONLY' });
+    }
+    const snapshot = await this.prisma.electionVoterRollSnapshot.findUnique({
+      where: { electionCycleId: cycleId },
+      select: {
+        id: true, cutoffAt: true, frozenAt: true, approvedAt: true,
+        approvalReference: true, policyVersion: true, eligibleCount: true,
+        ineligibleCount: true, snapshotHash: true,
+      },
+    });
+    return snapshot;
+  }
 
   private async assertEligibleStudent(
     organizationId: string,
