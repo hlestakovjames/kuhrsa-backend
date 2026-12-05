@@ -539,6 +539,20 @@ export class GovernanceService {
 
     const data: Prisma.PositionUpdateInput = {};
 
+    // The name/code of a constitutionally classified office are not ordinary
+    // administrative settings. Preserve the office identity; constitutional
+    // amendments or authorised establishment changes require a separate process.
+    if (
+      existingPosition.constitutionalBasis !== 'UNVERIFIED' &&
+      ((dto.name !== undefined && dto.name.trim() !== existingPosition.name) ||
+       (dto.code !== undefined && dto.code.trim().toUpperCase() !== existingPosition.code))
+    ) {
+      throw new ConflictException({
+        code: 'CONSTITUTIONALLY_CLASSIFIED_POSITION_IDENTITY_LOCKED',
+        message: 'The identity of a constitutionally classified office cannot be changed through ordinary position administration.',
+      });
+    }
+
     if (dto.name !== undefined) {
       data.name = dto.name.trim();
     }
