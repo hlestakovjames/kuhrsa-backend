@@ -20,7 +20,7 @@ def clamd_command(command: bytes, payload: bytes | None = None) -> str:
         connection.settimeout(75)
         connection.sendall(command)
         if payload is not None:
-            connection.sendall(b"zINSTREAM\\0")
+            connection.sendall(b"zINSTREAM\0")
             view = memoryview(payload)
             for offset in range(0, len(view), 64 * 1024):
                 chunk = view[offset:offset + 64 * 1024]
@@ -28,12 +28,12 @@ def clamd_command(command: bytes, payload: bytes | None = None) -> str:
                 connection.sendall(chunk)
             connection.sendall(struct.pack("!I", 0))
         response = bytearray()
-        while not response.endswith(b"\\0"):
+        while not response.endswith(b"\0"):
             chunk = connection.recv(4096)
             if not chunk:
                 break
             response.extend(chunk)
-        return response.rstrip(b"\\0").decode("utf-8", errors="replace")
+        return response.rstrip(b"\0").decode("utf-8", errors="replace")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -53,7 +53,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"status": "not_found"})
             return
         try:
-            result = clamd_command(b"zPING\\0")
+            result = clamd_command(b"zPING\0")
             if result != "PONG":
                 raise RuntimeError("Unexpected ClamAV ping response")
             self.send_json(200, {"status": "ready", "engine": "ClamAV"})
