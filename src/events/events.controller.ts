@@ -16,6 +16,7 @@ import { Permissions } from '../auth/decorators/permissions/permissions.decorato
 import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
 import { AuthenticatedRequest } from '../auth/types/authenticated-request';
 import { CheckInDto, CreateEventDto, CreateVenueDto, UpdateEventDto } from './dto/event.dto';
+import { CreateEventTaskDto, UpdateEventTaskDto, CreateEventLogisticsDto, UpdateEventLogisticsDto, CreateEventDocumentDto, IssueCertificateDto, RevokeCertificateDto } from './dto/event-operations.dto';
 import { EventsService } from './events.service';
 
 @Controller('events')
@@ -132,6 +133,111 @@ export class EventsController {
   @Permissions('events.events.delete')
   cancel(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     return this.eventsService.cancel(req.user.organizationId, req.user.id, id);
+  }
+
+  @Post(':id/complete')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.events.update')
+  complete(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.complete(req.user.organizationId, req.user.id, id);
+  }
+
+  @Get(':id/tasks')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.tasks.view')
+  tasks(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.listTasks(req.user.organizationId, id);
+  }
+
+  @Post(':id/tasks')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.tasks.manage')
+  createTask(@Param('id') id: string, @Request() req: AuthenticatedRequest, @Body() dto: CreateEventTaskDto) {
+    return this.eventsService.createTask(req.user.organizationId, req.user.id, id, dto);
+  }
+
+  @Patch(':id/tasks/:taskId')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.tasks.manage')
+  updateTask(@Param('id') id: string, @Param('taskId') taskId: string, @Request() req: AuthenticatedRequest, @Body() dto: UpdateEventTaskDto) {
+    return this.eventsService.updateTask(req.user.organizationId, req.user.id, id, taskId, dto);
+  }
+
+  @Post(':id/tasks/:taskId/delete')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.tasks.manage')
+  deleteTask(@Param('id') id: string, @Param('taskId') taskId: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.deleteTask(req.user.organizationId, req.user.id, id, taskId);
+  }
+
+  @Get(':id/logistics')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.logistics.view')
+  logistics(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.listLogistics(req.user.organizationId, id);
+  }
+
+  @Post(':id/logistics')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.logistics.manage')
+  createLogistics(@Param('id') id: string, @Request() req: AuthenticatedRequest, @Body() dto: CreateEventLogisticsDto) {
+    return this.eventsService.createLogistics(req.user.organizationId, id, dto);
+  }
+
+  @Patch(':id/logistics/:itemId')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.logistics.manage')
+  updateLogistics(@Param('id') id: string, @Param('itemId') itemId: string, @Request() req: AuthenticatedRequest, @Body() dto: UpdateEventLogisticsDto) {
+    return this.eventsService.updateLogistics(req.user.organizationId, id, itemId, dto);
+  }
+
+  @Post(':id/logistics/:itemId/delete')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.logistics.manage')
+  deleteLogistics(@Param('id') id: string, @Param('itemId') itemId: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.deleteLogistics(req.user.organizationId, id, itemId);
+  }
+
+  @Get(':id/documents')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.documents.view')
+  documents(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.listDocuments(req.user.organizationId, id);
+  }
+
+  @Post(':id/documents')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.documents.manage')
+  registerDocument(@Param('id') id: string, @Request() req: AuthenticatedRequest, @Body() dto: CreateEventDocumentDto) {
+    return this.eventsService.registerDocument(req.user.organizationId, req.user.id, id, dto);
+  }
+
+  @Get(':id/certificates')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.certificates.view')
+  certificates(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.listCertificates(req.user.organizationId, id);
+  }
+
+  @Post(':id/certificates')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.certificates.issue')
+  issueCertificate(@Param('id') id: string, @Request() req: AuthenticatedRequest, @Body() dto: IssueCertificateDto) {
+    return this.eventsService.issueCertificate(req.user.organizationId, req.user.id, id, dto);
+  }
+
+  @Post('certificates/:certificateId/revoke')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.certificates.revoke')
+  revokeCertificate(@Param('certificateId') certificateId: string, @Request() req: AuthenticatedRequest, @Body() dto: RevokeCertificateDto) {
+    return this.eventsService.revokeCertificate(req.user.organizationId, req.user.id, certificateId, dto.reason);
+  }
+
+  @Get(':id/report')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.reports.view')
+  report(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.eventReport(req.user.organizationId, id);
   }
 
   @Get(':id/attendance')
