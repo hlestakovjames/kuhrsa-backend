@@ -72,7 +72,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     try {
       const now = Date.now();
       const reminderWindowStart = new Date(now + (24 * 60 - 5) * 60 * 1000);
-      const reminderWindowEnd = new Date(now + 24 * 60 * 60 * 1000);
+      const reminderWindowEnd = new Date(now + (24 * 60 + 5) * 60 * 1000);
       const events = await this.prisma.event.findMany({
         where: {
           status: EventStatus.PUBLISHED,
