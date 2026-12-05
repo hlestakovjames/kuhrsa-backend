@@ -63,6 +63,8 @@ const governancePositions = [
   { code: 'PUBLICITY_SECRETARY', name: 'Public Relations Officer', description: 'Leads KUHRSA publicity, communication and public information.' },
   { code: 'LEGAL_AFFAIRS_OFFICER', name: 'Legal Affairs Secretary', description: 'Oversees KUHRSA legal affairs and provides organizational legal guidance.' },
   { code: 'MEMBERSHIP_WELFARE_DIRECTOR', name: 'Membership and Welfare Director', description: 'Leads member welfare and membership support.' },
+  { code: 'ACADEMIC_RESEARCH_DIRECTOR', name: 'Academic and Research Director', description: 'Constitutionally listed elective office; not currently enabled for operational workflows.' },
+  { code: 'SPORTS_CULTURE_TALENT_DIRECTOR', name: 'Sports, Culture and Talent Director', description: 'Constitutionally listed elective office; not currently enabled for operational workflows.' },
   { code: 'LEGAL_REPRESENTATIVE_YEAR_1', name: 'Legal Representative Year 1', description: 'Appointed legal representative for Year 1. Appointment authority and procedure require an approved governance decision.' },
   { code: 'LEGAL_REPRESENTATIVE_YEAR_2', name: 'Legal Representative Year 2', description: 'Appointed legal representative for Year 2. Appointment authority and procedure require an approved governance decision.' },
   { code: 'LEGAL_REPRESENTATIVE_YEAR_3', name: 'Legal Representative Year 3', description: 'Appointed legal representative for Year 3. Appointment authority and procedure require an approved governance decision.' },
@@ -749,36 +751,36 @@ async function main() {
         name: positionData.name,
         description: positionData.description,
         isExecutive: true,
-        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'ELECTIVE' : (positionData.code.startsWith('LEGAL_REPRESENTATIVE_YEAR_') || positionData.code === 'ICT_MANAGER') ? 'APPOINTED' : 'UNCLASSIFIED',
+        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR','ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR'].includes(positionData.code) ? 'ELECTIVE' : 'APPOINTED',
+        constitutionalBasis: ['ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR','CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'CONSTITUTIONALLY_LISTED' : 'GA_ESTABLISHMENT_REQUIRED',
+        constitutionalReference: ['ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR','CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'KUHRSA Constitution, Article VII 7.2 and Article VIII 8.1' : null,
+        operationallyEnabled: !['ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR'].includes(positionData.code),
       },
       create: {
         organizationId: organization.id,
         name: positionData.name,
         code: positionData.code,
         description: positionData.description,
-        status: 'ACTIVE',
+        status: ['ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR'].includes(positionData.code) ? 'INACTIVE' : 'ACTIVE',
         isExecutive: true,
-        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'ELECTIVE' : (positionData.code.startsWith('LEGAL_REPRESENTATIVE_YEAR_') || positionData.code === 'ICT_MANAGER') ? 'APPOINTED' : 'UNCLASSIFIED',
+        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR','ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR'].includes(positionData.code) ? 'ELECTIVE' : 'APPOINTED',
+        constitutionalBasis: ['ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR','CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'CONSTITUTIONALLY_LISTED' : 'GA_ESTABLISHMENT_REQUIRED',
+        constitutionalReference: ['ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR','CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'KUHRSA Constitution, Article VII 7.2 and Article VIII 8.1' : null,
+        operationallyEnabled: !['ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR'].includes(positionData.code),
       },
     });
   }
 
-  // Retire positions removed from the Project Owner-confirmed active catalogue.
-  // Keep Position rows and historical PositionAssignment/ElectionApplication relations intact.
+  // Preserve constitutional recognition separately from current operational use.
+  // These two constitutionally listed elective offices remain disabled in the system.
   await prisma.position.updateMany({
-    where: {
-      organizationId: organization.id,
-      code: {
-        in: [
-          'ACADEMIC_RESEARCH_DIRECTOR',
-          'SPORTS_CULTURE_TALENT_DIRECTOR',
-          'ORGANIZING_SECRETARY',
-        ],
-      },
-    },
-    data: {
-      status: 'INACTIVE',
-    },
+    where: { organizationId: organization.id, code: { in: ['ACADEMIC_RESEARCH_DIRECTOR', 'SPORTS_CULTURE_TALENT_DIRECTOR'] } },
+    data: { status: 'INACTIVE', operationallyEnabled: false, selectionMethod: 'ELECTIVE', constitutionalBasis: 'CONSTITUTIONALLY_LISTED', constitutionalReference: 'KUHRSA Constitution, Article VII 7.2 and Article VIII 8.1' },
+  });
+  // The legacy Organizing Secretary is not part of the confirmed current catalogue.
+  await prisma.position.updateMany({
+    where: { organizationId: organization.id, code: 'ORGANIZING_SECRETARY' },
+    data: { status: 'INACTIVE', operationallyEnabled: false },
   });
 
   console.log(
