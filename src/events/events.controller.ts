@@ -250,13 +250,6 @@ export class EventsController {
     return this.eventsService.getDocumentDownloadUrl(req.user.organizationId, id, documentId);
   }
 
-  @Get(':id/documents/:documentId/delete-url')
-  @UseGuards(PermissionsGuard)
-  @Permissions('events.documents.manage')
-  documentDeleteUrl(@Param('id') id: string, @Param('documentId') documentId: string, @Request() req: AuthenticatedRequest) {
-    return this.eventsService.deleteDocument(req.user.organizationId, id, documentId);
-  }
-
   @Post(':id/documents/:documentId/delete-record')
   @UseGuards(PermissionsGuard)
   @Permissions('events.documents.manage')
