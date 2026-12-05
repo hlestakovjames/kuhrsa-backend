@@ -215,4 +215,18 @@ export class ElectionsController {
     return this.elections.finalizeResults(req.user.organizationId, req.user.id, id, body.resolutionReference);
   }
 
+  @Post('cycles/:id/oath-completion')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.commissioner')
+  recordOathCompletion(@Param('id') id: string, @Body() body: { evidenceReference: string }, @Request() req: AuthenticatedRequest) {
+    return this.elections.recordOathCompletion(req.user.organizationId, req.user.id, id, body.evidenceReference);
+  }
+
+  @Post('cycles/:id/assumption')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.commissioner')
+  recordAssumption(@Param('id') id: string, @Body() body: { evidenceReference: string }, @Request() req: AuthenticatedRequest) {
+    return this.elections.recordAssumption(req.user.organizationId, req.user.id, id, body.evidenceReference);
+  }
+
 }
