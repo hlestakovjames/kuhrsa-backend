@@ -14,6 +14,17 @@ const PROTECTED_CUSTOM_ROLE_PERMISSION_CODES = new Set([
   'governance.assignments.revoke',
   'governance.positions.manage',
   'governance.terms.manage',
+  'elections.iec.setup',
+  'elections.iec.approval.record',
+  'elections.iec.commissioner',
+  'elections.iec.close',
+  'elections.voters.roll.freeze',
+  'elections.candidates.review',
+  'elections.candidates.approve',
+  'elections.eligibility.manage',
+  'elections.voters.manage',
+  'elections.voting.manage',
+  'elections.results.finalize',
 ]);
 
 function isProtectedCustomRolePermission(code: string) {
