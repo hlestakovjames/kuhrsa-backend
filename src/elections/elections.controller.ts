@@ -1,0 +1,77 @@
+import { Body, Controller, Get, Param, Post, Request, UseGuards, ForbiddenException } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { Permissions } from '../auth/decorators/permissions/permissions.decorator';
+import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
+import { AuthenticatedRequest } from '../auth/types/authenticated-request';
+import { ElectionsService } from './elections.service';
+
+@Controller('elections')
+@UseGuards(AuthGuard('jwt'))
+export class ElectionsController {
+  constructor(private readonly elections: ElectionsService) {}
+
+  @Get('cycles')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.elections.view')
+  listCycles(@Request() req: AuthenticatedRequest) {
+    return this.elections.listCycles(req.user.organizationId);
+  }
+
+  @Post('cycles')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.elections.create')
+  createCycle(@Body() body: any, @Request() req: AuthenticatedRequest) {
+    return this.elections.createCycle(req.user.organizationId, req.user.id, body);
+  }
+
+  @Post('cycles/:id/commission')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.setup')
+  createCommission(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
+    return this.elections.createCommission(req.user.organizationId, req.user.id, id, body);
+  }
+
+  @Get('commissions/:id')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.elections.view')
+  getCommission(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.elections.getCommission(req.user.organizationId, id);
+  }
+
+  @Post('commissions/:id/commissioners')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.setup')
+  replaceCommissioners(@Param('id') id: string, @Body() body: { commissioners: any[] }, @Request() req: AuthenticatedRequest) {
+    return this.elections.replaceCommissioners(req.user.organizationId, req.user.id, id, body.commissioners);
+  }
+
+  @Post('commissions/:id/submit-for-ga-approval')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.setup')
+  submitForGaApproval(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.elections.submitForGaApproval(req.user.organizationId, req.user.id, id);
+  }
+
+  @Post('commissions/:id/ga-approval')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.approval.record')
+  recordGaApproval(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
+    const isSuperAdmin = req.user.userRoles?.some((item) => item.role.code === 'SUPER_ADMINISTRATOR') ?? false;
+    if (isSuperAdmin) throw new ForbiddenException({ code: 'SUPER_ADMIN_HAS_NO_IEC_DECISION_AUTHORITY' });
+    return this.elections.recordGaApproval(req.user.organizationId, req.user.id, id, body, isSuperAdmin);
+  }
+
+  @Post('commissions/:id/internal-leadership')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.commissioner')
+  electInternalOffice(@Param('id') id: string, @Body() body: { commissionerId: string; office: 'CHAIRPERSON' | 'VICE_CHAIRPERSON' | 'SECRETARY' }, @Request() req: AuthenticatedRequest) {
+    return this.elections.electInternalOffice(req.user.organizationId, req.user.id, id, body.commissionerId, body.office);
+  }
+
+  @Post('commissions/:id/close')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.close')
+  closeCommission(@Param('id') id: string, @Body() body: { reportReference: string }, @Request() req: AuthenticatedRequest) {
+    return this.elections.closeCommission(req.user.organizationId, req.user.id, id, body.reportReference);
+  }
+}
