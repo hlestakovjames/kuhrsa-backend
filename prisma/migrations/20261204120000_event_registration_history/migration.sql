@@ -25,6 +25,9 @@ CREATE UNIQUE INDEX "EventRegistration_id_eventId_memberId_key"
 CREATE UNIQUE INDEX "EventAttendance_registrationId_key"
   ON "EventAttendance"("registrationId");
 
+CREATE UNIQUE INDEX "EventAttendance_registrationId_eventId_memberId_key"
+  ON "EventAttendance"("registrationId", "eventId", "memberId");
+
 CREATE INDEX "EventRegistration_eventId_memberId_status_registeredAt_idx"
   ON "EventRegistration"("eventId", "memberId", "status", "registeredAt");
 
