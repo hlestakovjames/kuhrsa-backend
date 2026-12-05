@@ -759,24 +759,34 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
 
   private async scanDocument(storageKey: string, fileName: string, expectedSize: number, mimeType: string) {
     const scanner = this.documentScannerConfig();
-    const download = await fetch(this.presignR2('GET', storageKey, 120).url, { method: 'GET' });
-    if (!download.ok) throw new ServiceUnavailableException('The quarantined document could not be retrieved for scanning.');
+    let download: Response;
+    try {
+      download = await fetch(this.presignR2('GET', storageKey, 120).url, { method: 'GET', signal: AbortSignal.timeout(30_000) });
+    } catch {
+      throw new ServiceUnavailableException('The private document could not be retrieved for malware scanning.');
+    }
+    if (!download.ok) throw new ServiceUnavailableException('The private document could not be retrieved for malware scanning.');
     const bytes = Buffer.from(await download.arrayBuffer());
     if (bytes.length !== expectedSize || bytes.length > 20 * 1024 * 1024) {
       throw new BadRequestException('The uploaded document size does not match its declared size.');
     }
-    const result = await fetch(scanner.endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer ' + scanner.apiKey,
-        'Content-Type': 'application/octet-stream',
-        'Content-Length': String(bytes.length),
-        'X-Filename': encodeURIComponent(fileName.slice(0, 180)),
-        'X-Expected-Content-Type': mimeType,
-      },
-      body: new Uint8Array(bytes),
-      signal: AbortSignal.timeout(90_000),
-    });
+    let result: Response;
+    try {
+      result = await fetch(scanner.endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + scanner.apiKey,
+          'Content-Type': 'application/octet-stream',
+          'Content-Length': String(bytes.length),
+          'X-Filename': encodeURIComponent(fileName.slice(0, 180)),
+          'X-Expected-Content-Type': mimeType,
+        },
+        body: new Uint8Array(bytes),
+        signal: AbortSignal.timeout(90_000),
+      });
+    } catch {
+      throw new ServiceUnavailableException('The malware scanner is unavailable or timed out.');
+    }
     if (!result.ok) {
       throw new ServiceUnavailableException('The malware scanner is unavailable or could not complete the scan.');
     }
