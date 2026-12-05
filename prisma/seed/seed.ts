@@ -62,7 +62,7 @@ const governancePositions = [
   { code: 'LEGAL_REPRESENTATIVE_YEAR_2', name: 'Legal Representative Year 2', description: 'Appointed legal representative for Year 2. Appointment authority and procedure require an approved governance decision.' },
   { code: 'LEGAL_REPRESENTATIVE_YEAR_3', name: 'Legal Representative Year 3', description: 'Appointed legal representative for Year 3. Appointment authority and procedure require an approved governance decision.' },
   { code: 'LEGAL_REPRESENTATIVE_YEAR_4', name: 'Legal Representative Year 4', description: 'Appointed legal representative for Year 4. Appointment authority and procedure require an approved governance decision.' },
-  { code: 'ICT_MANAGER', name: 'ICT Manager', description: 'Leads KUHRSA information technology and technical operations; selection route remains unclassified.' },
+  { code: 'ICT_MANAGER', name: 'ICT Manager', description: 'Leads KUHRSA information technology and technical operations; non-elective operational position.' },
 ] as const;
 
 async function main() {
@@ -726,7 +726,7 @@ async function main() {
         description: positionData.description,
         status: 'ACTIVE',
         isExecutive: true,
-        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','FINANCE_DIRECTOR','PUBLIC_RELATIONS_OFFICER','LEGAL_AFFAIRS_SECRETARY','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'ELECTIVE' : positionData.code.startsWith('LEGAL_REPRESENTATIVE_YEAR_') ? 'APPOINTED' : 'UNCLASSIFIED',
+        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'ELECTIVE' : positionData.code.startsWith('LEGAL_REPRESENTATIVE_YEAR_') ? 'APPOINTED' : positionData.code === 'ICT_MANAGER' ? 'NON_ELECTIVE' : 'UNCLASSIFIED',
       },
     });
   }
