@@ -17,6 +17,8 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CheckInDto, CreateEventDto, CreateVenueDto, UpdateEventDto } from './dto/event.dto';
+import { CreateEventTaskDto, UpdateEventTaskDto, CreateEventLogisticsDto, UpdateEventLogisticsDto, CreateEventDocumentDto, IssueCertificateDto } from './dto/event-operations.dto';
+import { randomUUID } from 'crypto';
 
 @Injectable()
 export class EventsService implements OnModuleInit, OnModuleDestroy {
@@ -507,6 +509,136 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
         capacity: dto.capacity ?? null, notes: dto.notes?.trim() || null,
       },
     });
+  }
+
+  async complete(organizationId: string, actorUserId: string, eventId: string) {
+    const event = await this.findOne(organizationId, eventId);
+    if (event.status !== EventStatus.PUBLISHED) throw new BadRequestException('Only published events can be completed.');
+    if (event.endsAt > new Date()) throw new BadRequestException('An event cannot be completed before its scheduled end.');
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.event.update({ where: { id: eventId }, data: { status: EventStatus.COMPLETED, updatedBy: actorUserId } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: event.kind === EventKind.ACTIVITY ? 'Activity' : 'Event', entityId: eventId, oldValue: { status: event.status }, newValue: { status: EventStatus.COMPLETED } } });
+      return updated;
+    });
+  }
+
+  private async assertEvent(organizationId: string, eventId: string) {
+    const event = await this.prisma.event.findFirst({ where: { id: eventId, organizationId }, select: { id: true } });
+    if (!event) throw new NotFoundException('Event or activity not found.');
+  }
+
+  async listTasks(organizationId: string, eventId: string) {
+    await this.assertEvent(organizationId, eventId);
+    return this.prisma.eventTask.findMany({ where: { organizationId, eventId }, orderBy: [{ dueAt: 'asc' }, { createdAt: 'desc' }] });
+  }
+
+  async createTask(organizationId: string, actorUserId: string, eventId: string, dto: CreateEventTaskDto) {
+    await this.assertEvent(organizationId, eventId);
+    return this.prisma.$transaction(async (tx) => {
+      const task = await tx.eventTask.create({ data: { organizationId, eventId, title: dto.title.trim(), description: dto.description?.trim() || null, assignedTo: dto.assignedTo?.trim() || null, dueAt: dto.dueAt ? new Date(dto.dueAt) : null, createdBy: actorUserId } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'CREATE', entityType: 'EventTask', entityId: task.id, newValue: { eventId, title: task.title, status: task.status } } });
+      return task;
+    });
+  }
+
+  async updateTask(organizationId: string, actorUserId: string, eventId: string, taskId: string, dto: UpdateEventTaskDto) {
+    const current = await this.prisma.eventTask.findFirst({ where: { id: taskId, eventId, organizationId } });
+    if (!current) throw new NotFoundException('Event task not found.');
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const task = await tx.eventTask.update({ where: { id: taskId }, data: { ...(dto.title !== undefined ? { title: dto.title.trim() } : {}), ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}), ...(dto.assignedTo !== undefined ? { assignedTo: dto.assignedTo?.trim() || null } : {}), ...(dto.dueAt !== undefined ? { dueAt: dto.dueAt ? new Date(dto.dueAt) : null } : {}), ...(dto.status !== undefined ? { status: dto.status, completedAt: dto.status === 'COMPLETED' ? new Date() : null } : {}) } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'EventTask', entityId: taskId, oldValue: { status: current.status, title: current.title }, newValue: { status: task.status, title: task.title } } });
+      return task;
+    });
+    return updated;
+  }
+
+  async deleteTask(organizationId: string, actorUserId: string, eventId: string, taskId: string) {
+    const task = await this.prisma.eventTask.findFirst({ where: { id: taskId, eventId, organizationId } });
+    if (!task) throw new NotFoundException('Event task not found.');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.eventTask.delete({ where: { id: taskId } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'DELETE', entityType: 'EventTask', entityId: taskId, oldValue: { title: task.title, status: task.status } } });
+    });
+    return { deleted: true };
+  }
+
+  async listLogistics(organizationId: string, eventId: string) {
+    await this.assertEvent(organizationId, eventId);
+    return this.prisma.eventLogisticsItem.findMany({ where: { organizationId, eventId }, orderBy: [{ category: 'asc' }, { createdAt: 'desc' }] });
+  }
+
+  async createLogistics(organizationId: string, eventId: string, dto: CreateEventLogisticsDto) {
+    await this.assertEvent(organizationId, eventId);
+    return this.prisma.eventLogisticsItem.create({ data: { organizationId, eventId, category: dto.category.trim(), title: dto.title.trim(), description: dto.description?.trim() || null, quantity: dto.quantity ?? null, owner: dto.owner?.trim() || null, status: dto.status?.trim() || 'PENDING', notes: dto.notes?.trim() || null } });
+  }
+
+  async updateLogistics(organizationId: string, eventId: string, itemId: string, dto: UpdateEventLogisticsDto) {
+    const item = await this.prisma.eventLogisticsItem.findFirst({ where: { id: itemId, eventId, organizationId } });
+    if (!item) throw new NotFoundException('Event logistics item not found.');
+    return this.prisma.eventLogisticsItem.update({ where: { id: itemId }, data: { ...(dto.category !== undefined ? { category: dto.category.trim() } : {}), ...(dto.title !== undefined ? { title: dto.title.trim() } : {}), ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}), ...(dto.quantity !== undefined ? { quantity: dto.quantity } : {}), ...(dto.owner !== undefined ? { owner: dto.owner?.trim() || null } : {}), ...(dto.status !== undefined ? { status: dto.status.trim() } : {}), ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}) } });
+  }
+
+  async deleteLogistics(organizationId: string, eventId: string, itemId: string) {
+    const item = await this.prisma.eventLogisticsItem.findFirst({ where: { id: itemId, eventId, organizationId } });
+    if (!item) throw new NotFoundException('Event logistics item not found.');
+    await this.prisma.eventLogisticsItem.delete({ where: { id: itemId } });
+    return { deleted: true };
+  }
+
+  async listDocuments(organizationId: string, eventId: string) {
+    await this.assertEvent(organizationId, eventId);
+    return this.prisma.eventDocument.findMany({ where: { organizationId, eventId }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true }, orderBy: { createdAt: 'desc' } });
+  }
+
+  async registerDocument(organizationId: string, actorUserId: string, eventId: string, dto: CreateEventDocumentDto) {
+    await this.assertEvent(organizationId, eventId);
+    if (!dto.storageKey.startsWith(organizationId + '/' + eventId + '/')) throw new BadRequestException('Document storage key must be scoped to its organization and event.');
+    return this.prisma.eventDocument.create({ data: { organizationId, eventId, name: dto.name.trim(), description: dto.description?.trim() || null, storageKey: dto.storageKey, storageProvider: dto.storageProvider, mimeType: dto.mimeType, sizeBytes: dto.sizeBytes, visibility: dto.visibility, uploadedBy: actorUserId }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true } });
+  }
+
+  async issueCertificate(organizationId: string, actorUserId: string, eventId: string, dto: IssueCertificateDto) {
+    const event = await this.prisma.event.findFirst({ where: { id: eventId, organizationId }, select: { id: true, title: true, status: true } });
+    if (!event) throw new NotFoundException('Event or activity not found.');
+    if (event.status !== EventStatus.COMPLETED) throw new BadRequestException('Certificates can only be issued for completed events.');
+    const attended = await this.prisma.eventAttendance.findFirst({ where: { organizationId, eventId, memberId: dto.memberId }, include: { member: { include: { user: { select: { firstName: true, lastName: true } } } } } });
+    if (!attended) throw new BadRequestException('A certificate can only be issued to a verified attendee.');
+    const recipientName = dto.recipientName?.trim() || [attended.member.user?.firstName, attended.member.user?.lastName].filter(Boolean).join(' ') || attended.member.memberNumber;
+    const certificate = await this.prisma.eventCertificate.create({ data: { organizationId, eventId, memberId: dto.memberId, certificateCode: 'KUHRSA-' + randomUUID().toUpperCase(), recipientName, issuedBy: actorUserId } });
+    await this.prisma.auditLog.create({ data: { organizationId, actorUserId, action: 'CREATE', entityType: 'EventCertificate', entityId: certificate.id, newValue: { eventId, memberId: dto.memberId, certificateCode: certificate.certificateCode } } });
+    return certificate;
+  }
+
+  async listCertificates(organizationId: string, eventId: string) {
+    await this.assertEvent(organizationId, eventId);
+    return this.prisma.eventCertificate.findMany({ where: { organizationId, eventId }, select: { id: true, memberId: true, recipientName: true, certificateCode: true, issuedAt: true, revokedAt: true, revokedReason: true }, orderBy: { issuedAt: 'desc' } });
+  }
+
+  async revokeCertificate(organizationId: string, actorUserId: string, certificateId: string, reason: string) {
+    const current = await this.prisma.eventCertificate.findFirst({ where: { id: certificateId, organizationId } });
+    if (!current) throw new NotFoundException('Certificate not found.');
+    if (current.revokedAt) return current;
+    const updated = await this.prisma.eventCertificate.update({ where: { id: certificateId }, data: { revokedAt: new Date(), revokedReason: reason.trim() } });
+    await this.prisma.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'EventCertificate', entityId: certificateId, oldValue: { revokedAt: null }, newValue: { revokedAt: updated.revokedAt, revokedReason: updated.revokedReason } } });
+    return updated;
+  }
+
+  async verifyCertificate(code: string) {
+    const certificate = await this.prisma.eventCertificate.findUnique({ where: { certificateCode: code }, include: { event: { select: { title: true, startsAt: true, endsAt: true } } } });
+    if (!certificate) throw new NotFoundException('Certificate not found.');
+    return { valid: !certificate.revokedAt, recipientName: certificate.recipientName, eventTitle: certificate.event.title, eventStartsAt: certificate.event.startsAt, issuedAt: certificate.issuedAt, certificateCode: certificate.certificateCode, revokedAt: certificate.revokedAt };
+  }
+
+  async eventReport(organizationId: string, eventId: string) {
+    const event = await this.prisma.event.findFirst({ where: { id: eventId, organizationId }, include: { venue: true } });
+    if (!event) throw new NotFoundException('Event or activity not found.');
+    const [registrations, cancelledRegistrations, attendance, tasks, certificates] = await Promise.all([
+      this.prisma.eventRegistration.count({ where: { organizationId, eventId, status: EventRegistrationStatus.REGISTERED } }),
+      this.prisma.eventRegistration.count({ where: { organizationId, eventId, status: EventRegistrationStatus.CANCELLED } }),
+      this.prisma.eventAttendance.count({ where: { organizationId, eventId } }),
+      this.prisma.eventTask.groupBy({ by: ['status'], where: { organizationId, eventId }, _count: { _all: true } }),
+      this.prisma.eventCertificate.count({ where: { organizationId, eventId, revokedAt: null } }),
+    ]);
+    return { event: { id: event.id, title: event.title, kind: event.kind, status: event.status, startsAt: event.startsAt, endsAt: event.endsAt, venue: event.venue?.name ?? null }, registrations, cancelledRegistrations, attendance, attendanceRate: registrations ? Math.round(attendance / registrations * 10000) / 100 : 0, tasksByStatus: tasks.map((item) => ({ status: item.status, count: item._count._all })), certificatesIssued: certificates };
   }
 
   private async findVenue(organizationId: string, venueId: string) {
