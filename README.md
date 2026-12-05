@@ -153,3 +153,6 @@ The permission catalogue defines capabilities; it does not silently grant them. 
 | General member or unrelated staff role | No | No | No |
 
 Map these capability sets to the actual KUHRSA role records through the existing role administration process after confirming the organization's role names. Do not grant certificate permissions globally or to all staff by default. Document visibility follows the same least-privilege principle: INTERNAL, PARTICIPANTS and PUBLIC access are separately permissioned.
+
+- Document listing is scoped by visibility: `GET /events/:id/documents` is INTERNAL-only; `GET /events/:id/member-documents` requires the authenticated member's active registration and returns PARTICIPANTS documents; separately permissioned administrator routes list PARTICIPANTS and PUBLIC records. The public website can list PUBLIC documents through `GET /public/events/:slug/documents`.
+- Participant and public download routes also verify the matching visibility class and participant registration where applicable. They currently fail closed with HTTP 503 while malware scanning/quarantine is unavailable.
