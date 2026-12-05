@@ -100,7 +100,7 @@ AI-01 must assign GA approval permission only to the authorized GA actor(s), and
 
 ## Explicitly not implemented
 - Electronic or physical ballot casting, anonymous ballot storage, duplicate-vote prevention and ballot secrecy workflow.
-- Election stage transitions through campaign, voting, tally, petitions, final results, oath and assumption.
+- Tally evidence capture, petition filing/adjudication, final-results finality, oath/assumption and final IEC closure remain unimplemented.
 - Petition submission/adjudication and final report/IEC closure workflow.
 - University/IEC-approved ballot-method configuration.
 - Commissioner account association for Commissioners who do not have a KUHRSA member account.
