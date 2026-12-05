@@ -39,6 +39,10 @@ const PROTECTED_GOVERNANCE_PERMISSION_CODES = new Set([
   'governance.assignments.revoke',
   'governance.positions.manage',
   'governance.terms.manage',
+  'governance.appointments.recommend',
+  'governance.appointments.ga_approve',
+  'governance.appointments.formalize',
+  'governance.appointments.oath_record',
 ]);
 
 export type ElectionTallyResult = {
