@@ -300,7 +300,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException('Only draft events can be published.');
     }
     if (event.endsAt <= new Date()) throw new BadRequestException('Past events cannot be published.');
-    const baseSlug = (event.title.normalize('NFKD').toLowerCase().replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'event').slice(0, 90);
+    const baseSlug = (event.title.normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'event').slice(0, 90);
     const publicSlug = baseSlug + '-' + event.id.slice(0, 8);
     const updated = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.event.update({
