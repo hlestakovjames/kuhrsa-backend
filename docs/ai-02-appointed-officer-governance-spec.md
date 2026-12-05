@@ -1,0 +1,140 @@
+# KUHRSA Appointed-Officer Governance Specification
+
+**Status:** Project Owner-approved workflow; constitutional alignment evidence required before formal appointment or activation.  
+**Owner:** KUHRSA-AI-02 — Membership & Governance  
+**Implementation branch:** `ai-02/elections-backend-workflow`  
+**Last reviewed:** 6 December 2026
+
+## 1. Purpose and scope
+
+This specification governs the four Legal Representative offices and ICT Manager. It defines the Executive Board recommendation, General Assembly decision, administrative formal appointment, appointment term, oath and system assignment sequence.
+
+It does not amend the Constitution, establish offices by itself, confer constitutional powers, or authorize a production migration.
+
+## 2. Project Owner-approved position catalogue
+
+### Elective offices (7)
+1. Chairperson
+2. Vice Chairperson
+3. Secretary General
+4. Finance Director
+5. Public Relations Officer
+6. Legal Affairs Secretary
+7. Membership and Welfare Director
+
+Chairperson and Vice Chairperson remain a joint electoral ticket. Vice Chairperson is not a separate candidate application.
+
+### Appointed offices (5)
+1. Legal Representative — Year 1
+2. Legal Representative — Year 2
+3. Legal Representative — Year 3
+4. Legal Representative — Year 4
+5. ICT Manager
+
+The previous Academic and Research Director, Sports, Culture and Talent Director, and Organizing Secretary entries are inactive in the Project Owner-approved active catalogue; historical assignments are retained.
+
+## 3. Appointment eligibility approved by the Project Owner
+
+Every nominee must:
+- Be a current Kisii University Student and a duly registered Ordinary Member.
+- Have active membership and be in good standing.
+- Be financially compliant and not serving a disciplinary sanction.
+- Demonstrate integrity, responsibility, availability and willingness to serve.
+- Accept the Constitution, applicable KUHRSA policies, confidentiality and conflict-of-interest obligations.
+
+Additional requirements:
+- Each Legal Representative must currently be in the academic year represented.
+- ICT Manager may be from any academic year and must demonstrate practical ICT competence.
+- No separate elective-office participation threshold is imposed by this approved appointment policy.
+- This appointment policy does not waive any qualification expressly imposed by the Constitution.
+
+The backend currently validates Student/Ordinary status, active membership, good standing, paid financial status, clear disciplinary status and the year-to-office match for Legal Representatives. ICT competence is assessed and evidenced by the Executive Board; it is not inferred from a member record.
+
+## 4. Approved authority and workflow
+
+1. **Executive Board recommendation:** The Executive Board recruits, assesses and recommends a nominee. The recommendation must cite the Executive Board meeting/minutes/resolution reference.
+2. **General Assembly decision:** The General Assembly approves or rejects the nominee. The decision must cite the General Assembly resolution reference and date. The deciding actor must be different from the recommender.
+3. **Administrative formal appointment:** An authorized Admin formally appoints only a nominee with recorded General Assembly approval. Admin cannot select, substitute, or approve a nominee independently.
+4. **Appointment record:** Record the appointment letter reference, constitutional authority reference, appointee, office, term, dates and authorizing actors.
+5. **Oath and declaration:** Before activation, record evidence of the prescribed Oath/Affirmation of Office and the Leadership Integrity and Confidentiality Declaration.
+6. **System activation:** The authorized governance administrator separately activates the pending assignment after all evidence and date checks pass.
+
+### Status lifecycle
+
+`RECOMMENDED → GA_APPROVED → APPOINTED → OATH_COMPLETED → PositionAssignment ACTIVE`
+
+Alternative terminal/intermediate outcomes:
+- `GA_REJECTED`: nomination rejected; it cannot be formalized.
+- `WITHDRAWN`: nomination withdrawn by an authorized governance action (future workflow extension).
+
+A formal appointment creates a PENDING PositionAssignment. It does not automatically activate permissions.
+
+## 5. Appointment term
+
+- Each appointed officer serves only for the remainder of the current Executive Board term.
+- The appointment end date must equal the selected current Executive Board term end date.
+- The appointee may be considered for reappointment by a subsequent administration, subject to a fresh recommendation and General Assembly approval.
+- A vacancy or replacement must follow the same recommendation, General Assembly approval, administrative formalization and oath sequence, subject to the Constitution's vacancy provisions.
+
+## 6. Constitutional cross-check
+
+The Constitution remains supreme. Relevant provisions include:
+
+- **Article VI 6.1–6.4:** General Assembly is the supreme governing/decision-making organ; it exercises oversight and may ratify appointments where required.
+- **Article VI 6.10:** General Assembly quorum is 50% for an AGM and one-third for an Ordinary or Special General Meeting. No official business without quorum.
+- **Article VI 6.12:** Voting rights are held by duly registered Ordinary Members.
+- **Article VII 7.2(j):** Any additional Executive Board office must be established by the General Assembly in accordance with the Constitution.
+- **Article VII 7.5:** Executive Board administers Association affairs and implements General Assembly resolutions.
+- **Article VII 7.14:** Contains vacancy-filling rules and restrictions on appointment/replacement eligibility.
+- **Article VII 7.17 and Schedule I:** Elected and appointed office bearers must take the prescribed oath and sign the Leadership Integrity and Confidentiality Declaration before exercising office powers.
+- **Article VIII 8.1:** Currently lists nine elected offices, including Academic and Research Director and Sports, Culture and Talent Director.
+- **Article VIII 8.3–8.4:** General qualifications and participation thresholds are expressly framed for candidates contesting elective office.
+- **Article IX 9.10(c):** Calls for the two-thirds gender principle in electoral and appointive processes where practicable.
+
+### Constitutional alignment issues — must not be silently bypassed
+
+1. The Project Owner-approved seven-elective/five-appointed catalogue differs from Article VIII 8.1's current nine-elected-office list. Article VII 7.2(j) permits additional offices established by the General Assembly, but does not by itself amend Article VIII 8.1 or reclassify offices already listed there.
+2. Article VII 7.14(6) contains broad appointment/replacement language in the vacancy context. Its interaction with appointed offices, particularly year-specific Legal Representatives, requires a documented constitutional interpretation or amendment before it is treated as a blanket eligibility exemption.
+3. The approved policy's no-separate-participation-threshold rule applies only insofar as no other constitutional qualification expressly governs the particular appointment.
+4. The two-thirds gender principle must be considered and documented by the Executive Board/General Assembly where practicable. The current member data model does not provide a reliable basis for automatic enforcement; the application therefore records the decision evidence rather than inventing a gender field or hard-blocking nominations.
+5. The General Assembly resolution establishing each additional office and any required constitutional amendment/authorization must be recorded before Admin formalizes the appointment. A system record is evidence storage, not proof that a resolution was lawfully passed.
+
+## 7. Data and API contract
+
+- `AppointmentNomination` stores the Executive Board recommendation, General Assembly decision, constitutional authority reference, formal appointment letter, oath/declaration evidence and term.
+- `PositionAssignment` is created as PENDING only after GA approval and formal administrative appointment.
+- Appointed assignments cannot be created through the generic direct-assignment endpoint.
+- An appointed PositionAssignment cannot be activated until the linked nomination is OATH_COMPLETED and both oath/declaration evidence references exist.
+
+Endpoints:
+- `GET /governance/appointments` — `governance.appointments.view`
+- `POST /governance/appointments/recommend` — `governance.appointments.recommend`
+- `POST /governance/appointments/:id/ga-decision` — `governance.appointments.ga_approve`
+- `POST /governance/appointments/:id/formalize` — `governance.appointments.formalize`
+- `POST /governance/appointments/:id/oath` — `governance.appointments.oath_record`
+
+Permission assignment is an AI-01 integration responsibility:
+- Recommendation permission only to authorized Executive Board actors.
+- GA decision permission only to the authorized General Assembly decision actor(s), never by virtue of Super Admin status alone.
+- Formalization permission only to authorized Admin actor(s).
+- Oath recording permission only to the designated records/authorized officer.
+- No appointed office automatically receives Super Admin, System Owner, Administrator, user-management or system-security privileges.
+
+## 8. Position-specific system roles
+
+At formalization, Admin may attach only validated non-protected position roles. The permission catalogue must be configured to reflect approved office responsibilities. Dashboard visibility is not authorization; all API actions remain server-side permission-checked. ICT Manager is not automatically a platform administrator.
+
+## 9. Audit and integrity
+
+Every recommendation, decision, formal appointment and oath/declaration record is persisted and audit logged with the actor, timestamp, evidence reference and state transition. Organization scoping is mandatory. A rejected nomination cannot be formalized. A recommender cannot record the GA decision on their own recommendation. An Admin cannot formalize without GA approval and constitutional authority evidence.
+
+## 10. Validation and release gates
+
+Before merge:
+- Prisma format/validate and migration review.
+- Backend type-check, unit tests and integration tests for role separation, eligibility, year matching, duplicate nominations, rejection, missing GA evidence, missing constitutional authority, appointment dates, oath gate and organization isolation.
+- Portal type-check, lint and production build.
+- AI-01 permission mapping review.
+- Project Owner/constitutional review of the discrepancies in section 6.
+
+No production migration, merge, deployment, or real appointment is authorized by this specification.
