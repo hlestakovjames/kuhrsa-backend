@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { GovernanceService } from './governance.service';
 
 describe('GovernanceService role assignment safeguards', () => {
@@ -170,5 +170,138 @@ describe('GovernanceService role assignment safeguards', () => {
     await expect(
       (service as any).validatePositionAssignmentRoles('org-id', ['foreign-id']),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+
+describe('GovernanceService appointed-officer constitutional safeguards', () => {
+  let service: GovernanceService;
+  let prisma: any;
+
+  beforeEach(() => {
+    prisma = {
+      appointmentNomination: { findFirst: jest.fn(), update: jest.fn() },
+      position: { update: jest.fn() },
+      positionAssignment: { findFirst: jest.fn(), update: jest.fn() },
+      auditLog: { create: jest.fn() },
+      $transaction: jest.fn(async (callback: (tx: any) => Promise<unknown>) => callback(prisma)),
+    };
+    service = new GovernanceService(prisma);
+  });
+
+  it('records one GA resolution as both nominee approval and office establishment when explicitly declared', async () => {
+    const position = {
+      id: 'position-id',
+      constitutionalBasis: 'GA_ESTABLISHMENT_REQUIRED',
+      establishmentResolutionReference: null,
+      establishmentResolutionDate: null,
+    };
+    prisma.appointmentNomination.findFirst.mockResolvedValue({
+      id: 'nomination-id',
+      organizationId: 'org-id',
+      positionId: 'position-id',
+      recommendedByUserId: 'executive-board-user',
+      status: 'RECOMMENDED',
+      position,
+    });
+    prisma.appointmentNomination.update.mockResolvedValue({
+      id: 'nomination-id',
+      status: 'GA_APPROVED',
+      gaResolutionReference: 'GA-MIN-2026-01',
+      gaResolutionDate: new Date('2026-12-01T00:00:00.000Z'),
+    });
+    prisma.position.update.mockResolvedValue({
+      ...position,
+      establishmentResolutionReference: 'GA-MIN-2026-01',
+      establishmentResolutionDate: new Date('2026-12-01T00:00:00.000Z'),
+    });
+
+    await service.decideAppointmentNomination('nomination-id', 'org-id', 'ga-user', {
+      approved: true,
+      resolutionReference: 'GA-MIN-2026-01',
+      resolutionDate: '2026-12-01T00:00:00.000Z',
+      establishesOffice: true,
+    } as any);
+
+    expect(prisma.position.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'position-id' },
+      data: expect.objectContaining({ establishmentResolutionReference: 'GA-MIN-2026-01' }),
+    }));
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not treat nominee approval alone as office establishment', async () => {
+    prisma.appointmentNomination.findFirst.mockResolvedValue({
+      id: 'nomination-id', positionId: 'position-id',
+      recommendedByUserId: 'executive-board-user', status: 'RECOMMENDED',
+      position: { id: 'position-id', constitutionalBasis: 'GA_ESTABLISHMENT_REQUIRED', establishmentResolutionReference: null, establishmentResolutionDate: null },
+    });
+    prisma.appointmentNomination.update.mockResolvedValue({ id: 'nomination-id', status: 'GA_APPROVED' });
+
+    await service.decideAppointmentNomination('nomination-id', 'org-id', 'ga-user', {
+      approved: true, establishesOffice: false,
+      resolutionReference: 'GA-MIN-2026-02',
+      resolutionDate: '2026-12-02T00:00:00.000Z',
+    } as any);
+
+    expect(prisma.position.update).not.toHaveBeenCalled();
+  });
+
+  it('blocks administrative formalisation when office-establishment evidence is missing', async () => {
+    prisma.appointmentNomination.findFirst.mockResolvedValue({
+      id: 'nomination-id', status: 'GA_APPROVED', gaResolutionReference: 'GA-MIN-2026-03',
+      positionId: 'position-id', memberId: 'member-id', termId: 'term-id',
+      startsAt: new Date('2026-12-01T00:00:00.000Z'),
+      endsAt: new Date('2027-06-30T00:00:00.000Z'),
+      position: { id: 'position-id', code: 'LEGAL_REPRESENTATIVE_YEAR_1', constitutionalBasis: 'GA_ESTABLISHMENT_REQUIRED', establishmentResolutionReference: null, establishmentResolutionDate: null },
+      member: { category: 'STUDENT', constitutionalCategory: 'ORDINARY', status: 'ACTIVE', goodStandingStatus: 'GOOD_STANDING', financialStatus: 'PAID', disciplinaryStatus: 'CLEAR', yearOfStudy: 1 },
+      term: { status: 'ACTIVE', endsAt: new Date('2027-06-30T00:00:00.000Z') },
+    });
+
+    await expect(service.formalizeAppointment('nomination-id', 'org-id', 'admin-user', {
+      appointmentLetterReference: 'APPT-01',
+      constitutionalAuthorityReference: 'GA-MIN-2026-03',
+    } as any)).rejects.toThrow(ConflictException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects an oath recorded after the Executive Board term has ended', async () => {
+    const endedAt = new Date('2026-01-01T00:00:00.000Z');
+    prisma.appointmentNomination.findFirst.mockResolvedValue({
+      id: 'nomination-id', status: 'APPOINTED', endsAt: endedAt,
+      assignment: { id: 'assignment-id', startsAt: new Date('2026-01-01T00:00:00.000Z') },
+      term: { status: 'ACTIVE', endsAt: endedAt },
+    });
+
+    await expect(service.recordAppointmentOath('nomination-id', 'org-id', 'admin-user', {
+      oathEvidenceReference: 'OATH-01', declarationEvidenceReference: 'DECL-01',
+    } as any)).rejects.toThrow(ConflictException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('sets the assignment effective start to the oath-completion timestamp', async () => {
+    const termEnd = new Date(Date.now() + 60 * 60 * 1000);
+    prisma.appointmentNomination.findFirst.mockResolvedValue({
+      id: 'nomination-id', status: 'APPOINTED', organizationId: 'org-id',
+      positionId: 'position-id', memberId: 'member-id', termId: 'term-id',
+      startsAt: new Date('2026-01-01T00:00:00.000Z'), endsAt: termEnd,
+      assignment: { id: 'assignment-id', startsAt: termEnd },
+      term: { status: 'ACTIVE', endsAt: termEnd },
+    });
+    prisma.positionAssignment.findFirst.mockResolvedValue(null);
+    prisma.positionAssignment.update.mockImplementation(async ({ data }: any) => ({ id: 'assignment-id', ...data }));
+    prisma.appointmentNomination.update.mockImplementation(async ({ data }: any) => ({ id: 'nomination-id', ...data }));
+
+    const result = await service.recordAppointmentOath('nomination-id', 'org-id', 'admin-user', {
+      oathEvidenceReference: 'OATH-02', declarationEvidenceReference: 'DECL-02',
+    } as any);
+
+    expect(result.assignment.startsAt).toBeInstanceOf(Date);
+    expect(result.nomination.startsAt).toEqual(result.assignment.startsAt);
+    expect(result.assignment.startsAt.getTime()).toBeGreaterThan(Date.now() - 5000);
+    expect(prisma.positionAssignment.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'assignment-id' },
+      data: expect.objectContaining({ startsAt: expect.any(Date) }),
+    }));
   });
 });
