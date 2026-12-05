@@ -82,6 +82,34 @@ export class ElectionsController {
   closeCommission(@Param('id') id: string, @Body() body: { reportReference: string }, @Request() req: AuthenticatedRequest) {
     return this.elections.closeCommission(req.user.organizationId, req.user.id, id, body.reportReference);
   }
+  @Post('cycles/:id/ballot-method')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.commissioner')
+  configureBallotMethod(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
+    return this.elections.configureBallotMethod(req.user.organizationId, req.user.id, id, body);
+  }
+
+  @Post('cycles/:id/start-campaign')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.commissioner')
+  startCampaign(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.elections.startCampaign(req.user.organizationId, req.user.id, id);
+  }
+
+  @Post('cycles/:id/open-voting')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.commissioner')
+  openVoting(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.elections.openVoting(req.user.organizationId, req.user.id, id);
+  }
+
+  @Post('cycles/:id/close-voting')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.commissioner')
+  closeVoting(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.elections.closeVoting(req.user.organizationId, req.user.id, id);
+  }
+
   @Post('cycles/:id/voter-roll/freeze')
   @UseGuards(PermissionsGuard)
   @Permissions('elections.voters.roll.freeze')
