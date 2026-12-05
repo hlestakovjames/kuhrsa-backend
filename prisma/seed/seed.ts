@@ -42,6 +42,11 @@ const roles = [
     name: 'Member',
     description: 'Standard KUHRSA member account.',
   },
+  {
+    code: 'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+    name: 'General Assembly Decision Authority',
+    description: 'Narrow authority to record approved General Assembly appointment decisions; assigned only to an explicitly authorized recorder.',
+  },
 ];
 
 const memberCategories = [
@@ -171,7 +176,18 @@ async function main() {
     roleRecords.set(roleData.code, role);
   }
 
-  console.log(`System roles ready: ${roleRecords.size}`);
+  const gaDecisionAuthority = roleRecords.get('GENERAL_ASSEMBLY_DECISION_AUTHORITY');
+  const gaAppointmentPermission = permissionRecords.get('governance.appointments.ga_approve');
+  if (!gaDecisionAuthority || !gaAppointmentPermission) {
+    throw new Error('General Assembly appointment decision authority could not be initialized.');
+  }
+  await prisma.rolePermission.upsert({
+    where: { roleId_permissionId: { roleId: gaDecisionAuthority.id, permissionId: gaAppointmentPermission.id } },
+    update: {},
+    create: { roleId: gaDecisionAuthority.id, permissionId: gaAppointmentPermission.id },
+  });
+
+  console.log('System roles ready: ' + roleRecords.size);
 
   // 5. Super Administrator receives broad platform permissions, but IEC
   // decision authority is separate from technical workspace setup.
