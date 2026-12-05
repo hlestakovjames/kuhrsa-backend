@@ -83,7 +83,7 @@ export class ElectionsService {
   }
 
   async replaceCommissioners(organizationId: string, actorUserId: string, commissionId: string, entries: Array<{
-    fullName: string; email?: string; memberId?: string;
+    fullName: string; email?: string; memberNumber?: string;
   }>) {
     const commission = await this.getCommission(organizationId, commissionId);
     if (commission.status !== ElectoralCommissionStatus.SETUP) {
@@ -93,25 +93,30 @@ export class ElectionsService {
         entries.some((entry) => !entry.fullName?.trim())) {
       throw new ConflictException({ code: 'IEC_REQUIRES_EXACTLY_SEVEN_NOMINEES' });
     }
-    const memberIds = entries.map((entry) => entry.memberId).filter(Boolean) as string[];
+    const resolvedEntries = await Promise.all(entries.map(async (entry) => {
+      if (!entry.memberNumber?.trim()) return { ...entry, memberId: null };
+      const member = await this.prisma.member.findFirst({
+        where: { organizationId, memberNumber: entry.memberNumber.trim() },
+        select: { id: true },
+      });
+      if (!member) throw new NotFoundException('A nominated Commissioner member number was not found in this organization.');
+      return { ...entry, memberId: member.id };
+    }));
+    const memberIds = resolvedEntries.map((entry) => entry.memberId).filter(Boolean) as string[];
     if (new Set(memberIds).size !== memberIds.length) {
       throw new ConflictException({ code: 'IEC_DUPLICATE_MEMBER_NOMINEE' });
     }
-    if (memberIds.length) {
-      const count = await this.prisma.member.count({ where: { organizationId, id: { in: memberIds } } });
-      if (count !== memberIds.length) throw new NotFoundException('One or more nominated members were not found in this organization.');
-    }
     return this.prisma.$transaction(async (tx) => {
       await tx.electoralCommissioner.deleteMany({ where: { commissionId } });
-      await tx.electoralCommissioner.createMany({ data: entries.map((entry) => ({
+      await tx.electoralCommissioner.createMany({ data: resolvedEntries.map((entry) => ({
         commissionId, organizationId,
         fullName: entry.fullName.trim(),
         email: entry.email?.trim().toLowerCase() || null,
-        memberId: entry.memberId || null,
+        memberId: entry.memberId,
         status: ElectoralCommissionerStatus.PROPOSED,
       })) });
       const updated = await tx.electoralCommission.findUniqueOrThrow({
-        where: { id: commissionId }, include: { commissioners: true },
+        where: { id: commissionId }, include: { commissioners: { include: { member: { select: { memberNumber: true } } } } },
       });
       await tx.auditLog.create({ data: {
         organizationId, actorUserId, action: 'UPDATE',
@@ -132,7 +137,7 @@ export class ElectionsService {
       const updated = await tx.electoralCommission.update({
         where: { id: commissionId },
         data: { status: ElectoralCommissionStatus.AWAITING_GA_APPROVAL },
-        include: { commissioners: true },
+        include: { commissioners: { include: { member: { select: { memberNumber: true } } } } },
       });
       await tx.auditLog.create({ data: {
         organizationId, actorUserId, action: 'UPDATE',
