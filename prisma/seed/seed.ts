@@ -180,10 +180,20 @@ async function main() {
     throw new Error('Super Administrator role was not created.');
   }
 
+  const protectedElectionDecisionPermissionCodes = new Set([
+    'elections.candidates.review',
+    'elections.candidates.approve',
+    'elections.eligibility.manage',
+    'elections.voters.manage',
+    'elections.voting.manage',
+    'elections.results.finalize',
+  ]);
+
   const commissionerOnlyPermissions = [...permissionRecords.values()]
     .filter((permission) =>
       (permission.code.startsWith('elections.iec.') && permission.code !== 'elections.iec.setup') ||
-      permission.code === 'elections.voters.roll.freeze',
+      permission.code === 'elections.voters.roll.freeze' ||
+      protectedElectionDecisionPermissionCodes.has(permission.code),
     )
     .map((permission) => permission.id);
 
@@ -540,6 +550,17 @@ async function main() {
     'system.database.manage',
     'system.maintenance.manage',
     'system.settings.manage',
+    // Constitutional election decisions are not Administrator authority.
+    'elections.candidates.review',
+    'elections.candidates.approve',
+    'elections.eligibility.manage',
+    'elections.voters.manage',
+    'elections.voting.manage',
+    'elections.results.finalize',
+    'elections.voters.roll.freeze',
+    'elections.iec.commissioner',
+    'elections.iec.approval.record',
+    'elections.iec.close',
   ];
 
   await prisma.rolePermission.deleteMany({
