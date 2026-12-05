@@ -508,4 +508,12 @@ export const canonicalPermissions: PermissionDefinition[] = [
 
 export const allSeedPermissions = [
   ...canonicalPermissions,
+
+  // IEC decision permissions are intentionally not granted to the ordinary
+  // Administrator role. AI-01 must map these only to authorized constitutional
+  // actors / approved Commissioner assignments.
+  permission('elections', 'iec', 'setup', 'Create and prepare a non-operational IEC workspace.'),
+  permission('elections', 'iec', 'approval.record', 'Record General Assembly approval evidence for an IEC.'),
+  permission('elections', 'iec', 'commissioner', 'Access Commissioner-only internal IEC leadership actions.'),
+  permission('elections', 'iec', 'close', 'Close an IEC after constitutional completion and final report.'),
 ];
