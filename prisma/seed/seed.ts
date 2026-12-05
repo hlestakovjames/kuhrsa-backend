@@ -173,7 +173,7 @@ async function main() {
   console.log(`System roles ready: ${roleRecords.size}`);
 
   // 5. Super Administrator receives broad platform permissions, but IEC
-  // authority is constitutional and must never be inherited from an admin role.
+  // decision authority is separate from technical workspace setup.
   const superAdmin = roleRecords.get('SUPER_ADMINISTRATOR');
 
   if (!superAdmin) {
@@ -210,7 +210,8 @@ async function main() {
   for (const permission of permissionRecords.values()) {
     if (
       (permission.code.startsWith('elections.iec.') && permission.code !== 'elections.iec.setup') ||
-      permission.code === 'elections.voters.roll.freeze'
+      permission.code === 'elections.voters.roll.freeze' ||
+      protectedElectionDecisionPermissionCodes.has(permission.code)
     ) {
       continue;
     }
