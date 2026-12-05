@@ -169,6 +169,15 @@ enum PositionAssignmentStatus {
   REVOKED
 }
 
+enum AppointmentNominationStatus {
+  RECOMMENDED
+  GA_APPROVED
+  GA_REJECTED
+  APPOINTED
+  OATH_COMPLETED
+  WITHDRAWN
+}
+
 enum FeeType {
   ADMISSION
   ANNUAL_MEMBERSHIP
@@ -245,6 +254,7 @@ model Organization {
   positions             Position[]
   terms                 Term[]
   positionAssignments   PositionAssignment[]
+  appointmentNominations AppointmentNomination[]
   feeDefinitions        FeeDefinition[]
   feeSchedules          FeeSchedule[]
   memberCharges         MemberCharge[]
@@ -344,6 +354,7 @@ model Member {
   activation          MemberActivation?
   notifications       Notification[]
   positionAssignments PositionAssignment[]
+  appointmentNominations AppointmentNomination[]
   memberCharges       MemberCharge[]
   payments            Payment[]
   receipts            Receipt[]
@@ -637,6 +648,7 @@ model Position {
 
   organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   assignments  PositionAssignment[]
+  appointmentNominations AppointmentNomination[]
   electionApplications ElectionApplication[]
 
   @@unique([organizationId, code])
@@ -660,6 +672,7 @@ model Term {
 
   organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   assignments  PositionAssignment[]
+  appointmentNominations AppointmentNomination[]
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -685,6 +698,7 @@ model PositionAssignment {
   revokedAt  DateTime?
   notes      String?
   sourceElectionApplicationId String?
+  appointmentNominationId String? @unique
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -695,6 +709,7 @@ model PositionAssignment {
   term         Term                     @relation(fields: [termId], references: [id], onDelete: Cascade)
   roles        PositionAssignmentRole[]
   sourceElectionApplication ElectionApplication? @relation(fields: [sourceElectionApplicationId], references: [id], onDelete: SetNull)
+  appointmentNomination AppointmentNomination? @relation(fields: [appointmentNominationId], references: [id], onDelete: SetNull)
 
   @@unique([memberId, positionId, termId])
   @@index([organizationId])
@@ -703,6 +718,56 @@ model PositionAssignment {
   @@index([termId])
   @@index([status])
   @@index([startsAt, endsAt])
+}
+
+
+model AppointmentNomination {
+  id             String @id @default(uuid())
+  organizationId String
+  memberId       String
+  positionId     String
+  termId         String
+
+  status AppointmentNominationStatus @default(RECOMMENDED)
+  executiveBoardResolutionReference String
+  recommendedByUserId String
+  recommendedAt DateTime @default(now())
+
+  gaResolutionReference String?
+  gaResolutionDate DateTime?
+  gaApprovedByUserId String?
+  gaDecisionAt DateTime?
+  rejectionReason String?
+
+  constitutionalAuthorityReference String?
+  appointmentLetterReference String?
+  appointedByUserId String?
+  appointedAt DateTime?
+
+  oathEvidenceReference String?
+  declarationEvidenceReference String?
+  oathRecordedByUserId String?
+  oathCompletedAt DateTime?
+
+  startsAt DateTime
+  endsAt DateTime
+  notes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  position Position @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  term Term @relation(fields: [termId], references: [id], onDelete: Restrict)
+  assignment PositionAssignment?
+
+  @@index([organizationId])
+  @@index([memberId])
+  @@index([positionId])
+  @@index([termId])
+  @@index([status])
+  @@index([recommendedAt])
 }
 
 model PositionAssignmentRole {
