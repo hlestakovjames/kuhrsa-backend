@@ -53,6 +53,12 @@ export class EventsController {
     return this.eventsService.findMyRegistrations(req.user.organizationId, req.user.member.id);
   }
 
+  @Get('member/certificates')
+  myCertificates(@Request() req: AuthenticatedRequest) {
+    if (!req.user.member?.id) throw new BadRequestException('A linked member profile is required to view event certificates.');
+    return this.eventsService.findMyCertificates(req.user.organizationId, req.user.member.id);
+  }
+
   @Post(':id/register')
   register(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     if (!req.user.member?.id) {
