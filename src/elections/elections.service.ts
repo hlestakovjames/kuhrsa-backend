@@ -322,13 +322,14 @@ export class ElectionsService {
     if (position.code === 'VICE_CHAIRPERSON') {
       throw new ConflictException({ code: 'VICE_CHAIRPERSON_JOINT_TICKET_ONLY', message: 'Vice Chairperson applications are submitted together with the Chairperson joint ticket.' });
     }
-    await this.assertEligibleStudent(organizationId, memberId, position.selectionMethod);
+    const candidateEligibility = await this.assertEligibleStudent(organizationId, memberId, position.selectionMethod);
     let runningMateMemberId: string | null = null;
+    let runningMateEligibility: { policyVersion: string; evaluatedAt: Date; reasonCodes: string[] } | null = null;
     if (position.code === 'CHAIRPERSON') {
       if (!input.runningMateMemberId || input.runningMateMemberId === memberId) {
         throw new ConflictException({ code: 'CHAIRPERSON_JOINT_TICKET_REQUIRED' });
       }
-      await this.assertEligibleStudent(organizationId, input.runningMateMemberId, 'ELECTIVE');
+      runningMateEligibility = await this.assertEligibleStudent(organizationId, input.runningMateMemberId, 'ELECTIVE');
       runningMateMemberId = input.runningMateMemberId;
     } else if (input.runningMateMemberId) {
       throw new ConflictException({ code: 'RUNNING_MATE_NOT_ALLOWED_FOR_POSITION' });
@@ -343,6 +344,12 @@ export class ElectionsService {
           organizationId, electionCycleId: cycleId, memberId,
           positionId: position.id, runningMateMemberId,
           statement: input.statement?.trim() || null,
+          eligibilityPolicyVersion: candidateEligibility.policyVersion,
+          eligibilityEvaluatedAt: candidateEligibility.evaluatedAt,
+          eligibilityReasonCodes: candidateEligibility.reasonCodes,
+          runningMateEligibilityPolicyVersion: runningMateEligibility?.policyVersion ?? null,
+          runningMateEligibilityEvaluatedAt: runningMateEligibility?.evaluatedAt ?? null,
+          runningMateEligibilityReasonCodes: runningMateEligibility?.reasonCodes ?? [],
           status: 'SUBMITTED', submittedAt: now,
         },
         include: {
@@ -398,18 +405,33 @@ export class ElectionsService {
     if ((status === 'REJECTED' || status === 'CLARIFICATION_REQUIRED') && !reason?.trim()) {
       throw new ConflictException({ code: 'REVIEW_REASON_REQUIRED' });
     }
+    let candidateEligibility: { policyVersion: string; evaluatedAt: Date; reasonCodes: string[] } | null = null;
+    let runningMateEligibility: { policyVersion: string; evaluatedAt: Date; reasonCodes: string[] } | null = null;
     if (status === 'APPROVED') {
       const position = await this.prisma.position.findFirst({ where: { id: application.positionId, organizationId } });
       if (!position) throw new NotFoundException('Election position not found.');
-      await this.assertEligibleStudent(organizationId, application.memberId, position.selectionMethod);
+      if (position.selectionMethod !== 'ELECTIVE') throw new ConflictException({ code: 'POSITION_NOT_ELECTIVE' });
+      candidateEligibility = await this.assertEligibleStudent(organizationId, application.memberId, 'ELECTIVE');
       if (application.runningMateMemberId) {
-        await this.assertEligibleStudent(organizationId, application.runningMateMemberId, 'ELECTIVE');
+        runningMateEligibility = await this.assertEligibleStudent(organizationId, application.runningMateMemberId, 'ELECTIVE');
       }
     }
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.electionApplication.update({
         where: { id: applicationId },
-        data: { status, reviewedAt: new Date(), reviewedBy: actorUserId, reviewReason: reason?.trim() || null },
+        data: {
+          status, reviewedAt: new Date(), reviewedBy: actorUserId, reviewReason: reason?.trim() || null,
+          ...(candidateEligibility ? {
+            eligibilityPolicyVersion: candidateEligibility.policyVersion,
+            eligibilityEvaluatedAt: candidateEligibility.evaluatedAt,
+            eligibilityReasonCodes: candidateEligibility.reasonCodes,
+          } : {}),
+          ...(runningMateEligibility ? {
+            runningMateEligibilityPolicyVersion: runningMateEligibility.policyVersion,
+            runningMateEligibilityEvaluatedAt: runningMateEligibility.evaluatedAt,
+            runningMateEligibilityReasonCodes: runningMateEligibility.reasonCodes,
+          } : {}),
+        },
       });
       await tx.auditLog.create({ data: {
         organizationId, actorUserId, action: status === 'APPROVED' ? 'APPROVE' : status === 'REJECTED' ? 'REJECT' : 'UPDATE',
