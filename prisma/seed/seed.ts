@@ -187,6 +187,15 @@ async function main() {
     create: { roleId: gaDecisionAuthority.id, permissionId: gaAppointmentPermission.id },
   });
 
+  for (const code of ['governance.appointments.view', 'governance.positions.view', 'governance.terms.view']) {
+    const permission = permissionRecords.get(code);
+    if (!permission) throw new Error('Missing General Assembly appointment permission: ' + code);
+    await prisma.rolePermission.upsert({
+      where: { roleId_permissionId: { roleId: gaDecisionAuthority.id, permissionId: permission.id } },
+      update: {},
+      create: { roleId: gaDecisionAuthority.id, permissionId: permission.id },
+    });
+  }
   console.log('System roles ready: ' + roleRecords.size);
 
   // 5. Super Administrator receives broad platform permissions, but IEC
