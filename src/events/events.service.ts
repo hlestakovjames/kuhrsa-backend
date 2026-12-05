@@ -794,16 +794,12 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   }
 
 
-  async deleteDocument(organizationId: string, eventId: string, documentId: string) {
-    const document = await this.prisma.eventDocument.findFirst({ where: { id: documentId, organizationId, eventId } });
-    if (!document) throw new NotFoundException('Event document not found.');
-    const signed = this.presignR2('DELETE', document.storageKey, 300);
-    return { deleteUrl: signed.url, expiresInSeconds: 300, documentId: document.id };
-  }
-
   async removeDocumentRecord(organizationId: string, actorUserId: string, eventId: string, documentId: string) {
     const document = await this.prisma.eventDocument.findFirst({ where: { id: documentId, organizationId, eventId } });
     if (!document) throw new NotFoundException('Event document not found.');
+    const signed = this.presignR2('DELETE', document.storageKey, 60);
+    const objectResponse = await fetch(signed.url, { method: 'DELETE' });
+    if (!objectResponse.ok && objectResponse.status !== 404) throw new BadRequestException('The document could not be deleted from private storage.');
     await this.prisma.$transaction(async (tx) => {
       await tx.eventDocument.delete({ where: { id: documentId } });
       await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'DELETE', entityType: 'EventDocument', entityId: documentId, oldValue: { eventId, name: document.name, storageProvider: document.storageProvider } } });
