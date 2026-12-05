@@ -232,8 +232,9 @@ async function main() {
    * Administrators receive broad operational access across the KUHRSA
    * management platform.
    *
-   * Super Administrator remains the only role that receives every
-   * permission, including protected system administration capabilities.
+   * Super Administrator receives broad platform permissions except
+   * constitutional IEC decision permissions, which are reserved for approved
+   * Electoral Commissioners and must never be inherited from an admin role.
    */
   const administratorPermissions = [
     // Membership
