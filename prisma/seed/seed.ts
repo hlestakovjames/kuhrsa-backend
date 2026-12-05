@@ -42,6 +42,11 @@ const roles = [
     name: 'Member',
     description: 'Standard KUHRSA member account.',
   },
+  {
+    code: 'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+    name: 'General Assembly Decision Authority',
+    description: 'Narrow authority to record approved General Assembly appointment decisions; assigned only to an explicitly authorized recorder.',
+  },
 ];
 
 const memberCategories = [
@@ -51,86 +56,20 @@ const memberCategories = [
 ] as const;
 
 const governancePositions = [
-  {
-    code: 'CHAIRPERSON',
-    name: 'Chairperson',
-    description: 'Head of the KUHRSA executive leadership.',
-  },
-  {
-    code: 'VICE_CHAIRPERSON',
-    name: 'Vice Chairperson',
-    description: 'Deputy to the Chairperson and supports executive leadership.',
-  },
-  {
-    code: 'SECRETARY_GENERAL',
-    name: 'Secretary General',
-    description: 'Leads official administration, records, and executive correspondence.',
-  },
-  {
-    code: 'DEPUTY_SECRETARY_GENERAL',
-    name: 'Deputy Secretary General',
-    description: 'Supports the Secretary General in administrative responsibilities.',
-  },
-  {
-    code: 'TREASURER',
-    name: 'Treasurer',
-    description: 'Leads KUHRSA financial administration and financial reporting.',
-  },
-  {
-    code: 'DEPUTY_TREASURER',
-    name: 'Deputy Treasurer',
-    description: 'Supports the Treasurer in financial administration.',
-  },
-  {
-    code: 'PUBLICITY_SECRETARY',
-    name: 'Publicity Secretary',
-    description: 'Leads KUHRSA publicity, communication, and public information.',
-  },
-  {
-    code: 'DEPUTY_PUBLICITY_SECRETARY',
-    name: 'Deputy Publicity Secretary',
-    description: 'Supports the Publicity Secretary in communication and publicity.',
-  },
-  {
-    code: 'ORGANIZING_SECRETARY',
-    name: 'Organizing Secretary',
-    description: 'Coordinates KUHRSA events, programs, and organizational activities.',
-  },
-  {
-    code: 'DEPUTY_ORGANIZING_SECRETARY',
-    name: 'Deputy Organizing Secretary',
-    description: 'Supports the Organizing Secretary in coordination of activities.',
-  },
-  {
-    code: 'LEGAL_AFFAIRS_OFFICER',
-    name: 'Legal Affairs Officer',
-    description: 'Oversees KUHRSA legal affairs and provides organizational legal guidance.',
-  },
-  {
-    code: 'LEGAL_REPRESENTATIVE_YEAR_1',
-    name: 'Legal Representative – Year 1',
-    description: 'Represents Year 1 members in KUHRSA legal and representative matters.',
-  },
-  {
-    code: 'LEGAL_REPRESENTATIVE_YEAR_2',
-    name: 'Legal Representative – Year 2',
-    description: 'Represents Year 2 members in KUHRSA legal and representative matters.',
-  },
-  {
-    code: 'LEGAL_REPRESENTATIVE_YEAR_3',
-    name: 'Legal Representative – Year 3',
-    description: 'Represents Year 3 members in KUHRSA legal and representative matters.',
-  },
-  {
-    code: 'LEGAL_REPRESENTATIVE_YEAR_4',
-    name: 'Legal Representative – Year 4',
-    description: 'Represents Year 4 members in KUHRSA legal and representative matters.',
-  },
-  {
-    code: 'ICT_MANAGER',
-    name: 'ICT Manager',
-    description: 'Leads KUHRSA information technology, digital systems, and technical operations.',
-  },
+  { code: 'CHAIRPERSON', name: 'Chairperson', description: 'Head of the KUHRSA Executive Board.' },
+  { code: 'VICE_CHAIRPERSON', name: 'Vice Chairperson', description: 'Elected jointly with the Chairperson as one ticket.' },
+  { code: 'SECRETARY_GENERAL', name: 'Secretary General', description: 'Leads official administration, records and executive correspondence.' },
+  { code: 'TREASURER', name: 'Finance Director', description: 'Leads KUHRSA financial administration and reporting.' },
+  { code: 'PUBLICITY_SECRETARY', name: 'Public Relations Officer', description: 'Leads KUHRSA publicity, communication and public information.' },
+  { code: 'LEGAL_AFFAIRS_OFFICER', name: 'Legal Affairs Secretary', description: 'Oversees KUHRSA legal affairs and provides organizational legal guidance.' },
+  { code: 'MEMBERSHIP_WELFARE_DIRECTOR', name: 'Membership and Welfare Director', description: 'Leads member welfare and membership support.' },
+  { code: 'ACADEMIC_RESEARCH_DIRECTOR', name: 'Academic and Research Director', description: 'Constitutionally listed elective office; not currently enabled for operational workflows.' },
+  { code: 'SPORTS_CULTURE_TALENT_DIRECTOR', name: 'Sports, Culture and Talent Director', description: 'Constitutionally listed elective office; not currently enabled for operational workflows.' },
+  { code: 'LEGAL_REPRESENTATIVE_YEAR_1', name: 'Legal Representative Year 1', description: 'Appointed legal representative for Year 1. Appointment authority and procedure require an approved governance decision.' },
+  { code: 'LEGAL_REPRESENTATIVE_YEAR_2', name: 'Legal Representative Year 2', description: 'Appointed legal representative for Year 2. Appointment authority and procedure require an approved governance decision.' },
+  { code: 'LEGAL_REPRESENTATIVE_YEAR_3', name: 'Legal Representative Year 3', description: 'Appointed legal representative for Year 3. Appointment authority and procedure require an approved governance decision.' },
+  { code: 'LEGAL_REPRESENTATIVE_YEAR_4', name: 'Legal Representative Year 4', description: 'Appointed legal representative for Year 4. Appointment authority and procedure require an approved governance decision.' },
+  { code: 'ICT_MANAGER', name: 'ICT Manager', description: 'Leads KUHRSA information technology and technical operations; appointed office.' },
 ] as const;
 
 async function main() {
@@ -239,16 +178,81 @@ async function main() {
     roleRecords.set(roleData.code, role);
   }
 
-  console.log(`System roles ready: ${roleRecords.size}`);
+  const gaDecisionAuthority = roleRecords.get('GENERAL_ASSEMBLY_DECISION_AUTHORITY');
+  const gaAppointmentPermission = permissionRecords.get('governance.appointments.ga_approve');
+  if (!gaDecisionAuthority || !gaAppointmentPermission) {
+    throw new Error('General Assembly appointment decision authority could not be initialized.');
+  }
+  await prisma.rolePermission.upsert({
+    where: { roleId_permissionId: { roleId: gaDecisionAuthority.id, permissionId: gaAppointmentPermission.id } },
+    update: {},
+    create: { roleId: gaDecisionAuthority.id, permissionId: gaAppointmentPermission.id },
+  });
 
-  // 5. Super Administrator gets all permissions
+  for (const code of ['governance.appointments.view', 'governance.positions.view', 'governance.terms.view']) {
+    const permission = permissionRecords.get(code);
+    if (!permission) throw new Error('Missing General Assembly appointment permission: ' + code);
+    await prisma.rolePermission.upsert({
+      where: { roleId_permissionId: { roleId: gaDecisionAuthority.id, permissionId: permission.id } },
+      update: {},
+      create: { roleId: gaDecisionAuthority.id, permissionId: permission.id },
+    });
+  }
+  console.log('System roles ready: ' + roleRecords.size);
+
+  // 5. Super Administrator receives broad platform permissions, but IEC
+  // decision authority is separate from technical workspace setup.
   const superAdmin = roleRecords.get('SUPER_ADMINISTRATOR');
 
   if (!superAdmin) {
     throw new Error('Super Administrator role was not created.');
   }
 
+  const protectedElectionDecisionPermissionCodes = new Set([
+    'elections.candidates.review',
+    'elections.candidates.approve',
+    'elections.eligibility.manage',
+    'elections.voters.manage',
+    'elections.voting.manage',
+    'elections.results.finalize',
+    'governance.appointments.recommend',
+    'governance.appointments.ga_approve',
+  ]);
+
+  const restrictedElectionDecisionPermissionIds = [...permissionRecords.values()]
+    .filter((permission) =>
+      (permission.code.startsWith('elections.iec.') && permission.code !== 'elections.iec.setup') ||
+      permission.code === 'elections.voters.roll.freeze' ||
+      protectedElectionDecisionPermissionCodes.has(permission.code),
+    )
+    .map((permission) => permission.id);
+
+  // Remove any previously seeded grants as well as preventing new grants.
+  if (restrictedElectionDecisionPermissionIds.length > 0) {
+    await prisma.rolePermission.deleteMany({
+      where: {
+        roleId: superAdmin.id,
+        permissionId: { in: restrictedElectionDecisionPermissionIds },
+      },
+    });
+  }
+
+  const iecSetupPermission = permissionRecords.get('elections.iec.setup');
+  if (!iecSetupPermission) throw new Error('IEC setup permission is missing.');
+  await prisma.rolePermission.upsert({
+    where: { roleId_permissionId: { roleId: superAdmin.id, permissionId: iecSetupPermission.id } },
+    update: {},
+    create: { roleId: superAdmin.id, permissionId: iecSetupPermission.id },
+  });
+
   for (const permission of permissionRecords.values()) {
+    if (
+      permission.code.startsWith('elections.iec.') ||
+      permission.code === 'elections.voters.roll.freeze' ||
+      protectedElectionDecisionPermissionCodes.has(permission.code)
+    ) {
+      continue;
+    }
     await prisma.rolePermission.upsert({
       where: {
         roleId_permissionId: {
@@ -274,11 +278,9 @@ async function main() {
   }
 
   /*
-   * Administrators receive broad operational access across the KUHRSA
-   * management platform.
-   *
-   * Super Administrator remains the only role that receives every
-   * permission, including protected system administration capabilities.
+   * Administrators may perform technical IEC workspace setup, but may not
+   * exercise constitutional Commission or General Assembly decision authority.
+   * IEC setup is protected from delegation to ordinary custom roles.
    */
   const administratorPermissions = [
     // Membership
@@ -336,6 +338,9 @@ async function main() {
     'governance.assignments.activate',
     'governance.assignments.end',
     'governance.assignments.revoke',
+    'governance.appointments.view',
+    'governance.appointments.formalize',
+    'governance.appointments.oath_record',
 
     // Secretariat
     'secretariat.correspondence.view',
@@ -413,7 +418,9 @@ async function main() {
     'finance.ledger.view',
     'finance.reports.view',
 
-    // Elections
+    // Elections — administrators may prepare the technical IEC workspace;
+    // constitutional Commission decisions remain separately protected.
+    'elections.iec.setup',
     'elections.elections.view',
     'elections.elections.create',
     'elections.elections.update',
@@ -421,16 +428,10 @@ async function main() {
     'elections.positions.view',
     'elections.positions.manage',
     'elections.candidates.view',
-    'elections.candidates.review',
-    'elections.candidates.approve',
     'elections.eligibility.view',
-    'elections.eligibility.manage',
     'elections.voters.view',
-    'elections.voters.manage',
     'elections.voting.view',
-    'elections.voting.manage',
     'elections.results.view',
-    'elections.results.finalize',
     'elections.reports.view',
     'elections.audit.view',
 
@@ -576,14 +577,28 @@ async function main() {
     'system.health.view',
   ];
 
-  // Remove legacy system-administration grants from the Administrator role.
-  // These capabilities are reserved for the Super Administrator role.
+  // Remove legacy system-administration and election-decision grants from
+  // the Administrator role; constitutional election authority is IEC-scoped.
   const restrictedAdministratorPermissionCodes = [
     'system.configuration.manage',
     'system.security.manage',
     'system.database.manage',
     'system.maintenance.manage',
     'system.settings.manage',
+    // Constitutional election decisions are not Administrator authority.
+    'elections.candidates.review',
+    'elections.candidates.approve',
+    'elections.eligibility.manage',
+    'elections.voters.manage',
+    'elections.voting.manage',
+    'elections.results.finalize',
+    'elections.voters.roll.freeze',
+    'elections.iec.commissioner',
+    'elections.iec.approval.record',
+    'elections.iec.close',
+    ...[...permissionRecords.keys()].filter((code) =>
+      code.startsWith('elections.iec.') && code !== 'elections.iec.setup',
+    ),
   ];
 
   await prisma.rolePermission.deleteMany({
@@ -654,6 +669,8 @@ async function main() {
     'governance.actions.view',
     'governance.records.view',
     'governance.assignments.view',
+    'governance.appointments.view',
+    'governance.appointments.recommend',
 
     'events.events.view',
     'events.registration.view',
@@ -742,17 +759,37 @@ async function main() {
         name: positionData.name,
         description: positionData.description,
         isExecutive: true,
+        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR','ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR'].includes(positionData.code) ? 'ELECTIVE' : 'APPOINTED',
+        constitutionalBasis: ['ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR','CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'CONSTITUTIONALLY_LISTED' : 'GA_ESTABLISHMENT_REQUIRED',
+        constitutionalReference: ['ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR','CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'KUHRSA Constitution, Article VII 7.2 and Article VIII 8.1' : null,
+        operationallyEnabled: !['ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR'].includes(positionData.code),
       },
       create: {
         organizationId: organization.id,
         name: positionData.name,
         code: positionData.code,
         description: positionData.description,
-        status: 'ACTIVE',
+        status: ['ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR'].includes(positionData.code) ? 'INACTIVE' : 'ACTIVE',
         isExecutive: true,
+        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR','ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR'].includes(positionData.code) ? 'ELECTIVE' : 'APPOINTED',
+        constitutionalBasis: ['ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR','CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'CONSTITUTIONALLY_LISTED' : 'GA_ESTABLISHMENT_REQUIRED',
+        constitutionalReference: ['ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR','CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'KUHRSA Constitution, Article VII 7.2 and Article VIII 8.1' : null,
+        operationallyEnabled: !['ACADEMIC_RESEARCH_DIRECTOR','SPORTS_CULTURE_TALENT_DIRECTOR'].includes(positionData.code),
       },
     });
   }
+
+  // Preserve constitutional recognition separately from current operational use.
+  // These two constitutionally listed elective offices remain disabled in the system.
+  await prisma.position.updateMany({
+    where: { organizationId: organization.id, code: { in: ['ACADEMIC_RESEARCH_DIRECTOR', 'SPORTS_CULTURE_TALENT_DIRECTOR'] } },
+    data: { status: 'INACTIVE', operationallyEnabled: false, selectionMethod: 'ELECTIVE', constitutionalBasis: 'CONSTITUTIONALLY_LISTED', constitutionalReference: 'KUHRSA Constitution, Article VII 7.2 and Article VIII 8.1' },
+  });
+  // The legacy Organizing Secretary is not part of the confirmed current catalogue.
+  await prisma.position.updateMany({
+    where: { organizationId: organization.id, code: 'ORGANIZING_SECRETARY' },
+    data: { status: 'INACTIVE', operationallyEnabled: false },
+  });
 
   console.log(
     `Governance positions ready: ${governancePositions.length}`,

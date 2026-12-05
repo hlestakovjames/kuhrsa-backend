@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   Request,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
@@ -15,6 +16,11 @@ import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
 import { AuthenticatedRequest } from '../auth/types/authenticated-request';
 
 import { CreatePositionAssignmentDto } from './dto/create-position-assignment.dto';
+import { CreateElectionGovernanceHandoffDto } from './dto/create-election-governance-handoff.dto';
+import { CreateAppointmentRecommendationDto } from './dto/create-appointment-recommendation.dto';
+import { DecideAppointmentNominationDto } from './dto/decide-appointment-nomination.dto';
+import { FormalizeAppointmentDto } from './dto/formalize-appointment.dto';
+import { RecordAppointmentOathDto } from './dto/record-appointment-oath.dto';
 import { CreatePositionDto } from './dto/create-position.dto';
 import { CreateTermDto } from './dto/create-term.dto';
 import { UpdatePositionAssignmentDto } from './dto/update-position-assignment.dto';
@@ -162,6 +168,79 @@ export class GovernanceController {
     return this.governanceService.findOneAssignment(
       id,
       req.user.organizationId,
+    );
+  }
+
+
+
+  // APPOINTED OFFICER APPOINTMENT WORKFLOW
+  @Get('appointments/member-lookup')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.appointments.recommend')
+  lookupAppointmentMember(@Query('memberNumber') memberNumber: string, @Request() req: AuthenticatedRequest) {
+    return this.governanceService.lookupAppointmentMember(req.user.organizationId, memberNumber ?? '');
+  }
+
+  @Get('appointments')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.appointments.view')
+  listAppointmentNominations(@Request() req: AuthenticatedRequest) {
+    return this.governanceService.listAppointmentNominations(req.user.organizationId);
+  }
+
+  @Post('appointments/recommend')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.appointments.recommend')
+  recommendAppointment(@Body() dto: CreateAppointmentRecommendationDto, @Request() req: AuthenticatedRequest) {
+    return this.governanceService.recommendAppointment(req.user.organizationId, req.user.id, dto);
+  }
+
+  @Post('appointments/:id/ga-decision')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.appointments.ga_approve')
+  decideAppointment(@Param('id') id: string, @Body() dto: DecideAppointmentNominationDto, @Request() req: AuthenticatedRequest) {
+    return this.governanceService.decideAppointmentNomination(id, req.user.organizationId, req.user.id, dto);
+  }
+
+  @Post('appointments/:id/formalize')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.appointments.formalize')
+  formalizeAppointment(@Param('id') id: string, @Body() dto: FormalizeAppointmentDto, @Request() req: AuthenticatedRequest) {
+    return this.governanceService.formalizeAppointment(id, req.user.organizationId, req.user.id, dto);
+  }
+
+  @Post('appointments/:id/oath')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.appointments.oath_record')
+  recordAppointmentOath(@Param('id') id: string, @Body() dto: RecordAppointmentOathDto, @Request() req: AuthenticatedRequest) {
+    return this.governanceService.recordAppointmentOath(id, req.user.organizationId, req.user.id, dto);
+  }
+
+  @Get('election-handoffs')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.assignments.view')
+  listEligibleElectionHandoffs(@Request() req: AuthenticatedRequest) {
+    return this.governanceService.listEligibleElectionHandoffs(req.user.organizationId);
+  }
+
+  @Get('election-handoffs/:cycleId/tally')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.assignments.view')
+  getElectionHandoffTally(@Param('cycleId') cycleId: string, @Request() req: AuthenticatedRequest) {
+    return this.governanceService.getElectionHandoffTally(req.user.organizationId, cycleId);
+  }
+
+  @Post('assignments/from-election')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.assignments.create')
+  async createElectionGovernanceHandoff(
+    @Body() dto: CreateElectionGovernanceHandoffDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.governanceService.createElectionGovernanceHandoff(
+      req.user.organizationId,
+      req.user.id,
+      dto,
     );
   }
 

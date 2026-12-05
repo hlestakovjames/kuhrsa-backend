@@ -63,6 +63,17 @@ describe('PermissionsService', () => {
     'governance.assignments.revoke',
     'governance.positions.manage',
     'governance.terms.manage',
+    'elections.iec.setup',
+    'elections.iec.approval.record',
+    'elections.iec.commissioner',
+    'elections.iec.close',
+    'elections.voters.roll.freeze',
+    'elections.candidates.review',
+    'elections.candidates.approve',
+    'elections.eligibility.manage',
+    'elections.voters.manage',
+    'elections.voting.manage',
+    'elections.results.finalize',
   ])('rejects protected permission %s on a custom role', async (code) => {
     prisma.permission.findUnique.mockResolvedValue({
       id: 'permission-id',

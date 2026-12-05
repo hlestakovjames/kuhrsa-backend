@@ -19,6 +19,11 @@ import { CreateTermDto } from './dto/create-term.dto';
 import { UpdatePositionAssignmentDto } from './dto/update-position-assignment.dto';
 import { UpdatePositionDto } from './dto/update-position.dto';
 import { UpdateTermDto } from './dto/update-term.dto';
+import { CreateElectionGovernanceHandoffDto } from './dto/create-election-governance-handoff.dto';
+import { CreateAppointmentRecommendationDto } from './dto/create-appointment-recommendation.dto';
+import { DecideAppointmentNominationDto } from './dto/decide-appointment-nomination.dto';
+import { FormalizeAppointmentDto } from './dto/formalize-appointment.dto';
+import { RecordAppointmentOathDto } from './dto/record-appointment-oath.dto';
 
 const PROTECTED_GOVERNANCE_ROLE_CODES = new Set([
   'SYSTEM_OWNER',
@@ -34,7 +39,49 @@ const PROTECTED_GOVERNANCE_PERMISSION_CODES = new Set([
   'governance.assignments.revoke',
   'governance.positions.manage',
   'governance.terms.manage',
+  'governance.appointments.recommend',
+  'governance.appointments.ga_approve',
+  'governance.appointments.formalize',
+  'governance.appointments.oath_record',
 ]);
+
+export type ElectionTallyResult = {
+  positionId: string;
+  candidates: Array<{ applicationId: string; votes: number }>;
+};
+
+export function resolveUniqueElectionWinners(results: unknown): Map<string, string> {
+  if (!Array.isArray(results) || results.length === 0) {
+    throw new ConflictException({ code: 'TALLY_RESULT_CANDIDATE_DATA_INVALID' });
+  }
+  const winners = new Map<string, string>();
+  const seenApplicationIds = new Set<string>();
+  for (const result of results as ElectionTallyResult[]) {
+    const positionApplicationIds = new Set<string>();
+    if (!result?.positionId || winners.has(result.positionId) ||
+        !Array.isArray(result.candidates) || result.candidates.length === 0 ||
+        result.candidates.some((candidate) => {
+          if (!candidate?.applicationId || seenApplicationIds.has(candidate.applicationId) ||
+              positionApplicationIds.has(candidate.applicationId) ||
+              !Number.isInteger(candidate.votes) || candidate.votes < 0) return true;
+          positionApplicationIds.add(candidate.applicationId);
+          return false;
+        })) {
+      throw new ConflictException({ code: 'TALLY_RESULT_CANDIDATE_DATA_INVALID' });
+    }
+    positionApplicationIds.forEach((id) => seenApplicationIds.add(id));
+    const highest = Math.max(...result.candidates.map((candidate) => candidate.votes));
+    const leaders = result.candidates.filter((candidate) => candidate.votes === highest);
+    if (leaders.length !== 1) {
+      throw new ConflictException({
+        code: 'TIED_POSITION_REQUIRES_DOCUMENTED_IEC_RESOLUTION',
+        positionId: result.positionId,
+      });
+    }
+    winners.set(result.positionId, leaders[0].applicationId);
+  }
+  return winners;
+}
 
 function isSafeGovernanceRolePermission(code: unknown): code is string {
   return (
@@ -90,6 +137,7 @@ export class GovernanceService {
                 },
                 position: {
                   status: PositionStatus.ACTIVE,
+                  operationallyEnabled: true,
                 },
                 term: {
                   status: TermStatus.ACTIVE,
@@ -357,9 +405,13 @@ export class GovernanceService {
   // ---------------------------------------------------------------------------
 
   async findAllPositions(organizationId: string) {
+    // The operational catalogue excludes retired offices; historical assignments
+    // remain accessible through their assignment records and position detail.
     return this.prisma.position.findMany({
       where: {
         organizationId,
+        status: PositionStatus.ACTIVE,
+        operationallyEnabled: true,
       },
       orderBy: [
         {
@@ -440,7 +492,10 @@ export class GovernanceService {
           code,
           description,
           isExecutive,
-          status: PositionStatus.ACTIVE,
+          status: PositionStatus.INACTIVE,
+          operationallyEnabled: false,
+          constitutionalBasis: 'UNVERIFIED',
+          selectionMethod: 'UNCLASSIFIED',
         },
       });
 
@@ -483,6 +538,20 @@ export class GovernanceService {
     }
 
     const data: Prisma.PositionUpdateInput = {};
+
+    // The name/code of a constitutionally classified office are not ordinary
+    // administrative settings. Preserve the office identity; constitutional
+    // amendments or authorised establishment changes require a separate process.
+    if (
+      existingPosition.constitutionalBasis !== 'UNVERIFIED' &&
+      ((dto.name !== undefined && dto.name.trim() !== existingPosition.name) ||
+       (dto.code !== undefined && dto.code.trim().toUpperCase() !== existingPosition.code))
+    ) {
+      throw new ConflictException({
+        code: 'CONSTITUTIONALLY_CLASSIFIED_POSITION_IDENTITY_LOCKED',
+        message: 'The identity of a constitutionally classified office cannot be changed through ordinary position administration.',
+      });
+    }
 
     if (dto.name !== undefined) {
       data.name = dto.name.trim();
@@ -971,6 +1040,10 @@ export class GovernanceService {
       throw new NotFoundException('Leadership term not found.');
     }
 
+    if (position.selectionMethod === 'APPOINTED') {
+      throw new ConflictException({ code: 'APPOINTMENT_WORKFLOW_REQUIRED', message: 'Appointed offices must use the Executive Board recommendation and General Assembly approval workflow.' });
+    }
+
     if (position.status !== PositionStatus.ACTIVE) {
       throw new ConflictException({
         code: 'POSITION_NOT_ACTIVE',
@@ -1152,6 +1225,428 @@ export class GovernanceService {
 
       return assignment;
     });
+  }
+
+
+
+  // ---------------------------------------------------------------------------
+  // APPOINTED OFFICER NOMINATIONS — Executive Board recommendation, GA decision,
+  // administrative formal appointment, then oath before activation.
+  // ---------------------------------------------------------------------------
+
+  async lookupAppointmentMember(organizationId: string, memberNumber: string) {
+    const member = await this.prisma.member.findFirst({
+      where: { organizationId, memberNumber: memberNumber.trim(), category: 'STUDENT' },
+      select: { id: true, memberNumber: true, category: true, constitutionalCategory: true, status: true, yearOfStudy: true, goodStandingStatus: true, financialStatus: true, disciplinaryStatus: true },
+    });
+    if (!member) throw new NotFoundException('Student member not found.');
+    return member;
+  }
+
+  async listAppointmentNominations(organizationId: string) {
+    return this.prisma.appointmentNomination.findMany({
+      where: { organizationId },
+      orderBy: [{ recommendedAt: 'desc' }, { createdAt: 'desc' }],
+      include: {
+        member: { select: { id: true, memberNumber: true, category: true, yearOfStudy: true, user: { select: { firstName: true, lastName: true } } } },
+        position: { select: { id: true, code: true, name: true, selectionMethod: true, status: true } },
+        term: { select: { id: true, code: true, name: true, startsAt: true, endsAt: true, status: true } },
+        assignment: { select: { id: true, status: true, startsAt: true, endsAt: true } },
+      },
+    });
+  }
+
+  async recommendAppointment(organizationId: string, actorUserId: string, dto: CreateAppointmentRecommendationDto) {
+    const [member, position, term] = await Promise.all([
+      this.prisma.member.findFirst({ where: { id: dto.memberId, organizationId }, select: {
+        id: true, memberNumber: true, category: true, constitutionalCategory: true,
+        status: true, goodStandingStatus: true, financialStatus: true,
+        disciplinaryStatus: true, yearOfStudy: true,
+      } }),
+      this.prisma.position.findFirst({ where: { id: dto.positionId, organizationId } }),
+      this.prisma.term.findFirst({ where: { id: dto.termId, organizationId } }),
+    ]);
+    if (!member) throw new NotFoundException('KUHRSA member not found.');
+    if (!position) throw new NotFoundException('Governance position not found.');
+    if (!term) throw new NotFoundException('Leadership term not found.');
+
+    const appointedCodes = new Set([
+      'LEGAL_REPRESENTATIVE_YEAR_1', 'LEGAL_REPRESENTATIVE_YEAR_2',
+      'LEGAL_REPRESENTATIVE_YEAR_3', 'LEGAL_REPRESENTATIVE_YEAR_4', 'ICT_MANAGER',
+    ]);
+    if (!appointedCodes.has(position.code) || position.selectionMethod !== 'APPOINTED' || position.status !== PositionStatus.ACTIVE) {
+      throw new ConflictException({ code: 'POSITION_NOT_APPOINTED', message: 'Only an active, approved appointed office can use this workflow.' });
+    }
+    if (member.category !== 'STUDENT' || member.constitutionalCategory !== 'ORDINARY' ||
+        member.status !== 'ACTIVE' || member.goodStandingStatus !== 'GOOD_STANDING' ||
+        member.financialStatus !== 'PAID' || member.disciplinaryStatus !== 'CLEAR') {
+      throw new ConflictException({ code: 'APPOINTMENT_CANDIDATE_INELIGIBLE', message: 'The nominee must be an active Ordinary Student Member in good standing, financially compliant and free of a current disciplinary sanction.' });
+    }
+    const yearByPosition: Record<string, number> = {
+      LEGAL_REPRESENTATIVE_YEAR_1: 1, LEGAL_REPRESENTATIVE_YEAR_2: 2,
+      LEGAL_REPRESENTATIVE_YEAR_3: 3, LEGAL_REPRESENTATIVE_YEAR_4: 4,
+    };
+    const requiredYear = yearByPosition[position.code];
+    if (position.code === 'ICT_MANAGER' && !dto.competenceEvidenceReference?.trim()) {
+      throw new ConflictException({ code: 'ICT_COMPETENCE_EVIDENCE_REQUIRED', message: 'The Executive Board must record evidence of the ICT Manager nominee\'s practical ICT competence.' });
+    }
+    if (requiredYear && member.yearOfStudy !== requiredYear) {
+      throw new ConflictException({ code: 'LEGAL_REPRESENTATIVE_YEAR_MISMATCH', message: 'A Legal Representative must be a current student in the specific year represented.' });
+    }
+    if (term.status !== TermStatus.ACTIVE) {
+      throw new ConflictException({ code: 'APPOINTMENT_TERM_NOT_ACTIVE', message: 'Appointed officers must serve within the current active Executive Board term.' });
+    }
+    const startsAt = new Date(dto.startsAt);
+    const endsAt = new Date(dto.endsAt);
+    if (endsAt.getTime() !== term.endsAt.getTime() || startsAt < term.startsAt || startsAt >= endsAt) {
+      throw new ConflictException({ code: 'APPOINTMENT_MUST_END_WITH_EXECUTIVE_TERM', message: 'The appointment must end with the current Executive Board term.' });
+    }
+    const existing = await this.prisma.appointmentNomination.findFirst({
+      where: { organizationId, positionId: position.id, termId: term.id, status: { in: ['RECOMMENDED','GA_APPROVED','APPOINTED','OATH_COMPLETED'] } },
+    });
+    if (existing) throw new ConflictException({ code: 'POSITION_HAS_PENDING_OR_FILLED_NOMINATION', message: 'This appointed office already has a live nomination or appointment for the selected term.' });
+
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const nomination = await tx.appointmentNomination.create({ data: {
+        organizationId, memberId: member.id, positionId: position.id, termId: term.id,
+        startsAt, endsAt, executiveBoardResolutionReference: dto.executiveBoardResolutionReference.trim(),
+        competenceEvidenceReference: dto.competenceEvidenceReference?.trim() || null,
+        diversityConsiderationNote: dto.diversityConsiderationNote?.trim() || null,
+        recommendedByUserId: actorUserId, notes: dto.notes?.trim() || null,
+      } });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'CREATE', entityType: 'AppointmentNomination', entityId: nomination.id,
+        newValue: { memberId: member.id, positionId: position.id, termId: term.id, status: nomination.status, executiveBoardResolutionReference: nomination.executiveBoardResolutionReference, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },
+      } });
+      return nomination;
+    });
+  }
+
+  async decideAppointmentNomination(id: string, organizationId: string, actorUserId: string, dto: DecideAppointmentNominationDto) {
+    const nomination = await this.prisma.appointmentNomination.findFirst({ where: { id, organizationId } });
+    if (!nomination) throw new NotFoundException('Appointment nomination not found.');
+    if (nomination.status !== 'RECOMMENDED') throw new ConflictException({ code: 'NOMINATION_NOT_AWAITING_GA', message: 'Only a recommended nomination can receive a General Assembly decision.' });
+    if (nomination.recommendedByUserId === actorUserId) throw new ForbiddenException({ code: 'GA_DECISION_ACTOR_MUST_BE_INDEPENDENT', message: 'The General Assembly decision must be recorded by an actor other than the Executive Board recommender.' });
+    if (!dto.approved && !dto.rejectionReason?.trim()) throw new ConflictException({ code: 'REJECTION_REASON_REQUIRED', message: 'A reason must be recorded when a nomination is rejected.' });
+
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const updated = await tx.appointmentNomination.update({ where: { id }, data: {
+        status: dto.approved ? 'GA_APPROVED' : 'GA_REJECTED',
+        gaResolutionReference: dto.resolutionReference.trim(),
+        gaResolutionDate: new Date(dto.resolutionDate),
+        gaApprovedByUserId: actorUserId,
+        gaDecisionAt: new Date(),
+        rejectionReason: dto.approved ? null : dto.rejectionReason!.trim(),
+      } });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: dto.approved ? 'APPROVE' : 'REJECT',
+        entityType: 'AppointmentNomination', entityId: id,
+        oldValue: { status: nomination.status },
+        newValue: { status: updated.status, resolutionReference: updated.gaResolutionReference, resolutionDate: updated.gaResolutionDate?.toISOString(), rejectionReason: updated.rejectionReason },
+      } });
+      return updated;
+    });
+  }
+
+  async formalizeAppointment(id: string, organizationId: string, actorUserId: string, dto: FormalizeAppointmentDto) {
+    const nomination = await this.prisma.appointmentNomination.findFirst({
+      where: { id, organizationId },
+      include: { position: true, term: true, member: true },
+    });
+    if (!nomination) throw new NotFoundException('Appointment nomination not found.');
+    if (nomination.status !== 'GA_APPROVED' || !nomination.gaResolutionReference) {
+      throw new ConflictException({ code: 'GENERAL_ASSEMBLY_APPROVAL_REQUIRED', message: 'Admin may only formally appoint a nominee after recorded General Assembly approval.' });
+    }
+    if (nomination.member.category !== 'STUDENT' || nomination.member.constitutionalCategory !== 'ORDINARY' ||
+        nomination.member.status !== 'ACTIVE' || nomination.member.goodStandingStatus !== 'GOOD_STANDING' ||
+        nomination.member.financialStatus !== 'PAID' || nomination.member.disciplinaryStatus !== 'CLEAR') {
+      throw new ConflictException({ code: 'APPOINTMENT_CANDIDATE_NO_LONGER_ELIGIBLE', message: 'The nominee no longer satisfies the approved active Ordinary Student Member and good-standing requirements.' });
+    }
+    const yearByPosition: Record<string, number> = {
+      LEGAL_REPRESENTATIVE_YEAR_1: 1, LEGAL_REPRESENTATIVE_YEAR_2: 2,
+      LEGAL_REPRESENTATIVE_YEAR_3: 3, LEGAL_REPRESENTATIVE_YEAR_4: 4,
+    };
+    if (yearByPosition[nomination.position.code] && nomination.member.yearOfStudy !== yearByPosition[nomination.position.code]) {
+      throw new ConflictException({ code: 'LEGAL_REPRESENTATIVE_YEAR_MISMATCH', message: 'The nominee must still be in the specific academic year represented at formal appointment.' });
+    }
+    if (nomination.position.code === 'ICT_MANAGER' && !nomination.competenceEvidenceReference) {
+      throw new ConflictException({ code: 'ICT_COMPETENCE_EVIDENCE_REQUIRED', message: 'ICT competence evidence is required before formal appointment.' });
+    }
+    if (!dto.constitutionalAuthorityReference.trim()) {
+      throw new ConflictException({ code: 'CONSTITUTIONAL_AUTHORITY_EVIDENCE_REQUIRED', message: 'Record the General Assembly resolution or constitutional amendment establishing/authorizing this office before formal appointment.' });
+    }
+    if (nomination.term.status !== TermStatus.ACTIVE || nomination.endsAt.getTime() !== nomination.term.endsAt.getTime()) {
+      throw new ConflictException({ code: 'APPOINTMENT_TERM_INVALID', message: 'The appointment must remain within the current Executive Board term.' });
+    }
+    const roleIds = [...new Set(dto.roleIds ?? [])];
+    if (roleIds.length > 0) await this.validatePositionAssignmentRoles(organizationId, roleIds);
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const positionConflict = await tx.positionAssignment.findFirst({ where: {
+        organizationId, positionId: nomination.positionId, termId: nomination.termId,
+        status: { in: [PositionAssignmentStatus.PENDING, PositionAssignmentStatus.ACTIVE] },
+        startsAt: { lt: nomination.endsAt }, endsAt: { gt: nomination.startsAt },
+      } });
+      if (positionConflict) throw new ConflictException({ code: 'POSITION_ALREADY_ASSIGNED', message: 'This appointed office already has a pending or active assignment during the selected term.' });
+      const memberConflict = await tx.positionAssignment.findFirst({ where: {
+        organizationId, memberId: nomination.memberId, termId: nomination.termId,
+        status: { in: [PositionAssignmentStatus.PENDING, PositionAssignmentStatus.ACTIVE] },
+        position: { isExecutive: true },
+        startsAt: { lt: nomination.endsAt }, endsAt: { gt: nomination.startsAt },
+      } });
+      if (memberConflict) throw new ConflictException({ code: 'MEMBER_ALREADY_ASSIGNED', message: 'This nominee already has another pending or active executive assignment during the selected term.' });
+      const assignment = await tx.positionAssignment.create({ data: {
+        organizationId, memberId: nomination.memberId, positionId: nomination.positionId, termId: nomination.termId,
+        appointmentNominationId: nomination.id, status: PositionAssignmentStatus.PENDING,
+        startsAt: nomination.startsAt, endsAt: nomination.endsAt, assignedBy: actorUserId,
+        notes: 'Formal appointment following General Assembly approval. Awaiting constitutional oath and activation.',
+        roles: roleIds.length > 0 ? { create: roleIds.map((roleId) => ({ roleId, assignedBy: actorUserId })) } : undefined,
+      } });
+      const updated = await tx.appointmentNomination.update({ where: { id }, data: {
+        status: 'APPOINTED', constitutionalAuthorityReference: dto.constitutionalAuthorityReference.trim(),
+        appointmentLetterReference: dto.appointmentLetterReference.trim(),
+        appointedByUserId: actorUserId, appointedAt: new Date(),
+      } });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'APPROVE', entityType: 'AppointmentNomination', entityId: id,
+        oldValue: { status: nomination.status },
+        newValue: { status: updated.status, assignmentId: assignment.id, constitutionalAuthorityReference: updated.constitutionalAuthorityReference, appointmentLetterReference: updated.appointmentLetterReference },
+      } });
+      return { nomination: updated, assignment };
+    });
+  }
+
+  async recordAppointmentOath(id: string, organizationId: string, actorUserId: string, dto: RecordAppointmentOathDto) {
+    const nomination = await this.prisma.appointmentNomination.findFirst({ where: { id, organizationId }, include: { assignment: true } });
+    if (!nomination) throw new NotFoundException('Appointment nomination not found.');
+    if (nomination.status !== 'APPOINTED' || !nomination.assignment) throw new ConflictException({ code: 'FORMAL_APPOINTMENT_REQUIRED', message: 'A formal appointment must exist before oath evidence can be recorded.' });
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const updated = await tx.appointmentNomination.update({ where: { id }, data: {
+        status: 'OATH_COMPLETED', oathEvidenceReference: dto.oathEvidenceReference.trim(),
+        declarationEvidenceReference: dto.declarationEvidenceReference.trim(),
+        oathRecordedByUserId: actorUserId, oathCompletedAt: new Date(),
+      } });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'UPDATE', entityType: 'AppointmentNomination', entityId: id,
+        oldValue: { status: nomination.status },
+        newValue: { status: updated.status, oathEvidenceReference: updated.oathEvidenceReference, declarationEvidenceReference: updated.declarationEvidenceReference, oathCompletedAt: updated.oathCompletedAt?.toISOString() },
+      } });
+      return updated;
+    });
+  }
+
+  async listEligibleElectionHandoffs(organizationId: string) {
+    return this.prisma.electionCycle.findMany({
+      where: {
+        organizationId, status: 'ASSUMED',
+        finalResultsAt: { not: null },
+        finalResultsResolutionReference: { not: null },
+        oathCompletedAt: { not: null }, oathEvidenceReference: { not: null },
+        assumedAt: { not: null }, assumptionEvidenceReference: { not: null },
+        tally: { isNot: null },
+      },
+      select: {
+        id: true, code: true, title: true, status: true,
+        finalResultsResolutionReference: true, assumedAt: true,
+        assumptionEvidenceReference: true,
+      },
+      orderBy: { assumedAt: 'desc' },
+    });
+  }
+
+  async getElectionHandoffTally(organizationId: string, cycleId: string) {
+    const cycle = await this.prisma.electionCycle.findFirst({
+      where: {
+        id: cycleId, organizationId, status: 'ASSUMED',
+        finalResultsAt: { not: null }, finalResultsResolutionReference: { not: null },
+        oathCompletedAt: { not: null }, oathEvidenceReference: { not: null },
+        assumedAt: { not: null }, assumptionEvidenceReference: { not: null },
+      },
+      select: { id: true },
+    });
+    if (!cycle) throw new NotFoundException('Eligible assumed election cycle not found.');
+    const tally = await this.prisma.electionTally.findFirst({
+      where: { organizationId, electionCycleId: cycleId },
+      select: { results: true },
+    });
+    if (!tally) throw new NotFoundException('Election tally has not been declared.');
+    return tally;
+  }
+
+  async createElectionGovernanceHandoff(
+    organizationId: string,
+    actorUserId: string,
+    dto: CreateElectionGovernanceHandoffDto,
+  ) {
+    const [cycle, term, tally] = await Promise.all([
+      this.prisma.electionCycle.findFirst({
+        where: { id: dto.electionCycleId, organizationId },
+        select: {
+          id: true, code: true, status: true, finalResultsAt: true,
+          finalResultsResolutionReference: true, oathCompletedAt: true,
+          oathEvidenceReference: true, assumedAt: true, assumptionEvidenceReference: true,
+        },
+      }),
+      this.prisma.term.findFirst({ where: { id: dto.termId, organizationId } }),
+      this.prisma.electionTally.findFirst({
+        where: { organizationId, electionCycleId: dto.electionCycleId },
+      }),
+    ]);
+    if (!cycle) throw new NotFoundException('Election cycle not found.');
+    if (cycle.status !== 'ASSUMED' || !cycle.finalResultsAt ||
+        !cycle.finalResultsResolutionReference || !cycle.oathCompletedAt ||
+        !cycle.oathEvidenceReference || !cycle.assumedAt || !cycle.assumptionEvidenceReference) {
+      throw new ConflictException({
+        code: 'ELECTION_ASSUMPTION_AND_FINAL_RESULTS_REQUIRED',
+        message: 'Only a cycle with final results, recorded oath and confirmed assumption can be handed off.',
+      });
+    }
+    if (!term) throw new NotFoundException('Leadership term not found.');
+    if (term.status === TermStatus.COMPLETED || term.status === TermStatus.CANCELLED) {
+      throw new ConflictException({ code: 'TERM_NOT_ASSIGNABLE' });
+    }
+    const startsAt = new Date(dto.startsAt);
+    const endsAt = new Date(dto.endsAt);
+    if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) ||
+        endsAt <= startsAt || startsAt < term.startsAt || endsAt > term.endsAt) {
+      throw new ConflictException({ code: 'INVALID_ELECTION_HANDOFF_DATE_RANGE' });
+    }
+    if (!tally || !Array.isArray(tally.results)) {
+      throw new ConflictException({ code: 'DECLARED_ELECTION_TALLY_REQUIRED' });
+    }
+
+    const applicationIds = [...new Set(dto.winningApplicationIds)];
+    if (applicationIds.length !== dto.winningApplicationIds.length) {
+      throw new ConflictException({ code: 'DUPLICATE_WINNING_APPLICATION_IDS' });
+    }
+    const applications = await this.prisma.electionApplication.findMany({
+      where: {
+        organizationId, electionCycleId: dto.electionCycleId,
+        id: { in: applicationIds }, status: 'APPROVED',
+      },
+      include: {
+        position: true,
+        member: { select: { id: true, memberNumber: true } },
+        runningMate: { select: { id: true, memberNumber: true } },
+      },
+    });
+    if (applications.length !== applicationIds.length) {
+      throw new ConflictException({ code: 'HANDOFF_APPLICATIONS_MUST_BE_APPROVED_IN_THIS_CYCLE' });
+    }
+
+    const uniqueWinners = resolveUniqueElectionWinners(tally.results);
+    if (uniqueWinners.size !== applicationIds.length ||
+        [...uniqueWinners.values()].some((id) => !applicationIds.includes(id)) ||
+        applicationIds.some((id) => ![...uniqueWinners.values()].includes(id))) {
+      throw new ConflictException({
+        code: 'HANDOFF_MUST_INCLUDE_EVERY_UNIQUE_TALLY_WINNER',
+        message: 'The submitted applications must exactly match the unique highest-vote candidate for every contested elective position.',
+      });
+    }
+
+    const assignmentRows: Array<{
+      memberId: string; positionId: string; sourceElectionApplicationId: string;
+      positionCode: string; applicationId: string;
+    }> = [];
+    const memberIds = new Set<string>();
+    for (const application of applications) {
+      if (application.position.selectionMethod !== 'ELECTIVE' ||
+          application.position.status !== PositionStatus.ACTIVE ||
+          !application.position.operationallyEnabled) {
+        throw new ConflictException({ code: 'ELECTION_WINNER_POSITION_NOT_ACTIVE_ELECTIVE' });
+      }
+      if (memberIds.has(application.memberId)) {
+        throw new ConflictException({ code: 'MEMBER_SELECTED_FOR_MULTIPLE_EXECUTIVE_OFFICES' });
+      }
+      memberIds.add(application.memberId);
+      assignmentRows.push({
+        memberId: application.memberId, positionId: application.positionId,
+        sourceElectionApplicationId: application.id, positionCode: application.position.code,
+        applicationId: application.id,
+      });
+
+      if (application.position.code === 'CHAIRPERSON') {
+        if (!application.runningMateMemberId || !application.runningMate) {
+          throw new ConflictException({ code: 'CHAIRPERSON_WINNER_REQUIRES_APPROVED_RUNNING_MATE' });
+        }
+        if (memberIds.has(application.runningMateMemberId)) {
+          throw new ConflictException({ code: 'RUNNING_MATE_ALREADY_SELECTED_FOR_ANOTHER_OFFICE' });
+        }
+        const vicePosition = await this.prisma.position.findFirst({
+          where: { organizationId, code: 'VICE_CHAIRPERSON', status: PositionStatus.ACTIVE, operationallyEnabled: true, selectionMethod: 'ELECTIVE' },
+        });
+        if (!vicePosition) throw new ConflictException({ code: 'VICE_CHAIRPERSON_ELECTIVE_POSITION_NOT_CONFIGURED' });
+        memberIds.add(application.runningMateMemberId);
+        assignmentRows.push({
+          memberId: application.runningMateMemberId, positionId: vicePosition.id,
+          sourceElectionApplicationId: application.id, positionCode: vicePosition.code,
+          applicationId: application.id,
+        });
+      }
+    }
+
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      // Keep duplicate/overlap checks in the same serializable transaction as
+      // assignment creation. This prevents two concurrent handoffs from both
+      // passing preflight checks and creating conflicting office-bearers.
+      const priorHandoff = await tx.positionAssignment.findFirst({
+        where: {
+          organizationId, termId: term.id,
+          sourceElectionApplicationId: { in: applicationIds },
+        },
+        select: { id: true },
+      });
+      if (priorHandoff) throw new ConflictException({ code: 'ELECTION_HANDOFF_ALREADY_CREATED' });
+
+      for (const row of assignmentRows) {
+        const positionConflict = await tx.positionAssignment.findFirst({
+          where: {
+            organizationId, positionId: row.positionId, termId: term.id,
+            status: { in: [PositionAssignmentStatus.PENDING, PositionAssignmentStatus.ACTIVE] },
+            startsAt: { lt: endsAt }, endsAt: { gt: startsAt },
+          },
+          select: { id: true },
+        });
+        if (positionConflict) throw new ConflictException({ code: 'POSITION_ALREADY_ASSIGNED', positionId: row.positionId });
+        const memberConflict = await tx.positionAssignment.findFirst({
+          where: {
+            organizationId, memberId: row.memberId, termId: term.id,
+            status: { in: [PositionAssignmentStatus.PENDING, PositionAssignmentStatus.ACTIVE] },
+            position: { isExecutive: true },
+            startsAt: { lt: endsAt }, endsAt: { gt: startsAt },
+          },
+          select: { id: true },
+        });
+        if (memberConflict) throw new ConflictException({ code: 'MEMBER_ALREADY_ASSIGNED', memberId: row.memberId });
+      }
+
+      const created = [];
+      for (const row of assignmentRows) {
+        const assignment = await tx.positionAssignment.create({
+          data: {
+            organizationId, memberId: row.memberId, positionId: row.positionId, termId: term.id,
+            status: PositionAssignmentStatus.PENDING, startsAt, endsAt, assignedBy: actorUserId,
+            sourceElectionApplicationId: row.sourceElectionApplicationId,
+            notes: `Created from assumed election cycle ${cycle.code}; final results resolution ${cycle.finalResultsResolutionReference}. Pending governance activation.`,
+          },
+        });
+        created.push(assignment);
+        await tx.auditLog.create({
+          data: {
+            organizationId, actorUserId, action: 'CREATE', entityType: 'PositionAssignment',
+            entityId: assignment.id,
+            newValue: {
+              source: 'ELECTION_HANDOFF', electionCycleId: cycle.id,
+              sourceElectionApplicationId: row.sourceElectionApplicationId,
+              memberId: row.memberId, positionId: row.positionId, termId: term.id,
+              status: 'PENDING', startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(),
+              finalResultsResolutionReference: cycle.finalResultsResolutionReference,
+              assumptionEvidenceReference: cycle.assumptionEvidenceReference,
+            },
+          },
+        });
+      }
+      return { electionCycleId: cycle.id, termId: term.id, status: 'PENDING_GOVERNANCE_ACTIVATION', assignments: created };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   async updatePositionAssignment(
@@ -1363,6 +1858,7 @@ export class GovernanceService {
       include: {
         position: true,
         term: true,
+        appointmentNomination: true,
       },
     });
 
@@ -1377,7 +1873,13 @@ export class GovernanceService {
       });
     }
 
-    if (assignment.position.status !== PositionStatus.ACTIVE) {
+    if (assignment.position.selectionMethod === 'APPOINTED' &&
+        (!assignment.appointmentNomination || assignment.appointmentNomination.status !== 'OATH_COMPLETED' ||
+         !assignment.appointmentNomination.oathEvidenceReference || !assignment.appointmentNomination.declarationEvidenceReference)) {
+      throw new ConflictException({ code: 'APPOINTED_OFFICER_OATH_REQUIRED', message: 'The appointed officer must complete the constitutional oath and integrity/confidentiality declaration before activation.' });
+    }
+
+    if (assignment.position.status !== PositionStatus.ACTIVE || !assignment.position.operationallyEnabled) {
       throw new ConflictException({
         code: 'POSITION_NOT_ACTIVE',
         message: 'The assigned governance position is not active.',

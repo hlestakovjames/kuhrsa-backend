@@ -115,6 +115,12 @@ export const canonicalPermissions: PermissionDefinition[] = [
   permission('governance', 'assignments', 'end', 'End active position assignments.'),
   permission('governance', 'assignments', 'revoke', 'Revoke position assignments.'),
 
+  permission('governance', 'appointments', 'view', 'View appointed-officer nominations and appointment evidence.'),
+  permission('governance', 'appointments', 'recommend', 'Submit an Executive Board recommendation for an appointed office.'),
+  permission('governance', 'appointments', 'ga_approve', 'Record a General Assembly decision on an appointed-officer nomination.'),
+  permission('governance', 'appointments', 'formalize', 'Formally appoint a General Assembly-approved nominee and assign the office.'),
+  permission('governance', 'appointments', 'oath_record', 'Record constitutional oath and integrity/confidentiality declaration evidence.'),
+
   // ============================================================
   // 03. SECRETARIAT
   // ============================================================
@@ -508,4 +514,15 @@ export const canonicalPermissions: PermissionDefinition[] = [
 
 export const allSeedPermissions = [
   ...canonicalPermissions,
+
+  // IEC decision permissions are intentionally not granted to the ordinary
+  // Administrator role. AI-01 must map these only to authorized constitutional
+  // actors / approved Commissioner assignments.
+  permission('elections', 'iec', 'setup', 'Create and prepare a non-operational IEC workspace.'),
+  permission('elections', 'iec', 'approval.record', 'Record General Assembly approval evidence for an IEC.'),
+  permission('elections', 'iec', 'commissioner', 'Access Commissioner-only internal IEC leadership actions.'),
+  permission('elections', 'iec', 'close', 'Close an IEC after constitutional completion and final report.'),
+  permission('elections', 'voters.roll', 'view', 'View an approved voter-roll snapshot summary.'),
+  permission('elections', 'voters.roll', 'freeze', 'Approve and freeze the election voter roll as an IEC Commissioner.'),
+  permission('elections', 'petitions', 'view', 'View election petitions and Commissioner conflict declarations.'),
 ];
