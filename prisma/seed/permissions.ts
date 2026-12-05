@@ -178,6 +178,9 @@ export const canonicalPermissions: PermissionDefinition[] = [
   permission('events', 'documents', 'manage', 'Manage event documents.'),
 
   permission('events', 'reports', 'view', 'View event reports.'),
+  permission('events', 'certificates', 'view', 'View event certificates.'),
+  permission('events', 'certificates', 'issue', 'Issue certificates to verified attendees.'),
+  permission('events', 'certificates', 'revoke', 'Revoke issued event certificates.'),
 
   // ============================================================
   // 05. ACTIVITIES
