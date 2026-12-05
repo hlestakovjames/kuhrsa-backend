@@ -581,12 +581,11 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async createVenue(organizationId: string, dto: CreateVenueDto) {
-    return this.prisma.eventVenue.create({
-      data: {
-        organizationId, name: dto.name.trim(), location: dto.location?.trim() || null,
-        capacity: dto.capacity ?? null, notes: dto.notes?.trim() || null,
-      },
+  async createVenue(organizationId: string, actorUserId: string, dto: CreateVenueDto) {
+    return this.prisma.$transaction(async (tx) => {
+      const venue = await tx.eventVenue.create({ data: { organizationId, name: dto.name.trim(), location: dto.location?.trim() || null, capacity: dto.capacity ?? null, notes: dto.notes?.trim() || null } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'CREATE', entityType: 'EventVenue', entityId: venue.id, newValue: { name: venue.name, location: venue.location, capacity: venue.capacity } } });
+      return venue;
     });
   }
 
