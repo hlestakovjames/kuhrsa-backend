@@ -717,7 +717,7 @@ async function main() {
         name: positionData.name,
         description: positionData.description,
         isExecutive: true,
-        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'ELECTIVE' : positionData.code.startsWith('LEGAL_REPRESENTATIVE_YEAR_') ? 'APPOINTED' : 'UNCLASSIFIED',
+        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'ELECTIVE' : (positionData.code.startsWith('LEGAL_REPRESENTATIVE_YEAR_') || positionData.code === 'ICT_MANAGER') ? 'APPOINTED' : 'UNCLASSIFIED',
       },
       create: {
         organizationId: organization.id,
@@ -726,7 +726,7 @@ async function main() {
         description: positionData.description,
         status: 'ACTIVE',
         isExecutive: true,
-        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'ELECTIVE' : positionData.code.startsWith('LEGAL_REPRESENTATIVE_YEAR_') ? 'APPOINTED' : positionData.code === 'ICT_MANAGER' ? 'NON_ELECTIVE' : 'UNCLASSIFIED',
+        selectionMethod: ['CHAIRPERSON','VICE_CHAIRPERSON','SECRETARY_GENERAL','TREASURER','PUBLICITY_SECRETARY','LEGAL_AFFAIRS_OFFICER','MEMBERSHIP_WELFARE_DIRECTOR'].includes(positionData.code) ? 'ELECTIVE' : (positionData.code.startsWith('LEGAL_REPRESENTATIVE_YEAR_') || positionData.code === 'ICT_MANAGER') ? 'APPOINTED' : 'UNCLASSIFIED',
       },
     });
   }
