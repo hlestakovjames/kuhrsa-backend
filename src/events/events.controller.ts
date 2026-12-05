@@ -236,6 +236,12 @@ export class EventsController {
     return this.eventsService.listDocuments(req.user.organizationId, id, 'INTERNAL');
   }
 
+  @Get(':id/member-documents')
+  memberDocuments(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    if (!req.user.member?.id) throw new BadRequestException('A linked member profile is required to view participant documents.');
+    return this.eventsService.listParticipantDocuments(req.user.organizationId, id, req.user.member.id);
+  }
+
   @Get(':id/documents/participants')
   @UseGuards(PermissionsGuard)
   @Permissions('events.documents.participants.view')
