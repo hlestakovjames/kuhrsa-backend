@@ -213,14 +213,40 @@ export class ElectionsService {
     });
   }
 
-  async closeCommission(organizationId: string, actorUserId: string, commissionId: string, reportReference: string) {
+  async closeCommission(organizationId: string, actorUserId: string, commissionId: string, reportReference?: string) {
     const commission = await this.getCommission(organizationId, commissionId);
-    if (commission.status !== ElectoralCommissionStatus.CLOSURE_PENDING) throw new ConflictException({ code: 'IEC_NOT_CLOSURE_PENDING' });
-    if (!reportReference?.trim()) throw new ConflictException({ code: 'IEC_FINAL_REPORT_REFERENCE_REQUIRED' });
+    const actorMember = await this.prisma.member.findFirst({ where: { organizationId, userId: actorUserId }, select: { id: true } });
+    if (!actorMember || !commission.commissioners.some((item) => item.memberId === actorMember.id && item.status === ElectoralCommissionerStatus.APPROVED)) {
+      throw new ForbiddenException({ code: 'IEC_COMMISSIONER_ONLY' });
+    }
+
+    if (commission.status === ElectoralCommissionStatus.ACTIVE) {
+      if (commission.electionCycle.status !== 'ASSUMED' || !commission.electionCycle.petitionsClosedAt) {
+        throw new ConflictException({ code: 'ELECTION_NOT_CONSTITUTIONALLY_COMPLETE' });
+      }
+      if (!reportReference?.trim()) throw new ConflictException({ code: 'IEC_FINAL_REPORT_REFERENCE_REQUIRED' });
+      return this.prisma.$transaction(async (tx) => {
+        const updated = await tx.electoralCommission.update({
+          where: { id: commissionId },
+          data: { status: ElectoralCommissionStatus.CLOSURE_PENDING, closureReportReference: reportReference.trim() },
+        });
+        await tx.auditLog.create({ data: {
+          organizationId, actorUserId, action: 'UPDATE',
+          entityType: 'ElectoralCommission', entityId: commissionId,
+          oldValue: { status: commission.status },
+          newValue: { status: updated.status, closureReportReference: updated.closureReportReference },
+        }});
+        return updated;
+      });
+    }
+
+    if (commission.status !== ElectoralCommissionStatus.CLOSURE_PENDING) {
+      throw new ConflictException({ code: 'IEC_NOT_CLOSURE_PENDING' });
+    }
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.electoralCommission.update({
         where: { id: commissionId },
-        data: { status: ElectoralCommissionStatus.CLOSED, closureReportReference: reportReference.trim(), closedAt: new Date() },
+        data: { status: ElectoralCommissionStatus.CLOSED, closedAt: new Date() },
       });
       await tx.auditLog.create({ data: {
         organizationId, actorUserId, action: 'UPDATE',
@@ -230,45 +256,6 @@ export class ElectionsService {
       }});
       return updated;
     });
-  }
-
-  private async assertEligibleStudent(organizationId: string, memberId: string, positionSelectionMethod: string) {
-    const member = await this.prisma.member.findFirst({
-      where: { id: memberId, organizationId },
-      include: { user: { select: { status: true } }, membershipPeriods: true },
-    });
-    if (!member) throw new NotFoundException('Member not found.');
-    const { evaluateMembershipEligibility } = await import('../members/membership-eligibility');
-    const decision = evaluateMembershipEligibility({
-      organizationId,
-      purpose: 'ELECTIVE_CANDIDACY',
-      evaluatedAt: new Date(),
-      requiresActiveUser: true,
-      positionSelectionMethod: positionSelectionMethod === 'ELECTIVE' ? 'ELECTIVE' : positionSelectionMethod === 'NON_ELECTIVE' ? 'APPOINTED' : undefined,
-      member: {
-        organizationId: member.organizationId,
-        category: member.category,
-        status: member.status,
-        activationStatus: member.activationStatus,
-        userStatus: member.user?.status ?? null,
-        studentEntitlement: member.studentEntitlementStatus,
-        graduationStatus: member.category === 'ALUMNI' ? 'UNCONFIRMED' : 'NOT_APPLICABLE',
-        membershipPeriods: member.membershipPeriods.map((period) => ({
-          status: period.status,
-          startsAt: period.startsAt,
-          endsAt: period.endsAt,
-        })),
-      },
-    });
-    if (!decision.eligible) {
-      throw new ConflictException({
-        code: 'ELECTION_CANDIDACY_INELIGIBLE',
-        message: 'The member does not currently meet the verified constitutional membership eligibility requirements.',
-        reasons: decision.reasonCodes,
-        policyVersion: decision.policyVersion,
-      });
-    }
-    return member;
   }
 
   async submitApplication(organizationId: string, actorUserId: string, memberId: string, cycleId: string, input: {
