@@ -1141,7 +1141,7 @@ export class ElectionsService {
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.electionCycle.update({
         where: { id: cycleId },
-        data: { status: 'FINAL_RESULTS', finalResultsAt: new Date(), petitionsClosedAt: new Date() },
+        data: { status: 'FINAL_RESULTS', finalResultsAt: new Date(), petitionsClosedAt: new Date(), finalResultsResolutionReference: resolutionReference.trim() },
       });
       await tx.auditLog.create({ data: {
         organizationId, actorUserId, action: 'APPROVE', entityType: 'ElectionCycle', entityId: cycleId,
