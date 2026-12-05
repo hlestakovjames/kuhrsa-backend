@@ -14,7 +14,7 @@ export class ElectionsService {
   async listCycles(organizationId: string) {
     return this.prisma.electionCycle.findMany({
       where: { organizationId },
-      include: { commission: { include: { commissioners: true } } },
+      include: { commission: { include: { commissioners: { include: { member: { select: { memberNumber: true } } } } } },
       orderBy: { createdAt: 'desc' },
     });
   }
