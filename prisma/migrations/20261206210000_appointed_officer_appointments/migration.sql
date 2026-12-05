@@ -41,6 +41,7 @@ CREATE INDEX "AppointmentNomination_positionId_idx" ON "AppointmentNomination"("
 CREATE INDEX "AppointmentNomination_termId_idx" ON "AppointmentNomination"("termId");
 CREATE INDEX "AppointmentNomination_status_idx" ON "AppointmentNomination"("status");
 CREATE INDEX "AppointmentNomination_recommendedAt_idx" ON "AppointmentNomination"("recommendedAt");
+CREATE UNIQUE INDEX "AppointmentNomination_one_live_position_per_term_key" ON "AppointmentNomination"("organizationId", "positionId", "termId") WHERE "status" IN ('RECOMMENDED', 'GA_APPROVED', 'APPOINTED', 'OATH_COMPLETED');
 
 ALTER TABLE "AppointmentNomination" ADD CONSTRAINT "AppointmentNomination_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "AppointmentNomination" ADD CONSTRAINT "AppointmentNomination_memberId_fkey" FOREIGN KEY ("memberId") REFERENCES "Member"("id") ON DELETE CASCADE ON UPDATE CASCADE;
