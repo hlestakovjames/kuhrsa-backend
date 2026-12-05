@@ -12,6 +12,7 @@ import {
 import {
   AttendanceMethod,
   EventKind,
+  EventDocumentVisibility,
   EventRegistrationStatus,
   EventStatus,
 } from '../../generated/prisma/client';
@@ -723,7 +724,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     return { deleted: true };
   }
 
-  async listDocuments(organizationId: string, eventId: string, visibility: 'INTERNAL' | 'PARTICIPANTS' | 'PUBLIC' = 'INTERNAL') {
+  async listDocuments(organizationId: string, eventId: string, visibility: EventDocumentVisibility = EventDocumentVisibility.INTERNAL) {
     await this.assertEvent(organizationId, eventId);
     // The legacy generic view permission is intentionally limited to INTERNAL.
     // Participant/public visibility is exposed only through separately permissioned routes.
@@ -745,6 +746,24 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     return this.listDocuments(organizationId, eventId, 'PARTICIPANTS');
   }
 
+  async getParticipantDocumentDownloadUrl(organizationId: string, eventId: string, memberId: string, documentId: string) {
+    const registration = await this.prisma.eventRegistration.findFirst({
+      where: { organizationId, eventId, memberId, status: EventRegistrationStatus.REGISTERED },
+      select: { id: true },
+    });
+    if (!registration) throw new NotFoundException('An active event registration is required to download participant documents.');
+    return this.getDocumentDownloadUrl(organizationId, eventId, documentId, EventDocumentVisibility.PARTICIPANTS);
+  }
+
+  async getPublicDocumentDownloadUrl(publicSlug: string, documentId: string) {
+    const event = await this.prisma.event.findFirst({
+      where: { organization: { code: 'KUHRSA' }, publicSlug, status: { in: [EventStatus.PUBLISHED, EventStatus.COMPLETED] } },
+      select: { id: true, organizationId: true },
+    });
+    if (!event) throw new NotFoundException('Published event not found.');
+    return this.getDocumentDownloadUrl(event.organizationId, event.id, documentId, EventDocumentVisibility.PUBLIC);
+  }
+
   async listPublicDocuments(publicSlug: string) {
     const event = await this.prisma.event.findFirst({
       where: { organization: { code: 'KUHRSA' }, publicSlug, status: { in: [EventStatus.PUBLISHED, EventStatus.COMPLETED] } },
@@ -752,7 +771,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     });
     if (!event) throw new NotFoundException('Published event not found.');
     return this.prisma.eventDocument.findMany({
-      where: { organizationId: event.organizationId, eventId: event.id, visibility: 'PUBLIC' },
+      where: { organizationId: event.organizationId, eventId: event.id, visibility: EventDocumentVisibility.PUBLIC },
       select: { id: true, eventId: true, name: true, description: true, mimeType: true, sizeBytes: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
     });
