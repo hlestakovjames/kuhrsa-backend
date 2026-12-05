@@ -52,11 +52,11 @@ export class CreateEventDto {
 
   @IsOptional()
   @IsDateString()
-  registrationOpensAt?: string | null;
+  registrationOpensAt?: string;
 
   @IsOptional()
   @IsDateString()
-  registrationClosesAt?: string | null;
+  registrationClosesAt?: string;
 
   @IsOptional()
   @IsString()
@@ -108,11 +108,11 @@ export class UpdateEventDto {
 
   @IsOptional()
   @IsDateString()
-  registrationOpensAt?: string;
+  registrationOpensAt?: string | null;
 
   @IsOptional()
   @IsDateString()
-  registrationClosesAt?: string;
+  registrationClosesAt?: string | null;
 
   @IsOptional()
   @IsString()
