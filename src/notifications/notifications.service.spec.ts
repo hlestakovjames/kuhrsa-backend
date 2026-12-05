@@ -13,6 +13,7 @@ describe('NotificationsService member access', () => {
   let service: NotificationsService;
   let prisma: {
     notification: {
+      findUnique: jest.Mock;
       findMany: jest.Mock;
       count: jest.Mock;
       updateMany: jest.Mock;
