@@ -9,6 +9,10 @@ Status: implementation branch; review required. No migration is applied to a liv
 - The seven Commissioners elect their own internal Chairperson, Vice Chairperson and Secretary.
 - Super Administrator/System Owner access is not IEC decision authority.
 
+## Time handling
+- Election invitation, approval and nomination-window date inputs without an explicit offset are interpreted in the institutional `Africa/Nairobi` timezone (UTC+03:00), then stored as UTC instants by the database.
+- Explicitly offset ISO-8601 inputs retain their supplied instant. Browser-local timezone is not treated as the institutional timezone.
+
 ## Persisted records
 - `ElectionCycle`: organization-scoped cycle, nomination window, election status, ballot method and University approval evidence.
 - `ElectoralCommission`: one per cycle; SETUP, AWAITING_GA_APPROVAL, ACTIVE, CLOSURE_PENDING, CLOSED.
