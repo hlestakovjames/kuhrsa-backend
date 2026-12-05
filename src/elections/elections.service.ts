@@ -476,4 +476,32 @@ export class ElectionsService {
   }
 
 
+
+  async getMemberEligibility(organizationId: string, memberId: string) {
+    const member = await this.prisma.member.findFirst({
+      where: { id: memberId, organizationId },
+      include: { user: { select: { status: true } }, membershipPeriods: true },
+    });
+    if (!member) throw new NotFoundException('Member not found.');
+    const { evaluateMembershipEligibility } = await import('../members/membership-eligibility');
+    return evaluateMembershipEligibility({
+      organizationId,
+      purpose: 'VOTE',
+      evaluatedAt: new Date(),
+      requiresActiveUser: true,
+      member: {
+        organizationId: member.organizationId,
+        category: member.category,
+        status: member.status,
+        activationStatus: member.activationStatus,
+        userStatus: member.user?.status ?? null,
+        studentEntitlement: member.studentEntitlementStatus,
+        graduationStatus: member.category === 'ALUMNI' ? 'UNCONFIRMED' : 'NOT_APPLICABLE',
+        membershipPeriods: member.membershipPeriods.map((period) => ({
+          status: period.status, startsAt: period.startsAt, endsAt: period.endsAt,
+        })),
+      },
+    });
+  }
+
 }
