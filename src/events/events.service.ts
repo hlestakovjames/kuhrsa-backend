@@ -20,6 +20,7 @@ import { CheckInDto, CreateEventDto, CreateVenueDto, UpdateEventDto } from './dt
 import { CreateEventTaskDto, UpdateEventTaskDto, CreateEventLogisticsDto, UpdateEventLogisticsDto, CreateEventDocumentDto, IssueCertificateDto } from './dto/event-operations.dto';
 import { randomUUID, createHmac, timingSafeEqual, createHash } from 'crypto';
 import { CreateEventDocumentUploadDto } from './dto/event-document-upload.dto';
+import { ManageEventParticipantDto } from './dto/manage-event-participant.dto';
 import { QrCheckInDto } from './dto/qr-check-in.dto';
 
 @Injectable()
@@ -341,6 +342,45 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     await this.notifyRegisteredMembers(organizationId, id, 'cancelled:' + (updated.cancelledAt?.toISOString() || updated.updatedAt.toISOString()),
       'Event cancelled', updated.title + ' has been cancelled. Please check KUHRSA for further information.');
     return updated;
+  }
+
+
+  async addParticipant(organizationId: string, actorUserId: string, eventId: string, dto: ManageEventParticipantDto) {
+    const registration = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Event" WHERE "id" = ${eventId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+      const event = await tx.event.findFirst({ where: { id: eventId, organizationId } });
+      if (!event) throw new NotFoundException('Event or activity not found.');
+      if (event.status !== EventStatus.PUBLISHED) throw new BadRequestException('Participants can only be added to published events.');
+      const now = new Date();
+      if (event.registrationOpensAt && now < event.registrationOpensAt) throw new BadRequestException('Registration has not opened yet.');
+      if (event.registrationClosesAt && now > event.registrationClosesAt) throw new BadRequestException('Registration is closed.');
+      if (now > event.startsAt) throw new BadRequestException('Registration is closed because the event has started.');
+      const member = await tx.member.findFirst({ where: { organizationId, memberNumber: dto.memberNumber.trim(), status: 'ACTIVE' } });
+      if (!member) throw new NotFoundException('An active member with that member number was not found.');
+      const active = await tx.eventRegistration.findFirst({ where: { organizationId, eventId, memberId: member.id, status: EventRegistrationStatus.REGISTERED } });
+      if (active) throw new ConflictException('This member is already registered for the event.');
+      const count = await tx.eventRegistration.count({ where: { organizationId, eventId, status: EventRegistrationStatus.REGISTERED } });
+      if (event.capacity !== null && count >= event.capacity) throw new ConflictException('This event has reached its registration capacity.');
+      const created = await tx.eventRegistration.create({ data: { organizationId, eventId, memberId: member.id }, include: { event: true } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'CREATE', entityType: 'EventRegistration', entityId: created.id, newValue: { eventId, memberId: member.id, memberNumber: member.memberNumber, source: 'ADMINISTRATOR' } } });
+      return created;
+    }, { isolationLevel: 'Serializable' });
+    await this.notifyMember(registration.memberId, organizationId, eventId, 'admin-registration:' + registration.id, 'Event registration confirmed', 'You have been registered for ' + registration.event.title + '.');
+    return registration;
+  }
+
+  async removeParticipant(organizationId: string, actorUserId: string, eventId: string, memberId: string) {
+    const cancelled = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Event" WHERE "id" = ${eventId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+      const registration = await tx.eventRegistration.findFirst({ where: { organizationId, eventId, memberId, status: EventRegistrationStatus.REGISTERED } });
+      if (!registration) throw new NotFoundException('Active event registration not found.');
+      if (await tx.eventAttendance.findUnique({ where: { registrationId: registration.id } })) throw new BadRequestException('A checked-in participant cannot be removed from the event.');
+      const updated = await tx.eventRegistration.update({ where: { id: registration.id }, data: { status: EventRegistrationStatus.CANCELLED, cancelledAt: new Date() }, include: { event: true } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'EventRegistration', entityId: registration.id, oldValue: { status: EventRegistrationStatus.REGISTERED }, newValue: { status: EventRegistrationStatus.CANCELLED }, reason: 'Administrator cancelled participant registration.' } });
+      return updated;
+    }, { isolationLevel: 'Serializable' });
+    await this.notifyMember(memberId, organizationId, eventId, 'admin-registration-cancelled:' + cancelled.id, 'Event registration cancelled', 'Your registration for ' + cancelled.event.title + ' was cancelled by the KUHRSA organizing team.');
+    return cancelled;
   }
 
   async register(organizationId: string, memberId: string, eventId: string) {
