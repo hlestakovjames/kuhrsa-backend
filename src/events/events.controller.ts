@@ -19,6 +19,7 @@ import { CheckInDto, CreateEventDto, CreateVenueDto, UpdateEventDto } from './dt
 import { QrCheckInDto } from './dto/qr-check-in.dto';
 import { CreateEventDocumentUploadDto } from './dto/event-document-upload.dto';
 import { ManageEventParticipantDto } from './dto/manage-event-participant.dto';
+import { UpdateVenueDto } from './dto/update-venue.dto';
 import { CreateEventTaskDto, UpdateEventTaskDto, CreateEventLogisticsDto, UpdateEventLogisticsDto, CreateEventDocumentDto, IssueCertificateDto, RevokeCertificateDto } from './dto/event-operations.dto';
 import { EventsService } from './events.service';
 
@@ -106,7 +107,21 @@ export class EventsController {
   @UseGuards(PermissionsGuard)
   @Permissions('events.venues.manage')
   createVenue(@Request() req: AuthenticatedRequest, @Body() dto: CreateVenueDto) {
-    return this.eventsService.createVenue(req.user.organizationId, dto);
+    return this.eventsService.createVenue(req.user.organizationId, req.user.id, dto);
+  }
+
+  @Patch('venues/:venueId')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.venues.manage')
+  updateVenue(@Param('venueId') venueId: string, @Request() req: AuthenticatedRequest, @Body() dto: UpdateVenueDto) {
+    return this.eventsService.updateVenue(req.user.organizationId, req.user.id, venueId, dto);
+  }
+
+  @Post('venues/:venueId/deactivate')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.venues.manage')
+  deactivateVenue(@Param('venueId') venueId: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.deactivateVenue(req.user.organizationId, req.user.id, venueId);
   }
 
   @Get(':id')
