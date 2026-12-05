@@ -172,6 +172,45 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+
+  async findPublicEvents() {
+    return this.prisma.event.findMany({
+      where: { organization: { code: 'KUHRSA' }, status: EventStatus.PUBLISHED, endsAt: { gte: new Date() } },
+      select: {
+        id: true, publicSlug: true, title: true, publicSummary: true, description: true,
+        category: true, coverImageUrl: true, isFeatured: true, kind: true,
+        startsAt: true, endsAt: true, venue: { select: { name: true, location: true } },
+      },
+      orderBy: [{ isFeatured: 'desc' }, { startsAt: 'asc' }],
+    });
+  }
+
+  async findPublicEventArchive() {
+    return this.prisma.event.findMany({
+      where: { organization: { code: 'KUHRSA' }, status: EventStatus.COMPLETED, endsAt: { lt: new Date() } },
+      select: {
+        id: true, publicSlug: true, title: true, publicSummary: true, description: true,
+        category: true, coverImageUrl: true, isFeatured: true, kind: true,
+        startsAt: true, endsAt: true, venue: { select: { name: true, location: true } },
+      },
+      orderBy: [{ endsAt: 'desc' }],
+    });
+  }
+
+  async findPublicEvent(slug: string) {
+    const event = await this.prisma.event.findFirst({
+      where: { organization: { code: 'KUHRSA' }, publicSlug: slug, status: { in: [EventStatus.PUBLISHED, EventStatus.COMPLETED] } },
+      select: {
+        id: true, publicSlug: true, title: true, publicSummary: true, description: true,
+        category: true, coverImageUrl: true, kind: true, startsAt: true, endsAt: true,
+        registrationOpensAt: true, registrationClosesAt: true,
+        venue: { select: { name: true, location: true } },
+      },
+    });
+    if (!event) throw new NotFoundException('Published event not found.');
+    return event;
+  }
+
   async findOne(organizationId: string, id: string) {
     const event = await this.prisma.event.findFirst({
       where: { id, organizationId },
