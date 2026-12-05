@@ -412,4 +412,50 @@ export class ElectionsService {
     await this.assertEligibleStudent(organizationId, member.id, 'ELECTIVE');
     return { id: member.id, memberNumber: member.memberNumber, displayName: [member.user?.firstName, member.user?.lastName].filter(Boolean).join(' ') };
   }
+\n
+  async openNominations(organizationId: string, actorUserId: string, cycleId: string, input: {
+    nominationsOpenAt: string; nominationsCloseAt: string;
+    universityApprovalReference: string; universityApprovalAt: string;
+  }) {
+    const cycle = await this.prisma.electionCycle.findFirst({
+      where: { id: cycleId, organizationId },
+    });
+    if (!cycle) throw new NotFoundException('Election cycle not found.');
+    if (cycle.status !== 'DRAFT' && cycle.status !== 'ANNOUNCED') {
+      throw new ConflictException({ code: 'ELECTION_CYCLE_NOT_READY_FOR_NOMINATIONS' });
+    }
+    const commission = await this.prisma.electoralCommission.findUnique({ where: { electionCycleId: cycleId } });
+    if (!commission || commission.status !== ElectoralCommissionStatus.ACTIVE) {
+      throw new ConflictException({ code: 'ACTIVE_IEC_REQUIRED' });
+    }
+    if (!input.universityApprovalReference?.trim() || !input.universityApprovalAt) {
+      throw new ConflictException({ code: 'UNIVERSITY_ELECTION_APPROVAL_REQUIRED' });
+    }
+    const opensAt = new Date(input.nominationsOpenAt);
+    const closesAt = new Date(input.nominationsCloseAt);
+    const universityApprovalAt = new Date(input.universityApprovalAt);
+    if (![opensAt, closesAt, universityApprovalAt].every((date) => Number.isFinite(date.getTime())) || closesAt <= opensAt) {
+      throw new ConflictException({ code: 'INVALID_ELECTION_TIMETABLE' });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.electionCycle.update({
+        where: { id: cycleId },
+        data: {
+          status: 'NOMINATIONS_OPEN',
+          nominationsOpenAt: opensAt,
+          nominationsCloseAt: closesAt,
+          universityApprovalReference: input.universityApprovalReference.trim(),
+          universityApprovalAt,
+        },
+      });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'UPDATE',
+        entityType: 'ElectionCycle', entityId: cycleId,
+        oldValue: { status: cycle.status },
+        newValue: { status: updated.status, nominationsOpenAt: opensAt.toISOString(), nominationsCloseAt: closesAt.toISOString(), universityApprovalReference: updated.universityApprovalReference, universityApprovalAt: universityApprovalAt.toISOString() },
+      }});
+      return updated;
+    });
+  }
+
 \n}
