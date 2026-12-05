@@ -36,6 +36,7 @@ The inspected `src/app.module.ts` registers:
 - Notifications
 - Governance
 - Finance
+- Events & Activities (shared event/activity domain)
 
 This is a list of registered feature areas, not a claim that every related workflow is complete. Consult the [module register](https://github.com/hlestakovjames/kuhrsa-documentation/blob/main/05-module-specifications/module-register.md) and [implementation audit register](https://github.com/hlestakovjames/kuhrsa-documentation/blob/main/12-implementation-roadmap/implementation-audit-register.md) for evidence-based status, then verify against current source.
 
@@ -116,3 +117,17 @@ Deployment is managed outside this repository's local development commands. Foll
 ## License
 
 This repository is private project software. No license grant is implied by this README.
+
+## Events & Activities
+
+The registered `EventsModule` owns the shared Event and Activity domain. Both content kinds use the same lifecycle and operational services, with the `kind` field preserving their distinction. The module supports event/activity publishing, public-safe read projections, registration, attendance, venues, tasks, logistics, private event documents, certificates and operational reporting.
+
+Public read endpoints are:
+
+- `GET /public/events` — published upcoming records of both kinds.
+- `GET /public/events/:slug` — public-safe published record detail.
+- `GET /public/events/archive` — completed published records.
+
+The public API exposes only the fields intended for public presentation. Participant, attendance, document and internal operational records remain behind authenticated and authorized workflows. The public website filters records by `kind` to keep Events and Activities in separate public sections.
+
+The implementation is available on the draft [Events & Activities backend PR #19](https://github.com/hlestakovjames/kuhrsa-backend/pull/19). It has passed the current PR CI checks; end-to-end runtime verification is a separate project-owner testing step. The branch has not been merged or deployed, and its migration has not been applied to a shared database.

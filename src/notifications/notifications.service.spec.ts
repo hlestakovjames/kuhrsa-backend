@@ -13,6 +13,7 @@ describe('NotificationsService member access', () => {
   let service: NotificationsService;
   let prisma: {
     notification: {
+      findUnique: jest.Mock;
       findMany: jest.Mock;
       count: jest.Mock;
       updateMany: jest.Mock;
@@ -27,6 +28,7 @@ describe('NotificationsService member access', () => {
   beforeEach(() => {
     prisma = {
       notification: {
+        findUnique: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -53,6 +55,24 @@ describe('NotificationsService member access', () => {
     service = new NotificationsService(prisma as any, {} as any);
   });
 
+  it('does not create an event email when the member has no email address', async () => {
+    prisma.member.findFirst.mockResolvedValue({
+      id: memberId, memberNumber: 'KUHRSA-001', category: 'STUDENT', email: null,
+      phone: null, registrationNumber: null, nationalId: null, staffNumber: null,
+      organizationId, source: 'MANUAL_ENTRY', user: { id: userId, firstName: 'Test', lastName: 'Member' },
+    });
+    await expect(service.notifyMemberEvent(memberId, organizationId, 'event-1', 'registration-1', 'Confirmed', 'You are registered.'))
+      .resolves.toEqual({ status: 'SKIPPED', reason: 'MEMBER_EMAIL_UNAVAILABLE' });
+    expect(prisma.notification.findUnique).not.toHaveBeenCalled();
+    expect(prisma.notification.create).not.toHaveBeenCalled();
+  });
+
+  it('does not create a duplicate event email when its idempotency key already exists', async () => {
+    prisma.notification.findUnique.mockResolvedValue({ id: 'existing-notification', status: 'SENT' });
+    await expect(service.notifyMemberEvent(memberId, organizationId, 'event-1', 'registration-1', 'Confirmed', 'You are registered.'))
+      .resolves.toEqual({ notificationId: 'existing-notification', status: 'SENT', duplicate: true });
+    expect(prisma.notification.create).not.toHaveBeenCalled();
+  });
   it('creates an in-app account activation notification for the linked member', async () => {
     const result = await service.notifyMemberAccountActivated(memberId, organizationId);
 
