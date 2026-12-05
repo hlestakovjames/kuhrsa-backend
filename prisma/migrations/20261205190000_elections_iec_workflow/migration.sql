@@ -103,3 +103,8 @@ CREATE UNIQUE INDEX "ElectionApplication_electionCycleId_memberId_positionId_key
 CREATE INDEX "ElectionApplication_organizationId_electionCycleId_status_idx" ON "ElectionApplication"("organizationId","electionCycleId","status");
 CREATE INDEX "ElectionApplication_memberId_idx" ON "ElectionApplication"("memberId");
 CREATE INDEX "ElectionApplication_positionId_idx" ON "ElectionApplication"("positionId");
+
+CREATE TYPE "StudentEntitlementStatus" AS ENUM ('UNVERIFIED','VERIFIED','LIMIT_REACHED');
+CREATE TYPE "PositionSelectionMethod" AS ENUM ('ELECTIVE','NON_ELECTIVE','UNCLASSIFIED');
+ALTER TABLE "Member" ADD COLUMN "studentEntitlementStatus" "StudentEntitlementStatus" NOT NULL DEFAULT 'UNVERIFIED';
+ALTER TABLE "Position" ADD COLUMN "selectionMethod" "PositionSelectionMethod" NOT NULL DEFAULT 'UNCLASSIFIED';
