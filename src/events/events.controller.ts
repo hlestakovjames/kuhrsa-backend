@@ -124,6 +124,13 @@ export class EventsController {
     return this.eventsService.deactivateVenue(req.user.organizationId, req.user.id, venueId);
   }
 
+  @Post('venues/:venueId/reactivate')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.venues.manage')
+  reactivateVenue(@Param('venueId') venueId: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.reactivateVenue(req.user.organizationId, req.user.id, venueId);
+  }
+
   @Get(':id')
   @UseGuards(PermissionsGuard)
   @Permissions('events.events.view')
