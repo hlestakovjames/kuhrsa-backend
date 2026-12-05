@@ -17,7 +17,7 @@ Status: implementation branch; review required. No migration is applied to a liv
 - `ElectionCycle`: organization-scoped cycle, nomination window, election status, ballot method and University approval evidence.
 - `ElectoralCommission`: one per cycle; SETUP, AWAITING_GA_APPROVAL, ACTIVE, CLOSURE_PENDING, CLOSED.
 - `ElectoralCommissioner`: exactly seven proposed names before GA submission; optional member-number linkage when a Commissioner has a KUHRSA member account.
-- `ElectionApplication`: member-owned application, selected elective Position, optional running-mate member for the Chairperson joint ticket, status and IEC review audit.
+- `ElectionApplication`: member-owned application, selected elective Position, optional running-mate member for the Chairperson joint ticket, status, IEC review audit and persisted candidate/running-mate eligibility policy version, evaluation time and reason-code evidence.
 - `ElectionVoterRollSnapshot` and `ElectionEligibleVoter`: one immutable, organization-scoped Student voter-roll snapshot per cycle, with cutoff, membership-policy version, approval reference, aggregate counts, SHA-256 integrity hash and protected eligible-member references.
 
 ## IEC workflow
