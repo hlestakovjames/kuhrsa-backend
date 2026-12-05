@@ -743,7 +743,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       select: { id: true },
     });
     if (!registration) throw new NotFoundException('An active event registration is required to view participant documents.');
-    return this.listDocuments(organizationId, eventId, 'PARTICIPANTS');
+    return this.listDocuments(organizationId, eventId, EventDocumentVisibility.PARTICIPANTS);
   }
 
   async getParticipantDocumentDownloadUrl(organizationId: string, eventId: string, memberId: string, documentId: string) {
