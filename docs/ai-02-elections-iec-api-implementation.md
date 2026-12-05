@@ -50,7 +50,7 @@ Status: implementation branch; review required. No migration is applied to a liv
 - `POST /elections/commissions/:id/submit-for-ga-approval` — requires `elections.iec.setup`.
 - `POST /elections/commissions/:id/ga-approval` — requires `elections.iec.approval.record`; separate actor; no Super Administrator/System Owner bypass.
 - `POST /elections/commissions/:id/internal-leadership` — requires `elections.iec.commissioner`; approved Commissioner only.
-- `POST /elections/cycles/:id/open-nominations` — requires `elections.iec.commissioner`; approved Commissioner and University approval evidence required.
+- `POST /elections/cycles/:id/open-nominations` — requires `elections.iec.commissioner`; approved Commissioner, University approval evidence and ordered nomination/campaign/voting windows required.
 - `GET /elections/cycles/:id/applications` — requires `elections.candidates.view`; active IEC required.
 - `POST /elections/applications/:id/review` — requires `elections.candidates.review`; approved Commissioner only.
 - `POST /elections/cycles/:id/voter-roll/freeze` — requires `elections.voters.roll.freeze`; active approved Commissioner, closed nomination window, completed candidate vetting, approved election period, cutoff and voting timetable required.
@@ -81,7 +81,7 @@ AI-01 must assign GA approval permission only to the authorized GA actor(s), and
 
 ## Voter-roll freeze safeguards
 - Freeze is a one-time operation per election cycle; the unique cycle relation and transaction prevent a second snapshot.
-- The cutoff is interpreted in `Africa/Nairobi` when no explicit offset is supplied and must be after nominations close, not in the future, and no later than the configured voting start.
+- The nomination, campaign and voting windows are captured together when nominations open and must be sequential: nominations close no later than campaign start, campaign ends no later than voting start, and voting end follows voting start. Dates without explicit offsets are interpreted in `Africa/Nairobi`. The voter-roll cutoff must be after nominations close, not in the future, and no later than the configured voting start.
 - Candidate vetting must have no unresolved submitted/review/clarification applications and at least one approved candidate.
 - Every Student is evaluated server-side using the canonical membership eligibility policy at the cutoff instant. The portal cannot submit or edit the eligible-member list.
 - Eligible member references are stored in a protected relation; summary endpoints expose only counts, policy version, approval reference and integrity hash.
