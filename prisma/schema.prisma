@@ -348,6 +348,7 @@ model Member {
   receipts            Receipt[]
   electionApplications ElectionApplication[] @relation("ElectionCandidate")
   runningMateApplications ElectionApplication[] @relation("ElectionRunningMate")
+  governanceAssignments PositionAssignment[]
   commissionerNominations ElectoralCommissioner[]
   eligibleVoterEntries ElectionEligibleVoter[]
 
@@ -682,6 +683,7 @@ model PositionAssignment {
   endedAt    DateTime?
   revokedAt  DateTime?
   notes      String?
+  sourceElectionApplicationId String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1072,6 +1074,7 @@ model ElectionCycle {
   universityApprovalReference String?
   universityApprovalAt DateTime?
   finalResultsAt     DateTime?
+  finalResultsResolutionReference String?
   petitionsClosedAt  DateTime?
   oathCompletedAt    DateTime?
   assumedAt          DateTime?
