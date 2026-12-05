@@ -4,6 +4,7 @@ import { Permissions } from '../auth/decorators/permissions/permissions.decorato
 import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
 import { AuthenticatedRequest } from '../auth/types/authenticated-request';
 import { ElectionsService } from './elections.service';
+import { IecAuthorityGuard } from './guards/iec-authority.guard';
 
 @Controller('elections')
 @UseGuards(AuthGuard('jwt'))
@@ -26,14 +27,14 @@ export class ElectionsController {
 
 
   @Post('cycles/:id/open-nominations')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.commissioner')
   openNominations(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
     return this.elections.openNominations(req.user.organizationId, req.user.id, id, body);
   }
 
   @Post('cycles/:id/commission')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.setup')
   createCommission(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
     return this.elections.createCommission(req.user.organizationId, req.user.id, id, body);
@@ -47,21 +48,21 @@ export class ElectionsController {
   }
 
   @Post('commissions/:id/commissioners')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.setup')
   replaceCommissioners(@Param('id') id: string, @Body() body: { commissioners: any[] }, @Request() req: AuthenticatedRequest) {
     return this.elections.replaceCommissioners(req.user.organizationId, req.user.id, id, body.commissioners);
   }
 
   @Post('commissions/:id/submit-for-ga-approval')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.setup')
   submitForGaApproval(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     return this.elections.submitForGaApproval(req.user.organizationId, req.user.id, id);
   }
 
   @Post('commissions/:id/ga-approval')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.approval.record')
   recordGaApproval(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
     const isSuperAdmin = req.user.isSystemOwner || (req.user.userRoles?.some((item) => item.role.code === 'SUPER_ADMINISTRATOR') ?? false);
@@ -70,48 +71,48 @@ export class ElectionsController {
   }
 
   @Post('commissions/:id/internal-leadership')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.commissioner')
   electInternalOffice(@Param('id') id: string, @Body() body: { commissionerId: string; office: 'CHAIRPERSON' | 'VICE_CHAIRPERSON' | 'SECRETARY'; electionReference: string }, @Request() req: AuthenticatedRequest) {
     return this.elections.electInternalOffice(req.user.organizationId, req.user.id, id, body.commissionerId, body.office, body.electionReference);
   }
 
   @Post('commissions/:id/close')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.close')
   closeCommission(@Param('id') id: string, @Body() body: { reportReference: string }, @Request() req: AuthenticatedRequest) {
     return this.elections.closeCommission(req.user.organizationId, req.user.id, id, body.reportReference);
   }
   @Post('cycles/:id/ballot-method')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.commissioner')
   configureBallotMethod(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
     return this.elections.configureBallotMethod(req.user.organizationId, req.user.id, id, body);
   }
 
   @Post('cycles/:id/start-campaign')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.commissioner')
   startCampaign(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     return this.elections.startCampaign(req.user.organizationId, req.user.id, id);
   }
 
   @Post('cycles/:id/open-voting')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.commissioner')
   openVoting(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     return this.elections.openVoting(req.user.organizationId, req.user.id, id);
   }
 
   @Post('cycles/:id/close-voting')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.commissioner')
   closeVoting(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     return this.elections.closeVoting(req.user.organizationId, req.user.id, id);
   }
 
   @Post('cycles/:id/voter-roll/freeze')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.voters.roll.freeze')
   freezeVoterRoll(@Param('id') id: string, @Body() body: { cutoffAt: string; approvalReference: string }, @Request() req: AuthenticatedRequest) {
     return this.elections.freezeVoterRoll(req.user.organizationId, req.user.id, id, body);
@@ -169,7 +170,7 @@ export class ElectionsController {
   }
 
   @Post('cycles/:id/tally')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.commissioner')
   recordTally(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
     return this.elections.recordTally(req.user.organizationId, req.user.id, id, body);
@@ -195,35 +196,35 @@ export class ElectionsController {
   }
 
   @Post('petitions/:id/conflict-declaration')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.commissioner')
   declarePetitionConflict(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
     return this.elections.declarePetitionConflict(req.user.organizationId, req.user.id, id, body);
   }
 
   @Post('petitions/:id/determination')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.commissioner')
   determinePetition(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
     return this.elections.determinePetition(req.user.organizationId, req.user.id, id, body);
   }
 
   @Post('cycles/:id/finalize-results')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.commissioner')
   finalizeResults(@Param('id') id: string, @Body() body: { resolutionReference: string }, @Request() req: AuthenticatedRequest) {
     return this.elections.finalizeResults(req.user.organizationId, req.user.id, id, body.resolutionReference);
   }
 
   @Post('cycles/:id/oath-completion')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.commissioner')
   recordOathCompletion(@Param('id') id: string, @Body() body: { evidenceReference: string }, @Request() req: AuthenticatedRequest) {
     return this.elections.recordOathCompletion(req.user.organizationId, req.user.id, id, body.evidenceReference);
   }
 
   @Post('cycles/:id/assumption')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.commissioner')
   recordAssumption(@Param('id') id: string, @Body() body: { evidenceReference: string }, @Request() req: AuthenticatedRequest) {
     return this.elections.recordAssumption(req.user.organizationId, req.user.id, id, body.evidenceReference);
