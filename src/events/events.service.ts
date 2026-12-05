@@ -732,7 +732,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private documentScannerConfig() {
-    const endpoint = process.env.EVENT_DOCUMENT_SCANNER_URL?.trim().replace(/\\/+$/, '');
+    const endpoint = process.env.EVENT_DOCUMENT_SCANNER_URL?.trim().replace(/\/+$/, '');
     const apiKey = process.env.EVENT_DOCUMENT_SCANNER_API_KEY?.trim();
     if (!endpoint || !apiKey) {
       throw new ServiceUnavailableException('Event document scanning is not configured. Uploads and downloads remain unavailable.');
