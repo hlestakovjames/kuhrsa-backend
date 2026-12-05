@@ -94,7 +94,7 @@ export class UpdateEventDto {
   coverImageUrl?: string | null;
 
   @IsOptional()
-  @IsInt()
+  @IsBoolean()
   isFeatured?: boolean;
 
   @IsOptional()
