@@ -1113,6 +1113,7 @@ model ElectoralCommissioner {
   status         ElectoralCommissionerStatus @default(PROPOSED)
   office         ElectoralCommissionerOffice?
   officeElectedAt DateTime?
+  officeElectionReference String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
