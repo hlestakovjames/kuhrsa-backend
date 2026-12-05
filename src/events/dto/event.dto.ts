@@ -90,7 +90,6 @@ export class UpdateEventDto {
   category?: string | null;
 
   @IsOptional()
-  @IsOptional()
   @IsUrl({ protocols: ['https'], require_protocol: true })
   @MaxLength(1000)
   coverImageUrl?: string | null;
