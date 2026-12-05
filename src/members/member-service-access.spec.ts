@@ -28,7 +28,7 @@ function formerMember(
     membershipPeriods: [{
       status: 'EXPIRED',
       startsAt: new Date('2025-09-01T00:00:00.000Z'),
-      endsAt: new Date('2026-09-01T00:00:00.000Z'),
+      endsAt: new Date('2026-10-01T00:00:00.000Z'),
     }],
     ...overrides,
   };
@@ -74,14 +74,14 @@ describe('evaluateMemberServiceAccess', () => {
 
   it('denies access before the configured delay has elapsed', () => {
     const decision = evaluate(formerMember(), {
-      evaluatedAt: new Date('2026-09-05T00:00:00.000Z'),
+      evaluatedAt: new Date('2026-10-05T00:00:00.000Z'),
     });
     expect(decision.reasonCodes).toContain('MEMBERSHIP_LAPSE_DELAY_NOT_ELAPSED');
   });
 
   it('denies access at the exclusive end of the configured window', () => {
     const decision = evaluate(formerMember(), {
-      evaluatedAt: new Date('2026-11-07T00:00:00.000Z'),
+      evaluatedAt: new Date('2026-12-07T00:00:00.000Z'),
     });
     expect(decision.reasonCodes).toContain('LIMITED_ACCESS_WINDOW_EXPIRED');
   });
