@@ -32,7 +32,7 @@ export class UpdateEventLogisticsDto {
   @IsOptional() @IsString() @MaxLength(2000) description?: string;
   @IsOptional() @IsInt() @Min(1) quantity?: number | null;
   @IsOptional() @IsString() owner?: string | null;
-  @IsOptional() @IsString() @MaxLength(40) status?: string;
+  @IsOptional() @IsIn(['PENDING', 'IN_PROGRESS', 'READY', 'COMPLETED', 'CANCELLED']) status?: string;
   @IsOptional() @IsString() @MaxLength(1000) notes?: string | null;
 }
 
