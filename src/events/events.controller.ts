@@ -22,6 +22,7 @@ import { ManageEventParticipantDto } from './dto/manage-event-participant.dto';
 import { UpdateVenueDto } from './dto/update-venue.dto';
 import { CreateEventTaskDto, UpdateEventTaskDto, CreateEventLogisticsDto, UpdateEventLogisticsDto, CreateEventDocumentDto, IssueCertificateDto, RevokeCertificateDto } from './dto/event-operations.dto';
 import { EventsService } from './events.service';
+import { EventDocumentVisibility } from '../../generated/prisma/client';
 
 @Controller('events')
 @UseGuards(AuthGuard('jwt'))
@@ -233,7 +234,7 @@ export class EventsController {
   @UseGuards(PermissionsGuard)
   @Permissions('events.documents.view')
   documents(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
-    return this.eventsService.listDocuments(req.user.organizationId, id, 'INTERNAL');
+    return this.eventsService.listDocuments(req.user.organizationId, id, EventDocumentVisibility.INTERNAL);
   }
 
   @Get(':id/member-documents')
@@ -242,18 +243,24 @@ export class EventsController {
     return this.eventsService.listParticipantDocuments(req.user.organizationId, id, req.user.member.id);
   }
 
+  @Get(':id/member-documents/:documentId/download-url')
+  memberDocumentDownloadUrl(@Param('id') id: string, @Param('documentId') documentId: string, @Request() req: AuthenticatedRequest) {
+    if (!req.user.member?.id) throw new BadRequestException('A linked member profile is required to download participant documents.');
+    return this.eventsService.getParticipantDocumentDownloadUrl(req.user.organizationId, id, req.user.member.id, documentId);
+  }
+
   @Get(':id/documents/participants')
   @UseGuards(PermissionsGuard)
   @Permissions('events.documents.participants.view')
   participantDocuments(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
-    return this.eventsService.listDocuments(req.user.organizationId, id, 'PARTICIPANTS');
+    return this.eventsService.listDocuments(req.user.organizationId, id, EventDocumentVisibility.PARTICIPANTS);
   }
 
   @Get(':id/documents/public')
   @UseGuards(PermissionsGuard)
   @Permissions('events.documents.public.view')
   publicDocuments(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
-    return this.eventsService.listDocuments(req.user.organizationId, id, 'PUBLIC');
+    return this.eventsService.listDocuments(req.user.organizationId, id, EventDocumentVisibility.PUBLIC);
   }
 
   @Post(':id/documents')
@@ -274,21 +281,21 @@ export class EventsController {
   @UseGuards(PermissionsGuard)
   @Permissions('events.documents.view')
   documentDownloadUrl(@Param('id') id: string, @Param('documentId') documentId: string, @Request() req: AuthenticatedRequest) {
-    return this.eventsService.getDocumentDownloadUrl(req.user.organizationId, id, documentId, 'INTERNAL');
+    return this.eventsService.getDocumentDownloadUrl(req.user.organizationId, id, documentId, EventDocumentVisibility.INTERNAL);
   }
 
   @Get(':id/documents/:documentId/participant-download-url')
   @UseGuards(PermissionsGuard)
   @Permissions('events.documents.participants.view')
   participantDocumentDownloadUrl(@Param('id') id: string, @Param('documentId') documentId: string, @Request() req: AuthenticatedRequest) {
-    return this.eventsService.getDocumentDownloadUrl(req.user.organizationId, id, documentId, 'PARTICIPANTS');
+    return this.eventsService.getDocumentDownloadUrl(req.user.organizationId, id, documentId, EventDocumentVisibility.PARTICIPANTS);
   }
 
   @Get(':id/documents/:documentId/public-download-url')
   @UseGuards(PermissionsGuard)
   @Permissions('events.documents.public.view')
   publicDocumentDownloadUrl(@Param('id') id: string, @Param('documentId') documentId: string, @Request() req: AuthenticatedRequest) {
-    return this.eventsService.getDocumentDownloadUrl(req.user.organizationId, id, documentId, 'PUBLIC');
+    return this.eventsService.getDocumentDownloadUrl(req.user.organizationId, id, documentId, EventDocumentVisibility.PUBLIC);
   }
 
   @Post(':id/documents/:documentId/delete-record')
