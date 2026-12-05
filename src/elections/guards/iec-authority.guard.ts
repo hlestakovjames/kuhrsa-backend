@@ -4,8 +4,9 @@ import { AuthenticatedRequest } from '../../auth/types/authenticated-request';
 /**
  * IEC constitutional authority is separate from platform administration.
  * Neither protected System Owner nor Super Administrator may exercise IEC
- * decision/setup permissions, even though the shared permission guard grants
- * the System Owner a general platform bypass.
+ * operational or decision permissions. Technical workspace setup is governed
+ * separately by the explicit setup permission. The shared permission guard
+ * grants the System Owner a general platform bypass.
  */
 @Injectable()
 export class IecAuthorityGuard implements CanActivate {
