@@ -89,15 +89,18 @@ The catalogue should expose a safe eligibility result for each service (availabl
 
 A former member's limited-access entitlement must not restore voting, elective candidacy, current-member benefits or staff access. Existing requests should remain visible to the requester under the approved privacy rules after expiry; new submissions and restricted fulfilment must be re-evaluated at the point of action.
 
-The lapse-age calculation must use the authoritative membership-period end instant and institutional calendar/time standard. The Project Owner must decide:
-1. When after the renewal deadline or membership-period end restrictions begin.
-2. The duration of the limited-access window, and whether administrators may configure it.
-3. Which exact Member Services catalogue entries remain available during that window.
-4. Whether any services remain available after the limited-access window ends.
-5. Whether alumni and lecturers have different service entitlements.
-6. Which fulfilment actions require a fresh eligibility check.
+The Project Owner has decided that the lapse threshold, limited-access window duration and per-service access classifications must be **administrator-configurable**, not hard-coded. The lapse-age calculation uses the authoritative membership-period end instant and institutional calendar/time standard.
 
-Until those decisions are approved, no grace period, window length, or individual service entitlement is assumed. Unclassified services must fail closed for restricted actions and be flagged for policy review.
+An organization-scoped configuration interface must allow an authorized administrator to:
+1. Set the delay after membership-period expiry before limited-access rules begin.
+2. Set the duration of the limited-access window.
+3. Select which catalogue services are available under `LIMITED_FORMER_MEMBER`.
+4. Review which services remain available after the limited-access window ends (public catalogue and account/renewal support remain the baseline).
+5. Configure category-specific eligibility only where separately approved.
+
+Configuration controls require an explicit AI-01 permission, input validation, confirmation for material changes, and an audit record containing actor, organization, timestamp, old/new values, effective time and configuration version. Access decisions must record the configuration version used. Changes apply from their effective time; historical decisions remain intact. Existing lapsed members are evaluated against the currently effective configuration when they next attempt a protected action.
+
+No default number of days/months is set by this decision. The initial values, the exact service catalogue, alumni/lecturer distinctions and any exceptions still require Project Owner approval. Unclassified services fail closed for restricted actions and are flagged for policy review.
 
 ### 4.5 Candidate API surface
 
