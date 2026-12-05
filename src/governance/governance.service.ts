@@ -47,14 +47,17 @@ export function resolveUniqueElectionWinners(results: unknown): Map<string, stri
     throw new ConflictException({ code: 'TALLY_RESULT_CANDIDATE_DATA_INVALID' });
   }
   const winners = new Map<string, string>();
+  const seenApplicationIds = new Set<string>();
   for (const result of results as ElectionTallyResult[]) {
     if (!result?.positionId || winners.has(result.positionId) ||
         !Array.isArray(result.candidates) || result.candidates.length === 0 ||
         result.candidates.some((candidate) =>
-          !candidate?.applicationId || !Number.isInteger(candidate.votes) || candidate.votes < 0,
+          !candidate?.applicationId || seenApplicationIds.has(candidate.applicationId) ||
+          !Number.isInteger(candidate.votes) || candidate.votes < 0,
         )) {
       throw new ConflictException({ code: 'TALLY_RESULT_CANDIDATE_DATA_INVALID' });
     }
+    result.candidates.forEach((candidate) => seenApplicationIds.add(candidate.applicationId));
     const highest = Math.max(...result.candidates.map((candidate) => candidate.votes));
     const leaders = result.candidates.filter((candidate) => candidate.votes === highest);
     if (leaders.length !== 1) {
