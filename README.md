@@ -140,3 +140,16 @@ The implementation is available on the draft [Events & Activities backend PR #19
 - **Document uploads and downloads are intentionally disabled** until an approved malware-scanning and quarantine integration is implemented. R2 metadata checks alone are not file-content security validation. This module must not be treated as production-ready for document handling.
 - Document registration and certificate issue/revocation now commit their domain writes and audit records in one Prisma transaction. Document deletion commits its database/audit operation before R2 cleanup; a failed storage cleanup is reported as pending and cannot cause a database/audit failure to delete the object.
 - Certificate permission definitions are not role grants. The deployment role matrix must explicitly grant `events.certificates.view`, `events.certificates.issue`, and `events.certificates.revoke` only to the approved event administration roles; document visibility permissions are separately scoped.
+
+#### Intended permission grant matrix
+
+The permission catalogue defines capabilities; it does not silently grant them. The intended least-privilege assignment is:
+
+| Operational role | Certificate view | Certificate issue | Certificate revoke |
+| --- | --- | --- | --- |
+| Events lead / module administrator | Yes | Yes | Yes |
+| Events coordinator / officer | Yes | Yes | No |
+| Read-only reviewer / auditor | Yes | No | No |
+| General member or unrelated staff role | No | No | No |
+
+Map these capability sets to the actual KUHRSA role records through the existing role administration process after confirming the organization's role names. Do not grant certificate permissions globally or to all staff by default. Document visibility follows the same least-privilege principle: INTERNAL, PARTICIPANTS and PUBLIC access are separately permissioned.
