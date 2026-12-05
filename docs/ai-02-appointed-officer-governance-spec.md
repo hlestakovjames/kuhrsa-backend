@@ -48,7 +48,7 @@ Additional requirements:
 - No separate elective-office participation threshold is imposed by this approved appointment policy.
 - This appointment policy does not waive any qualification expressly imposed by the Constitution.
 
-The backend currently validates Student/Ordinary status, active membership, good standing, paid financial status, clear disciplinary status and the year-to-office match for Legal Representatives. ICT competence is assessed and evidenced by the Executive Board; it is not inferred from a member record.
+The backend currently validates Student/Ordinary status, active membership, good standing, paid financial status, clear disciplinary status and the year-to-office match for Legal Representatives. ICT competence is assessed and evidenced by the Executive Board; the workflow requires an ICT competence evidence reference for the ICT Manager nomination. The workflow also captures an optional note on appointive diversity consideration under Article IX 9.10(c).
 
 ## 4. Approved authority and workflow
 
@@ -108,6 +108,7 @@ The Constitution remains supreme. Relevant provisions include:
 
 Endpoints:
 - `GET /governance/appointments` — `governance.appointments.view`
+- `GET /governance/appointments/member-lookup?memberNumber=...` — `governance.appointments.recommend`
 - `POST /governance/appointments/recommend` — `governance.appointments.recommend`
 - `POST /governance/appointments/:id/ga-decision` — `governance.appointments.ga_approve`
 - `POST /governance/appointments/:id/formalize` — `governance.appointments.formalize`
