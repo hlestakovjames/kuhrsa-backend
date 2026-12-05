@@ -35,7 +35,7 @@ These four offices must not appear as election vacancies or candidate-applicatio
 
 The previous working list treated Academic and Research Director, Sports, Culture and Talent Director, and Organizing Secretary as elective. The Project Owner's latest confirmation supersedes that working classification: those positions are not part of the confirmed eleven-office list and must not be offered as election vacancies.
 
-Existing records for Academic and Research Director, Sports, Culture and Talent Director, Organizing Secretary and ICT Manager must not be deleted. Their selection classification is set to UNCLASSIFIED pending an explicit governance decision. Historical assignments remain intact.
+Academic and Research Director, Sports, Culture and Talent Director, and Organizing Secretary are removed from the active position catalogue. Their position records are retained with status INACTIVE so historical assignments and references remain intact. They are not selectable, assignable to new terms or offered as election vacancies. ICT Manager remains a separate NON_ELECTIVE operational position.
 
 Existing position codes TREASURER, PUBLICITY_SECRETARY and LEGAL_AFFAIRS_OFFICER are retained for compatibility with historical assignments and are displayed using the newly confirmed titles Finance Director, Public Relations Officer and Legal Affairs Secretary. Do not create duplicate positions merely to change a display title.
 
@@ -61,7 +61,7 @@ The IEC remains an independent constitutional organ, constituted for an electora
 - PositionSelectionMethod distinguishes ELECTIVE, APPOINTED, NON_ELECTIVE and UNCLASSIFIED.
 - isExecutive remains separate from selection method.
 - No appointment authority, eligibility, approval route or term is inferred for the four appointed positions.
-- Existing position rows and historical assignments are preserved; title aliases are reconciled in place.
+- Superseded office records are INACTIVE, not deleted; historical assignments and references are preserved. They are excluded from active position selection.
 - Any additional office requires explicit Project Owner/General Assembly authorization and a documented selection method before it is enabled.
 
 ## 5. Elections safeguards retained
