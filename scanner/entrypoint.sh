@@ -7,8 +7,12 @@ set -eu
 freshclam --stdout || true
 clamd --foreground=true &
 CLAMD_PID=$!
+# Refresh virus definitions six times daily and notify clamd after updates.
+freshclam --daemon --checks=6 --stdout &
+FRESHCLAM_PID=$!
 python /app/scanner.py &
 API_PID=$!
 
 wait "$API_PID"
+kill "$FRESHCLAM_PID" 2>/dev/null || true
 kill "$CLAMD_PID" 2>/dev/null || true
