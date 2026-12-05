@@ -174,8 +174,11 @@ export const canonicalPermissions: PermissionDefinition[] = [
   permission('events', 'tasks', 'view', 'View event tasks.'),
   permission('events', 'tasks', 'manage', 'Manage event tasks.'),
 
-  permission('events', 'documents', 'view', 'View event documents.'),
+  permission('events', 'documents', 'view', 'View INTERNAL event documents.'),
   permission('events', 'documents', 'manage', 'Manage event documents.'),
+  permission('events', 'documents.internal', 'view', 'View INTERNAL event documents.'),
+  permission('events', 'documents.participants', 'view', 'View PARTICIPANTS event documents.'),
+  permission('events', 'documents.public', 'view', 'View PUBLIC event documents.'),
 
   permission('events', 'reports', 'view', 'View event reports.'),
   permission('events', 'certificates', 'view', 'View event certificates.'),
