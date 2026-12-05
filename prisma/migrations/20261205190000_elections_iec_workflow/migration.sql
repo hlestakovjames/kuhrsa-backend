@@ -112,3 +112,13 @@ ALTER TABLE "Position" ADD COLUMN "selectionMethod" "PositionSelectionMethod" NO
 ALTER TABLE "Member" ADD COLUMN "studentEntitlementEvidenceReference" TEXT;
 ALTER TABLE "Member" ADD COLUMN "studentEntitlementVerifiedAt" TIMESTAMP(3);
 ALTER TABLE "Member" ADD COLUMN "studentEntitlementVerifiedBy" TEXT;
+
+-- Retire legacy deputy position definitions without deleting historical assignments.
+UPDATE "Position"
+SET "status" = 'INACTIVE', "selectionMethod" = 'UNCLASSIFIED', "updatedAt" = CURRENT_TIMESTAMP
+WHERE "code" IN (
+  'DEPUTY_SECRETARY_GENERAL',
+  'DEPUTY_TREASURER',
+  'DEPUTY_PUBLICITY_SECRETARY',
+  'DEPUTY_ORGANIZING_SECRETARY'
+);
