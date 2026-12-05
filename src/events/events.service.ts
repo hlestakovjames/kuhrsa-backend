@@ -736,6 +736,28 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     throw new ServiceUnavailableException('Event document uploads and downloads are disabled until malware scanning and quarantine are configured.');
   }
 
+  async listParticipantDocuments(organizationId: string, eventId: string, memberId: string) {
+    const registration = await this.prisma.eventRegistration.findFirst({
+      where: { organizationId, eventId, memberId, status: EventRegistrationStatus.REGISTERED },
+      select: { id: true },
+    });
+    if (!registration) throw new NotFoundException('An active event registration is required to view participant documents.');
+    return this.listDocuments(organizationId, eventId, 'PARTICIPANTS');
+  }
+
+  async listPublicDocuments(publicSlug: string) {
+    const event = await this.prisma.event.findFirst({
+      where: { organization: { code: 'KUHRSA' }, publicSlug, status: { in: [EventStatus.PUBLISHED, EventStatus.COMPLETED] } },
+      select: { id: true, organizationId: true },
+    });
+    if (!event) throw new NotFoundException('Published event not found.');
+    return this.prisma.eventDocument.findMany({
+      where: { organizationId: event.organizationId, eventId: event.id, visibility: 'PUBLIC' },
+      select: { id: true, eventId: true, name: true, description: true, mimeType: true, sizeBytes: true, createdAt: true },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   private r2Config() {
     const accountId = process.env.R2_ACCOUNT_ID?.trim();
     const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
