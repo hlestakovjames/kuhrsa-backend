@@ -1187,6 +1187,12 @@ model ElectionApplication {
   reviewedAt         DateTime?
   reviewedBy         String?
   reviewReason       String?
+  eligibilityPolicyVersion String?
+  eligibilityEvaluatedAt DateTime?
+  eligibilityReasonCodes String[] @default([])
+  runningMateEligibilityPolicyVersion String?
+  runningMateEligibilityEvaluatedAt DateTime?
+  runningMateEligibilityReasonCodes String[] @default([])
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
