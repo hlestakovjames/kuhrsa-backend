@@ -65,11 +65,11 @@ const governancePositions = [
   { code: 'MEMBERSHIP_WELFARE_DIRECTOR', name: 'Membership and Welfare Director', description: 'Leads member welfare and membership support.' },
   { code: 'ACADEMIC_RESEARCH_DIRECTOR', name: 'Academic and Research Director', description: 'Constitutionally listed elective office; not currently enabled for operational workflows.' },
   { code: 'SPORTS_CULTURE_TALENT_DIRECTOR', name: 'Sports, Culture and Talent Director', description: 'Constitutionally listed elective office; not currently enabled for operational workflows.' },
-  { code: 'LEGAL_REPRESENTATIVE_YEAR_1', name: 'Legal Representative Year 1', description: 'Appointed legal representative for Year 1. Appointment authority and procedure require an approved governance decision.' },
-  { code: 'LEGAL_REPRESENTATIVE_YEAR_2', name: 'Legal Representative Year 2', description: 'Appointed legal representative for Year 2. Appointment authority and procedure require an approved governance decision.' },
-  { code: 'LEGAL_REPRESENTATIVE_YEAR_3', name: 'Legal Representative Year 3', description: 'Appointed legal representative for Year 3. Appointment authority and procedure require an approved governance decision.' },
-  { code: 'LEGAL_REPRESENTATIVE_YEAR_4', name: 'Legal Representative Year 4', description: 'Appointed legal representative for Year 4. Appointment authority and procedure require an approved governance decision.' },
-  { code: 'ICT_MANAGER', name: 'ICT Manager', description: 'Leads KUHRSA information technology and technical operations; appointed office.' },
+  { code: 'LEGAL_REPRESENTATIVE_YEAR_1', name: 'Legal Representative Year 1', description: 'Appointed Legal Representative for Year 1. Executive Board recommends; General Assembly approves by recorded resolution; an authorised Administrator formalises after acceptance and oath.' },
+  { code: 'LEGAL_REPRESENTATIVE_YEAR_2', name: 'Legal Representative Year 2', description: 'Appointed Legal Representative for Year 2. Executive Board recommends; General Assembly approves by recorded resolution; an authorised Administrator formalises after acceptance and oath.' },
+  { code: 'LEGAL_REPRESENTATIVE_YEAR_3', name: 'Legal Representative Year 3', description: 'Appointed Legal Representative for Year 3. Executive Board recommends; General Assembly approves by recorded resolution; an authorised Administrator formalises after acceptance and oath.' },
+  { code: 'LEGAL_REPRESENTATIVE_YEAR_4', name: 'Legal Representative Year 4', description: 'Appointed Legal Representative for Year 4. Executive Board recommends; General Assembly approves by recorded resolution; an authorised Administrator formalises after acceptance and oath.' },
+  { code: 'ICT_MANAGER', name: 'ICT Manager', description: 'Leads KUHRSA information technology and technical operations; Executive Board recommends, General Assembly approves by recorded resolution, and an authorised Administrator formalises after acceptance and oath.' },
 ] as const;
 
 async function main() {
