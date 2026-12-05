@@ -12,7 +12,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY scanner.py /app/scanner.py
 COPY entrypoint.sh /app/entrypoint.sh
-RUN chmod +x /app/entrypoint.sh
+RUN python -m py_compile /app/scanner.py && chmod +x /app/entrypoint.sh
 
 ENV PORT=8080 CLAMD_HOST=127.0.0.1 CLAMD_PORT=3310
 EXPOSE 8080
