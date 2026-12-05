@@ -396,4 +396,14 @@ export class ElectionsService {
       orderBy: { name: 'asc' },
     });
   }
+\n
+  async lookupEligibleRunningMate(organizationId: string, memberNumber: string) {
+    const member = await this.prisma.member.findFirst({
+      where: { organizationId, memberNumber: memberNumber.trim(), category: 'STUDENT' },
+      select: { id: true, memberNumber: true, user: { select: { firstName: true, lastName: true } } },
+    });
+    if (!member) throw new NotFoundException('Eligible Student member was not found.');
+    await this.assertEligibleStudent(organizationId, member.id, 'ELECTIVE');
+    return { id: member.id, memberNumber: member.memberNumber, displayName: [member.user?.firstName, member.user?.lastName].filter(Boolean).join(' ') };
+  }
 \n}
