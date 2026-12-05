@@ -106,8 +106,8 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   private validateDates(input: {
     startsAt?: string;
     endsAt?: string;
-    registrationOpensAt?: string;
-    registrationClosesAt?: string;
+    registrationOpensAt?: string | null;
+    registrationClosesAt?: string | null;
   }) {
     const startsAt = input.startsAt ? new Date(input.startsAt) : undefined;
     const endsAt = input.endsAt ? new Date(input.endsAt) : undefined;
