@@ -108,3 +108,7 @@ CREATE TYPE "StudentEntitlementStatus" AS ENUM ('UNVERIFIED','VERIFIED','LIMIT_R
 CREATE TYPE "PositionSelectionMethod" AS ENUM ('ELECTIVE','NON_ELECTIVE','UNCLASSIFIED');
 ALTER TABLE "Member" ADD COLUMN "studentEntitlementStatus" "StudentEntitlementStatus" NOT NULL DEFAULT 'UNVERIFIED';
 ALTER TABLE "Position" ADD COLUMN "selectionMethod" "PositionSelectionMethod" NOT NULL DEFAULT 'UNCLASSIFIED';
+
+ALTER TABLE "Member" ADD COLUMN "studentEntitlementEvidenceReference" TEXT;
+ALTER TABLE "Member" ADD COLUMN "studentEntitlementVerifiedAt" TIMESTAMP(3);
+ALTER TABLE "Member" ADD COLUMN "studentEntitlementVerifiedBy" TEXT;
