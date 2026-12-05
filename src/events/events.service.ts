@@ -641,7 +641,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     return encodeURIComponent(value).replace(/[!'()*]/g, (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase());
   }
 
-  private presignR2(method: 'GET' | 'PUT', key: string, expiresSeconds: number) {
+  private presignR2(method: 'GET' | 'PUT' | 'DELETE', key: string, expiresSeconds: number) {
     const config = this.r2Config();
     const host = config.accountId + '.r2.cloudflarestorage.com';
     const path = '/' + this.awsEncode(config.bucket) + '/' + key.split('/').map((part) => this.awsEncode(part)).join('/');
@@ -693,6 +693,21 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     if (!dto.storageKey.startsWith(organizationId + '/' + eventId + '/')) throw new BadRequestException('Document storage key must be scoped to its organization and event.');
     if (dto.sizeBytes > 20 * 1024 * 1024) throw new BadRequestException('Event documents cannot exceed 20 MB.');
     return this.prisma.eventDocument.create({ data: { organizationId, eventId, name: dto.name.trim(), description: dto.description?.trim() || null, storageKey: dto.storageKey, storageProvider: dto.storageProvider, mimeType: dto.mimeType, sizeBytes: dto.sizeBytes, visibility: dto.visibility, uploadedBy: actorUserId }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true } });
+  }
+
+
+  async deleteDocument(organizationId: string, eventId: string, documentId: string) {
+    const document = await this.prisma.eventDocument.findFirst({ where: { id: documentId, organizationId, eventId } });
+    if (!document) throw new NotFoundException('Event document not found.');
+    const signed = this.presignR2('DELETE', document.storageKey, 300);
+    return { deleteUrl: signed.url, expiresInSeconds: 300, documentId: document.id };
+  }
+
+  async removeDocumentRecord(organizationId: string, eventId: string, documentId: string) {
+    const document = await this.prisma.eventDocument.findFirst({ where: { id: documentId, organizationId, eventId } });
+    if (!document) throw new NotFoundException('Event document not found.');
+    await this.prisma.eventDocument.delete({ where: { id: documentId } });
+    return { deleted: true };
   }
 
   async issueCertificate(organizationId: string, actorUserId: string, eventId: string, dto: IssueCertificateDto) {
