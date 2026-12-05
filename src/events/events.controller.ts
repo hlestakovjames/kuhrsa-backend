@@ -233,7 +233,21 @@ export class EventsController {
   @UseGuards(PermissionsGuard)
   @Permissions('events.documents.view')
   documents(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
-    return this.eventsService.listDocuments(req.user.organizationId, id);
+    return this.eventsService.listDocuments(req.user.organizationId, id, 'INTERNAL');
+  }
+
+  @Get(':id/documents/participants')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.documents.participants.view')
+  participantDocuments(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.listDocuments(req.user.organizationId, id, 'PARTICIPANTS');
+  }
+
+  @Get(':id/documents/public')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.documents.public.view')
+  publicDocuments(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.listDocuments(req.user.organizationId, id, 'PUBLIC');
   }
 
   @Post(':id/documents')
@@ -254,7 +268,21 @@ export class EventsController {
   @UseGuards(PermissionsGuard)
   @Permissions('events.documents.view')
   documentDownloadUrl(@Param('id') id: string, @Param('documentId') documentId: string, @Request() req: AuthenticatedRequest) {
-    return this.eventsService.getDocumentDownloadUrl(req.user.organizationId, id, documentId);
+    return this.eventsService.getDocumentDownloadUrl(req.user.organizationId, id, documentId, 'INTERNAL');
+  }
+
+  @Get(':id/documents/:documentId/participant-download-url')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.documents.participants.view')
+  participantDocumentDownloadUrl(@Param('id') id: string, @Param('documentId') documentId: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.getDocumentDownloadUrl(req.user.organizationId, id, documentId, 'PARTICIPANTS');
+  }
+
+  @Get(':id/documents/:documentId/public-download-url')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.documents.public.view')
+  publicDocumentDownloadUrl(@Param('id') id: string, @Param('documentId') documentId: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.getDocumentDownloadUrl(req.user.organizationId, id, documentId, 'PUBLIC');
   }
 
   @Post(':id/documents/:documentId/delete-record')
