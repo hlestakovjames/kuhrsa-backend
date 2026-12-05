@@ -163,7 +163,7 @@ export class ElectionsController {
   }
 
   @Post('applications/:id/review')
-  @UseGuards(PermissionsGuard)
+  @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.candidates.review')
   reviewApplication(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
     return this.elections.reviewApplication(req.user.organizationId, req.user.id, id, body.status, body.reason);
