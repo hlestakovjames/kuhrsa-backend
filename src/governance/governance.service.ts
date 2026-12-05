@@ -1347,6 +1347,19 @@ export class GovernanceService {
     const roleIds = [...new Set(dto.roleIds ?? [])];
     if (roleIds.length > 0) await this.validatePositionAssignmentRoles(organizationId, roleIds);
     return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const positionConflict = await tx.positionAssignment.findFirst({ where: {
+        organizationId, positionId: nomination.positionId, termId: nomination.termId,
+        status: { in: [PositionAssignmentStatus.PENDING, PositionAssignmentStatus.ACTIVE] },
+        startsAt: { lt: nomination.endsAt }, endsAt: { gt: nomination.startsAt },
+      } });
+      if (positionConflict) throw new ConflictException({ code: 'POSITION_ALREADY_ASSIGNED', message: 'This appointed office already has a pending or active assignment during the selected term.' });
+      const memberConflict = await tx.positionAssignment.findFirst({ where: {
+        organizationId, memberId: nomination.memberId, termId: nomination.termId,
+        status: { in: [PositionAssignmentStatus.PENDING, PositionAssignmentStatus.ACTIVE] },
+        position: { isExecutive: true },
+        startsAt: { lt: nomination.endsAt }, endsAt: { gt: nomination.startsAt },
+      } });
+      if (memberConflict) throw new ConflictException({ code: 'MEMBER_ALREADY_ASSIGNED', message: 'This nominee already has another pending or active executive assignment during the selected term.' });
       const assignment = await tx.positionAssignment.create({ data: {
         organizationId, memberId: nomination.memberId, positionId: nomination.positionId, termId: nomination.termId,
         appointmentNominationId: nomination.id, status: PositionAssignmentStatus.PENDING,
