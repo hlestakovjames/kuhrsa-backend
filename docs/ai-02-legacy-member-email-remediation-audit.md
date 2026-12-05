@@ -82,3 +82,8 @@ Do not make `Member.email` non-null until:
 - Data correction/backfill: not performed.
 - Prisma schema migration: not created or applied.
 - PR merge/deployment: not performed.
+
+
+## Additional duplicate-email safeguards
+
+The member create and update paths now reject an email already assigned to another member record. Updates also reject an email already owned by a different User account. The linked account's own email remains unchanged through ordinary member editing and must use the shared account email-change/verification flow owned by AI-01. These checks are application-level safeguards; the nullable legacy Member.email column remains unchanged pending data remediation and owner-approved schema work.
