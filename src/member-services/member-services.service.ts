@@ -29,6 +29,11 @@ export class MemberServicesService {
     if (classification === ServiceAccessClassification.LIMITED_FORMER_MEMBER) return false;
     if (classification === ServiceAccessClassification.CURRENT_MEMBER) {
       if (!memberId) return false;
+      const eligibleMember = await this.prisma.member.findFirst({
+        where: { id: memberId, status: 'ACTIVE', activationStatus: { in: ['NOT_REQUIRED', 'COMPLETED'] } },
+        select: { id: true },
+      });
+      if (!eligibleMember) return false;
       const now = new Date();
       return !!(await this.prisma.membershipPeriod.findFirst({
         where: { memberId, status: 'ACTIVE', startsAt: { lte: now }, endsAt: { gt: now } },
