@@ -37,6 +37,37 @@ const PROTECTED_GOVERNANCE_PERMISSION_CODES = new Set([
   'governance.terms.manage',
 ]);
 
+export type ElectionTallyResult = {
+  positionId: string;
+  candidates: Array<{ applicationId: string; votes: number }>;
+};
+
+export function resolveUniqueElectionWinners(results: unknown): Map<string, string> {
+  if (!Array.isArray(results) || results.length === 0) {
+    throw new ConflictException({ code: 'TALLY_RESULT_CANDIDATE_DATA_INVALID' });
+  }
+  const winners = new Map<string, string>();
+  for (const result of results as ElectionTallyResult[]) {
+    if (!result?.positionId || winners.has(result.positionId) ||
+        !Array.isArray(result.candidates) || result.candidates.length === 0 ||
+        result.candidates.some((candidate) =>
+          !candidate?.applicationId || !Number.isInteger(candidate.votes) || candidate.votes < 0,
+        )) {
+      throw new ConflictException({ code: 'TALLY_RESULT_CANDIDATE_DATA_INVALID' });
+    }
+    const highest = Math.max(...result.candidates.map((candidate) => candidate.votes));
+    const leaders = result.candidates.filter((candidate) => candidate.votes === highest);
+    if (leaders.length !== 1) {
+      throw new ConflictException({
+        code: 'TIED_POSITION_REQUIRES_DOCUMENTED_IEC_RESOLUTION',
+        positionId: result.positionId,
+      });
+    }
+    winners.set(result.positionId, leaders[0].applicationId);
+  }
+  return winners;
+}
+
 function isSafeGovernanceRolePermission(code: unknown): code is string {
   return (
     typeof code === 'string' &&
@@ -1255,25 +1286,7 @@ export class GovernanceService {
       throw new ConflictException({ code: 'HANDOFF_APPLICATIONS_MUST_BE_APPROVED_IN_THIS_CYCLE' });
     }
 
-    const tallyResults = tally.results as Array<{
-      positionId: string;
-      candidates: Array<{ applicationId: string; votes: number }>;
-    }>;
-    const uniqueWinners = new Map<string, string>();
-    for (const result of tallyResults) {
-      if (!Array.isArray(result.candidates) || result.candidates.length === 0) {
-        throw new ConflictException({ code: 'TALLY_RESULT_CANDIDATE_DATA_INVALID' });
-      }
-      const highest = Math.max(...result.candidates.map((candidate) => candidate.votes));
-      const leaders = result.candidates.filter((candidate) => candidate.votes === highest);
-      if (leaders.length !== 1) {
-        throw new ConflictException({
-          code: 'TIED_POSITION_REQUIRES_DOCUMENTED_IEC_RESOLUTION',
-          positionId: result.positionId,
-        });
-      }
-      uniqueWinners.set(result.positionId, leaders[0].applicationId);
-    }
+    const uniqueWinners = resolveUniqueElectionWinners(tally.results);
     if (uniqueWinners.size !== applicationIds.length ||
         [...uniqueWinners.values()].some((id) => !applicationIds.includes(id)) ||
         applicationIds.some((id) => ![...uniqueWinners.values()].includes(id))) {
