@@ -173,6 +173,11 @@ The system does not silently infer ballot methods, tie remedies, appointment aut
 
 IEC setup and decision endpoints are protected by the dedicated `IecAuthorityGuard` in addition to the normal permission checks. The guard explicitly rejects the protected System Owner and Super Administrator, because the shared `PermissionsGuard` intentionally gives the System Owner a general platform bypass. Decision operations still require the service-level approved-Commissioner membership checks.
 
-The permission seed removes and withholds IEC Commissioner, General Assembly approval, closure and voter-roll-freeze decision grants from the Super Administrator role. Re-running the seed therefore removes legacy decision grants as well as preventing new ones. The separate `elections.iec.setup` permission remains available for technical workspace preparation; it does not constitute the IEC or grant operational authority. Decision permissions must not be assigned to platform administrators or ordinary Administrator by default.
+The permission seed removes and withholds IEC Commissioner, General Assembly approval, closure, voter-roll-freeze, candidate-review, eligibility-management, voter-management, voting-management and result-finalization decision grants from the Super Administrator role. Re-running the seed removes legacy decision grants as well as preventing new ones. The same decision permissions are removed from the ordinary Administrator role and omitted from its default grant list. The separate `elections.iec.setup` permission remains available to Super Administrator for technical workspace preparation; it does not constitute the IEC or grant operational authority.
 
 The Secretariat and Governance controller permission decorators were aligned with the canonical permission catalogue; Member Services now has dedicated read/manage/catalogue permissions with separate read and mutation access.
+
+
+### Collective IEC internal-officer election evidence
+
+The current internal-officer endpoint accepted one actor's selected Commissioner and a free-text minutes reference. That is insufficient to represent or verify the collective election required by the Constitution. The endpoint now fails closed with `IEC_INTERNAL_ELECTION_EVIDENCE_CONTRACT_REQUIRED`, and the portal no longer offers an assignment form. It remains unavailable until the collective decision record, evidence linkage and applicable voting/quorum rules are approved and implemented. No office assignment is made by the setup creator or platform administrator.
