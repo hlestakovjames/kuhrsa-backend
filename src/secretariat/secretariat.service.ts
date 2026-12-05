@@ -7,6 +7,8 @@ import { UpdateCorrespondenceStatusDto } from './dto/update-correspondence-statu
 import { CreateLetterDraftDto } from './dto/create-letter-draft.dto';
 import { CreateNoticeDraftDto } from './dto/create-notice-draft.dto';
 import { UpdateDraftStatusDto } from './dto/update-draft-status.dto';
+import { UpdateLetterDraftDto } from './dto/update-letter-draft.dto';
+import { UpdateNoticeDraftDto } from './dto/update-notice-draft.dto';
 
 @Injectable()
 export class SecretariatService {
@@ -181,6 +183,65 @@ export class SecretariatService {
       await tx.auditLog.create({ data: {
         organizationId, actorUserId, action: 'UPDATE', entityType: 'SecretariatNoticeDraft', entityId: id,
         oldValue: { status: existing.status }, newValue: { status: updated.status },
+      } });
+      return updated;
+    });
+  }
+
+
+  async editLetterDraft(id: string, organizationId: string, actorUserId: string, dto: UpdateLetterDraftDto) {
+    const existing = await this.prisma.secretariatLetterDraft.findFirst({ where: { id, organizationId } });
+    if (!existing) throw new NotFoundException('Letter draft not found.');
+    if (![SecretariatDraftStatus.DRAFT, SecretariatDraftStatus.RETURNED].includes(existing.status)) {
+      throw new ConflictException({ code: 'LETTER_DRAFT_NOT_EDITABLE', message: 'Only draft or returned letters can be edited.' });
+    }
+    if (dto.subject === undefined && dto.recipient === undefined && dto.body === undefined) {
+      throw new ConflictException({ code: 'EMPTY_DRAFT_UPDATE', message: 'Provide at least one field to update.' });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.secretariatLetterDraft.update({
+        where: { id },
+        data: {
+          ...(dto.subject !== undefined ? { subject: dto.subject.trim() } : {}),
+          ...(dto.recipient !== undefined ? { recipient: dto.recipient.trim() || null } : {}),
+          ...(dto.body !== undefined ? { body: dto.body.trim() } : {}),
+          activities: { create: { actorUserId, action: 'DRAFT_CONTENT_EDITED', note: 'Draft content updated.', fromStatus: existing.status, toStatus: existing.status } },
+        },
+        include: { activities: { orderBy: { createdAt: 'asc' } } },
+      });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'UPDATE', entityType: 'SecretariatLetterDraft', entityId: id,
+        oldValue: { subject: existing.subject, recipient: existing.recipient },
+        newValue: { subject: updated.subject, recipient: updated.recipient, status: updated.status },
+      } });
+      return updated;
+    });
+  }
+
+  async editNoticeDraft(id: string, organizationId: string, actorUserId: string, dto: UpdateNoticeDraftDto) {
+    const existing = await this.prisma.secretariatNoticeDraft.findFirst({ where: { id, organizationId } });
+    if (!existing) throw new NotFoundException('Notice draft not found.');
+    if (![SecretariatDraftStatus.DRAFT, SecretariatDraftStatus.RETURNED].includes(existing.status)) {
+      throw new ConflictException({ code: 'NOTICE_DRAFT_NOT_EDITABLE', message: 'Only draft or returned notices can be edited.' });
+    }
+    if (dto.title === undefined && dto.body === undefined && dto.intendedAudience === undefined) {
+      throw new ConflictException({ code: 'EMPTY_DRAFT_UPDATE', message: 'Provide at least one field to update.' });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.secretariatNoticeDraft.update({
+        where: { id },
+        data: {
+          ...(dto.title !== undefined ? { title: dto.title.trim() } : {}),
+          ...(dto.body !== undefined ? { body: dto.body.trim() } : {}),
+          ...(dto.intendedAudience !== undefined ? { intendedAudience: dto.intendedAudience.trim() || null } : {}),
+          activities: { create: { actorUserId, action: 'DRAFT_CONTENT_EDITED', note: 'Draft content updated.', fromStatus: existing.status, toStatus: existing.status } },
+        },
+        include: { activities: { orderBy: { createdAt: 'asc' } } },
+      });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'UPDATE', entityType: 'SecretariatNoticeDraft', entityId: id,
+        oldValue: { title: existing.title, intendedAudience: existing.intendedAudience },
+        newValue: { title: updated.title, intendedAudience: updated.intendedAudience, status: updated.status },
       } });
       return updated;
     });
