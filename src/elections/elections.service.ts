@@ -1190,4 +1190,23 @@ export class ElectionsService {
     });
   }
 
+  async listMemberPetitionCycles(organizationId: string, actorUserId: string) {
+    const member = await this.prisma.member.findFirst({ where: { organizationId, userId: actorUserId }, select: { id: true } });
+    if (!member) return [];
+    const cycles = await this.prisma.electionCycle.findMany({
+      where: { organizationId, status: 'PETITIONS', tally: { isNot: null } },
+      include: { tally: { select: { declaredAt: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    const now = Date.now();
+    return cycles.filter((cycle) => cycle.tally &&
+      now >= cycle.tally.declaredAt.getTime() &&
+      now <= cycle.tally.declaredAt.getTime() + 48 * 60 * 60 * 1000
+    ).map((cycle) => ({
+      id: cycle.id, code: cycle.code, title: cycle.title, status: cycle.status,
+      declaredAt: cycle.tally!.declaredAt,
+      petitionDeadline: new Date(cycle.tally!.declaredAt.getTime() + 48 * 60 * 60 * 1000),
+    }));
+  }
+
 }
