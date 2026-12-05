@@ -192,6 +192,7 @@ export class ElectionsService {
     }
     const target = commission.commissioners.find((c) => c.id === commissionerId && c.status === ElectoralCommissionerStatus.APPROVED);
     if (!target) throw new NotFoundException('Approved Commissioner not found.');
+    if (target.office && target.office !== office) throw new ConflictException({ code: 'IEC_INTERNAL_OFFICER_ALREADY_ELECTED' });
     return this.prisma.$transaction(async (tx) => {
       await tx.electoralCommissioner.updateMany({ where: { commissionId, office }, data: { office: null, officeElectedAt: null } });
       const updated = await tx.electoralCommissioner.update({
