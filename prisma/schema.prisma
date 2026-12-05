@@ -1085,6 +1085,7 @@ model ElectionCycle {
   commission ElectoralCommission?
   applications ElectionApplication[]
   voterRollSnapshot ElectionVoterRollSnapshot?
+  tally ElectionTally?
 
   @@unique([organizationId, code])
   @@index([organizationId, status])
@@ -1223,6 +1224,7 @@ model ElectionTally {
   declaredBy String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  electionCycle ElectionCycle @relation(fields: [electionCycleId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, declaredAt])
 }
