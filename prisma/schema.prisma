@@ -1244,6 +1244,7 @@ model ElectionPetition {
   recordedBy String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  conflicts ElectionPetitionConflict[]
 
   @@index([organizationId, electionCycleId, status])
   @@index([filerMemberId, createdAt])
@@ -1258,6 +1259,7 @@ model ElectionPetitionConflict {
   reason String?
   declaredAt DateTime @default(now())
   declaredBy String
+  petition ElectionPetition @relation(fields: [petitionId], references: [id], onDelete: Cascade)
 
   @@unique([petitionId, commissionerId])
   @@index([organizationId, petitionId])
