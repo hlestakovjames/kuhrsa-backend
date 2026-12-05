@@ -61,6 +61,21 @@ The system must support:
 
 The IEC's internal Vice Chairperson is an officer of the Commission; it does not create a second Vice Chairperson office in the elected Executive Board. IEC permissions must be scoped to the approved commission and electoral cycle and cease on constitutional closure.
 
+### IEC creation and constitutional constitution are separate actions
+
+An authorized platform actor (Super Admin or another actor explicitly granted the IEC-setup permission) may create an IEC workspace/record for a defined upcoming electoral cycle. This is a technical setup action only; it does not appoint Commissioners, constitute the IEC under the Constitution, grant electoral authority, or permit the creator to select its internal officers.
+
+The setup workflow must preserve the constitutional sequence:
+1. Create the electoral-cycle IEC workspace in a non-operational `SETUP` state.
+2. Record that the Executive Board has issued the invitation for applications/nominations; the system may support the recordkeeping but does not transfer the invitation authority to the creator.
+3. Record seven proposed Commissioner nominations/applications and their supporting approval evidence.
+4. Record General Assembly approval of the seven Commissioners. The IEC must not become operational and Commissioners must not receive IEC operational permissions before this approval is recorded.
+5. After approval, mark the IEC constituted/active and enable its cycle-scoped operational permissions.
+6. Record the Commissioners' internal election of IEC Chairperson, Vice Chairperson and Secretary; these offices are not assigned by the platform creator or Executive Board.
+7. Close the IEC only after the constitutional closure conditions are satisfied: final results, resolution of petitions/disputes and submission of the final report to the General Assembly.
+
+The creator may retain technical access to the workspace according to assigned system permissions, but creation grants no IEC decision-making authority. The system must record creator, timestamps, organization, electoral cycle, state transitions, approval evidence and actors responsible for each constitutional action. A Super Admin or setup actor must not bypass the General Assembly approval gate or grant themselves IEC operational authority by creating the record.
+
 ## 6. Electoral control and authority boundaries
 
 The Constitution's allocation of authority must be reflected in both the operating model and application permissions. **The IEC is the independent operational controller of the election process for its electoral cycle.** The system must not place election administration under the ordinary Executive Board, an individual executive officer, a general system administrator or the Project Owner acting outside constitutional authority.
