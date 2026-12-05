@@ -1,83 +1,73 @@
 # AI-02 Governance & Leadership — Position Classification Decision Register
 
-**Status:** Updated from the Project Owner's latest clarification and the Revised KUHRSA Constitution, 2026. This is a policy register; no runtime policy changes are included.
+**Status:** Updated to reflect the Project Owner's latest confirmed executive-position classification. This register supersedes the earlier ten-elective-office working classification.
 
-## 1. Source of authority and interpretation
+## 1. Confirmed Executive Board positions
 
-The Project Owner has clarified that **Vice Chairperson is the only vice position**. There are no Deputy Secretary General, Deputy Treasurer, Deputy Publicity Secretary, Deputy Organizing Secretary, or other deputy/vice offices. Such offices must not appear in the KUHRSA position register, election vacancies, seed data or governance administration UI.
+The Project Owner has confirmed eleven Executive Board positions, classified as follows.
 
-The Revised KUHRSA Constitution, 2026 is the governing source for the approved offices and electoral structure. The Project Owner has additionally directed that **Organizing Secretary** be included among the elected offices.
+### Elective — seven offices
 
-Where the Constitution does not expressly define the selection route or appointing authority for a non-elective office, the system must not invent that authority. The `isExecutive` flag remains independent from selection method. An executive title does not automatically make a role elective.
-
-## 2. Elective positions
-
-Article IX, section 9.3 of the Constitution lists the elective offices. The Chairperson and Vice Chairperson are a joint ticket under sections 8.5 and 9.9. The Project Owner's clarification adds Organizing Secretary to this list.
-
-| Position code / constitutional title | Selection method | Basis |
+| Position code | Official title | Selection method |
 |---|---|---|
-| CHAIRPERSON — Chairperson | ELECTIVE | Constitution, Article IX 9.3 |
-| VICE_CHAIRPERSON — Vice Chairperson | ELECTIVE (joint ticket with Chairperson) | Constitution, Articles VIII 8.5 and IX 9.9 |
-| SECRETARY_GENERAL — Secretary General | ELECTIVE | Constitution, Article IX 9.3 |
-| TREASURER / FINANCE_DIRECTOR — Treasurer / Finance Director | ELECTIVE | Constitution, Article IX 9.3; align existing title/code during implementation |
-| PUBLICITY_SECRETARY / PUBLIC_RELATIONS_OFFICER — Public Relations Officer | ELECTIVE | Constitution, Article IX 9.3; align existing title/code during implementation |
-| LEGAL_AFFAIRS_OFFICER — Legal Affairs Secretary | ELECTIVE | Constitution, Article IX 9.3; align existing title/code during implementation |
-| ACADEMIC_AND_RESEARCH_DIRECTOR — Academic and Research Director | ELECTIVE | Constitution, Article IX 9.3 |
-| MEMBERSHIP_AND_WELFARE_DIRECTOR — Membership and Welfare Director | ELECTIVE | Constitution, Article IX 9.3 |
-| SPORTS_CULTURE_AND_TALENT_DIRECTOR — Sports, Culture and Talent Director | ELECTIVE | Constitution, Article IX 9.3 |
-| ORGANIZING_SECRETARY — Organizing Secretary | ELECTIVE | Explicit Project Owner clarification |
+| CHAIRPERSON | Chairperson | ELECTIVE — joint ticket |
+| VICE_CHAIRPERSON | Vice Chairperson | ELECTIVE — joint ticket |
+| SECRETARY_GENERAL | Secretary General | ELECTIVE |
+| TREASURER | Finance Director | ELECTIVE |
+| PUBLICITY_SECRETARY | Public Relations Officer | ELECTIVE |
+| LEGAL_AFFAIRS_OFFICER | Legal Affairs Secretary | ELECTIVE |
+| MEMBERSHIP_WELFARE_DIRECTOR | Membership and Welfare Director | ELECTIVE |
 
-**Important:** Article IX 9.9 requires Chairperson and Vice Chairperson to be contested and elected together as one joint ticket. The election model must represent that relationship rather than treating the two offices as independent ballots.
+Chairperson and Vice Chairperson remain a single joint ticket. They are two offices but one combined candidature/ticket and are not separate ballots or independent applications. The Chairperson application must include the proposed Vice Chairperson running mate, and the election-to-governance handoff creates both pending assignments from the same winning application.
 
-## 3. Non-elective positions
+### Appointed — four offices
 
-The following existing non-deputy position is not included in the Constitution's Article IX list of elective offices and must not be enabled for election by default:
-
-| Existing position code | Existing position | Selection classification |
+| Position code | Official title | Selection method |
 |---|---|---|
-| ICT_MANAGER | ICT Manager | NON_ELECTIVE — appointment route/authority not inferred |
+| LEGAL_REPRESENTATIVE_YEAR_1 | Legal Representative Year 1 | APPOINTED |
+| LEGAL_REPRESENTATIVE_YEAR_2 | Legal Representative Year 2 | APPOINTED |
+| LEGAL_REPRESENTATIVE_YEAR_3 | Legal Representative Year 3 | APPOINTED |
+| LEGAL_REPRESENTATIVE_YEAR_4 | Legal Representative Year 4 | APPOINTED |
 
-No deputy positions are recognized in this register. Any additional office established by the General Assembly under Article VII 7.2(j) must be explicitly approved and classified before it is added to the system; it must not be assumed to exist.
+These four offices must not appear as election vacancies or candidate-application options. The appointment authority, nomination/selection procedure, eligibility criteria, approval/ratification requirements and term details have not yet been confirmed. The system must not infer or automate those rules. They require a separate authorized governance decision before an appointment workflow is implemented.
 
-## 4. Independent Electoral Commission (IEC)
+## 2. Superseded working classifications and legacy records
 
-Article X establishes the **Independent Electoral Commission** as an independent constitutional organ. It is constituted for an electoral cycle; it is not a permanent Executive Board committee.
+The previous working list treated Academic and Research Director, Sports, Culture and Talent Director, and Organizing Secretary as elective. The Project Owner's latest confirmation supersedes that working classification: those positions are not part of the confirmed eleven-office list and must not be offered as election vacancies.
 
-The system must support the following constitutional structure:
+Existing records for Academic and Research Director, Sports, Culture and Talent Director, Organizing Secretary and ICT Manager must not be deleted. Their selection classification is set to UNCLASSIFIED pending an explicit governance decision. Historical assignments remain intact.
 
-- Seven Commissioners.
-- Commissioners elect a Chairperson, Vice Chairperson and Secretary from among themselves.
-- The Executive Board invites applications or nominations.
-- The General Assembly approves the Commissioners.
-- Commissioners assume office upon approval.
-- The Commission serves for the electoral cycle and ceases to exist after final results are declared, petitions/disputes are determined and its final report is submitted to the General Assembly.
-- The Commission independently manages nominations, candidate vetting and registration, electoral timelines, campaign supervision, voting, tallying, results, petitions and electoral regulations.
-- Commissioner impartiality and conflict-of-interest disclosure/recusal must be enforced.
+Existing position codes TREASURER, PUBLICITY_SECRETARY and LEGAL_AFFAIRS_OFFICER are retained for compatibility with historical assignments and are displayed using the newly confirmed titles Finance Director, Public Relations Officer and Legal Affairs Secretary. Do not create duplicate positions merely to change a display title.
 
-The platform should model each IEC as a separate, time-bounded commission instance linked to its electoral cycle, with its own seven-member roster, internally selected officers, approval record, permissions, activities and closure report. It must not grant permanent election powers to ordinary Executive Board members.
+No Deputy or additional Vice positions are recognized. Vice Chairperson is the only vice office. Legacy deputy records, if present, must be retired/inactivated while preserving their historical assignments.
 
-## 5. Implementation contract
+## 3. Independent Electoral Commission (IEC)
 
-- Keep selection method separate from `isExecutive`.
-- Only positions classified ELECTIVE may be included in an election.
-- Non-elective positions must not appear as election vacancies.
-- No deputy positions may be seeded, displayed, assigned or offered as vacancies.
-- Do not infer appointment authority, eligibility rules or ratification procedures for non-elective offices where the Constitution does not specify them.
-- Chairperson/Vice Chairperson must be represented as a joint ticket.
-- IEC membership and officer selection must follow Article X; the General Assembly approval record is required before commissioners receive active IEC permissions.
-- IEC access must be scoped to its electoral cycle and revoked/closed after constitutional completion.
-- Preserve classification provenance, approving authority and effective dates on changes.
-- Any new office established under Article VII 7.2(j) requires an explicit selection classification before use.
-- No database migration, seed reclassification, runtime permission grant or election activation is included in this documentation update.
+The IEC remains an independent constitutional organ, constituted for an electoral cycle. It is not a permanent Executive Board committee.
 
-## 6. Constitution-driven election requirements to carry into Elections design
+- Seven Commissioners are proposed for each cycle.
+- The Executive Board invitation/nomination process and General Assembly approval evidence are recorded.
+- The Commission becomes operational only after General Assembly approval.
+- Commissioners elect their own internal Chairperson, Vice Chairperson and Secretary.
+- IEC decision permissions are cycle-scoped and must not be inherited from Super Admin or ordinary administrator access.
+- Commissioner impartiality, conflict declarations and recusals remain mandatory.
+- The Commission's tenure and closure follow the Constitution and the cycle's final results, petition/dispute and final-report requirements.
 
-- Elections are held during the period approved by the University (Article IX 9.4).
-- Candidate nomination and vetting are administered by the IEC.
-- Chairperson/Vice Chairperson are a joint ticket.
-- Voting is by secret ballot; physical, electronic or another lawful method may be used subject to IEC and University approval (Article IX 9.13).
-- Each eligible member has one vote per elective office or ticket.
-- Election petitions are filed within 48 hours after results declaration and determined within seven days (Article IX 9.18).
-- Final assumption of office follows final results, expiry/resolution of petitions and the prescribed oath (Article IX 9.20).
+## 4. Implementation contract
 
-The Project Owner has clarified that **Ordinary Members means Students** in KUHRSA. Therefore, the Constitution's Article IX 9.2 reference to duly registered Ordinary Members aligns with the approved Student-only voter eligibility policy. The system must map Ordinary Member voter eligibility to the Students membership category; Alumni and Lecturers do not become eligible voters by virtue of their separate membership categories. Student four-year entitlement and other applicable constitutional qualifications remain subject to server-side verification.
+- Only the seven offices in the Elective table may be offered by the Elections module.
+- The Chairperson/Vice Chairperson ticket remains joint.
+- The four Legal Representative offices are APPOINTED and must not be election vacancies.
+- PositionSelectionMethod distinguishes ELECTIVE, APPOINTED, NON_ELECTIVE and UNCLASSIFIED.
+- isExecutive remains separate from selection method.
+- No appointment authority, eligibility, approval route or term is inferred for the four appointed positions.
+- Existing position rows and historical assignments are preserved; title aliases are reconciled in place.
+- Any additional office requires explicit Project Owner/General Assembly authorization and a documented selection method before it is enabled.
+
+## 5. Elections safeguards retained
+
+- Ordinary Members means Students under the Project Owner's clarification; only eligible Students may vote or contest elective Executive Board positions.
+- Chairperson and Vice Chairperson are voted as one joint ticket.
+- Secret ballot and physical/electronic method approvals remain subject to IEC and University authorization.
+- Petitions, final-results declaration, oath, assumption of office and governance handoff remain separate evidence-backed stages.
+- Super Admin may have technical workspace access but has no inherent IEC decision authority.
