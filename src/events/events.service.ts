@@ -18,7 +18,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CheckInDto, CreateEventDto, CreateVenueDto, UpdateEventDto } from './dto/event.dto';
 import { CreateEventTaskDto, UpdateEventTaskDto, CreateEventLogisticsDto, UpdateEventLogisticsDto, CreateEventDocumentDto, IssueCertificateDto } from './dto/event-operations.dto';
-import { randomUUID } from 'crypto';
+import { randomUUID, createHmac, timingSafeEqual } from 'crypto';
+import { QrCheckInDto } from './dto/qr-check-in.dto';
 
 @Injectable()
 export class EventsService implements OnModuleInit, OnModuleDestroy {
@@ -425,7 +426,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async checkIn(organizationId: string, actorUserId: string, eventId: string, dto: CheckInDto) {
+  async checkIn(organizationId: string, actorUserId: string, eventId: string, dto: CheckInDto, method: AttendanceMethod = AttendanceMethod.MANUAL) {
     return this.prisma.$transaction(async (tx) => {
       // Serialize check-ins for the same event before validating and writing attendance.
       await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Event" WHERE "id" = ${eventId} AND "organizationId" = ${organizationId} FOR UPDATE`;
@@ -457,7 +458,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
           memberId: dto.memberId,
           registrationId: registration.id,
           checkedInBy: actorUserId,
-          method: AttendanceMethod.MANUAL,
+          method,
           notes: dto.notes?.trim() || null,
         },
         include: {
@@ -482,6 +483,42 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       });
       return attendance;
     }, { isolationLevel: 'Serializable' });
+  }
+
+  private qrSecret() {
+    const secret = process.env.EVENT_QR_SECRET?.trim();
+    if (!secret || secret.length < 32) throw new BadRequestException('Event QR signing is not configured with a sufficiently strong secret.');
+    return secret;
+  }
+
+  async issueQrToken(organizationId: string, memberId: string, eventId: string) {
+    const registration = await this.prisma.eventRegistration.findFirst({
+      where: { organizationId, eventId, memberId, status: EventRegistrationStatus.REGISTERED },
+      include: { event: { select: { id: true, title: true, status: true, startsAt: true, endsAt: true } }, attendance: true },
+    });
+    if (!registration) throw new NotFoundException('Active event registration not found.');
+    if (registration.event.status !== EventStatus.PUBLISHED) throw new BadRequestException('QR credentials are available only for published events.');
+    if (registration.attendance) throw new ConflictException('Attendance has already been recorded.');
+    const expiresAt = Math.min(Date.now() + 2 * 60 * 1000, registration.event.startsAt.getTime() + 60 * 60 * 1000);
+    const payload = Buffer.from(JSON.stringify({ registrationId: registration.id, eventId, memberId, organizationId, exp: expiresAt })).toString('base64url');
+    const signature = createHmac('sha256', this.qrSecret()).update(payload).digest('base64url');
+    return { token: payload + '.' + signature, expiresAt: new Date(expiresAt).toISOString(), eventTitle: registration.event.title };
+  }
+
+  async checkInWithQr(organizationId: string, actorUserId: string, eventId: string, dto: QrCheckInDto) {
+    const [payload, signature] = dto.token.split('.');
+    if (!payload || !signature || dto.token.split('.').length !== 2) throw new BadRequestException('Invalid event QR credential.');
+    const expected = createHmac('sha256', this.qrSecret()).update(payload).digest();
+    let received: Buffer;
+    try { received = Buffer.from(signature, 'base64url'); } catch { throw new BadRequestException('Invalid event QR credential.'); }
+    if (received.length !== expected.length || !timingSafeEqual(received, expected)) throw new BadRequestException('Invalid event QR credential signature.');
+    let claims: { registrationId: string; eventId: string; memberId: string; organizationId: string; exp: number };
+    try { claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')); } catch { throw new BadRequestException('Invalid event QR credential payload.'); }
+    if (claims.organizationId !== organizationId || claims.eventId !== eventId || !claims.registrationId || !claims.memberId) throw new BadRequestException('This QR credential does not belong to the selected event.');
+    if (!Number.isFinite(claims.exp) || claims.exp < Date.now()) throw new BadRequestException('This event QR credential has expired. Ask the member to refresh it.');
+    const registration = await this.prisma.eventRegistration.findFirst({ where: { id: claims.registrationId, organizationId, eventId, memberId: claims.memberId, status: EventRegistrationStatus.REGISTERED } });
+    if (!registration) throw new BadRequestException('The QR credential no longer matches an active registration.');
+    return this.checkIn(organizationId, actorUserId, eventId, { memberId: claims.memberId, notes: 'Verified event QR credential.' }, AttendanceMethod.QR);
   }
 
   async findAttendance(organizationId: string, eventId: string) {
