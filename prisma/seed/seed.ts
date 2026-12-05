@@ -557,6 +557,7 @@ async function main() {
     'elections.iec.commissioner',
     'elections.iec.approval.record',
     'elections.iec.close',
+    ...[...permissionRecords.keys()].filter((code) => code.startsWith('elections.iec.')),
   ];
 
   await prisma.rolePermission.deleteMany({
