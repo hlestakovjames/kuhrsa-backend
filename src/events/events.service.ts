@@ -721,6 +721,18 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     return updated;
   }
 
+
+  async findMyCertificates(organizationId: string, memberId: string) {
+    return this.prisma.eventCertificate.findMany({
+      where: { organizationId, memberId },
+      select: {
+        id: true, recipientName: true, certificateCode: true, issuedAt: true, revokedAt: true, revokedReason: true,
+        event: { select: { title: true, kind: true, startsAt: true, endsAt: true } },
+      },
+      orderBy: { issuedAt: 'desc' },
+    });
+  }
+
   async verifyCertificate(code: string) {
     const certificate = await this.prisma.eventCertificate.findUnique({ where: { certificateCode: code }, include: { event: { select: { title: true, startsAt: true, endsAt: true } } } });
     if (!certificate) throw new NotFoundException('Certificate not found.');
