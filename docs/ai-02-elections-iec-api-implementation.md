@@ -21,8 +21,8 @@ Status: implementation branch; review required. No migration is applied to a liv
 3. Exactly seven proposed Commissioner names are recorded. Optional KUHRSA member numbers are resolved within the same organization.
 4. Setup actor submits the workspace for GA approval. IEC status becomes AWAITING_GA_APPROVAL.
 5. A different, explicitly authorized GA actor records resolution reference/date. Super Administrator and System Owner acting only in those capacities are rejected. IEC status becomes ACTIVE and the seven nominations become APPROVED.
-6. Approved Commissioners elect their own internal officers. The acting user must be linked to one of the approved Commissioner member records. One Commissioner cannot hold multiple internal offices.
-7. An approved Commissioner may open nominations only with University election-period approval evidence and a valid nomination window.
+6. Approved Commissioners elect their own internal officers. The acting user must be linked to one of the approved Commissioner member records; each office requires a Commission meeting/resolution reference; one Commissioner cannot hold multiple internal offices.
+7. An approved Commissioner may open nominations only after all three internal offices are recorded, with University election-period approval evidence and a valid nomination window.
 
 ## Member application workflow
 - Member endpoints require an authenticated linked member account.
@@ -58,6 +58,7 @@ Status: implementation branch; review required. No migration is applied to a liv
 - `POST /elections/cycles/:id/applications`
 
 ### Membership-owned eligibility evidence
+- `GET /members/student-entitlement/lookup?memberNumber=...` — requires `membership.members.view`; returns a limited Student entitlement record.
 - `POST /members/:id/student-entitlement` — requires `membership.verification.verify`; accepts UNVERIFIED, VERIFIED or LIMIT_REACHED; evidence reference required for VERIFIED/LIMIT_REACHED.
 
 ## Permission registration for AI-01
