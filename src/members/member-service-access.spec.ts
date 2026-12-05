@@ -159,4 +159,42 @@ describe('evaluateMemberServiceAccess', () => {
     expect(decision.reasonCodes).toContain('ORGANIZATION_MISMATCH');
   });
 
+
+  it('does not infer lapse from an ACTIVE member with no current active period', () => {
+    const decision = evaluate(formerMember({ status: 'ACTIVE' }));
+    expect(decision.reasonCodes).toContain('MEMBERSHIP_NOT_LAPSED');
+  });
+
+  it('does not grant former-member access while a future period is pending', () => {
+    const decision = evaluate(formerMember({
+      membershipPeriods: [
+        ...formerMember().membershipPeriods,
+        {
+          status: 'PENDING',
+          startsAt: new Date('2027-01-01T00:00:00.000Z'),
+          endsAt: new Date('2028-01-01T00:00:00.000Z'),
+        },
+      ],
+    }));
+    expect(decision.reasonCodes).toContain('FUTURE_MEMBERSHIP_PERIOD_EXISTS');
+  });
+
+  it('fails closed when historical membership periods overlap', () => {
+    const decision = evaluate(formerMember({
+      membershipPeriods: [
+        {
+          status: 'EXPIRED',
+          startsAt: new Date('2025-09-01T00:00:00.000Z'),
+          endsAt: new Date('2026-06-01T00:00:00.000Z'),
+        },
+        {
+          status: 'EXPIRED',
+          startsAt: new Date('2026-05-01T00:00:00.000Z'),
+          endsAt: new Date('2026-10-01T00:00:00.000Z'),
+        },
+      ],
+    }));
+    expect(decision.reasonCodes).toContain('SOURCE_DATA_INCONSISTENT');
+  });
+
 });
