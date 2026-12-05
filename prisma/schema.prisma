@@ -709,6 +709,7 @@ model EventAttendance {
   member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
   registration EventRegistration @relation(fields: [registrationId, eventId, memberId], references: [id, eventId, memberId], onDelete: Cascade)
 
+  @@unique([registrationId, eventId, memberId])
   @@index([organizationId, checkedInAt])
   @@index([eventId, memberId])
 }
