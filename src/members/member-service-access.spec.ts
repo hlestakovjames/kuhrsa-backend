@@ -139,4 +139,24 @@ describe('evaluateMemberServiceAccess', () => {
     });
     expect(decision.reasonCodes).toContain('INVALID_ACCESS_CONFIGURATION');
   });
+
+  it('uses the shared active-membership evaluator for current-member services', () => {
+    const currentMember = formerMember({
+      status: 'ACTIVE',
+      membershipPeriods: [{
+        status: 'ACTIVE',
+        startsAt: new Date('2026-09-01T00:00:00.000Z'),
+        endsAt: new Date('2027-09-01T00:00:00.000Z'),
+      }],
+    });
+    const decision = evaluate(currentMember, { accessRule: 'CURRENT_MEMBER' });
+    expect(decision.eligible).toBe(true);
+    expect(decision.reasonCodes).toContain('ACCESS_GRANTED_CURRENT_MEMBER');
+  });
+
+  it('rejects a member snapshot from another organization', () => {
+    const decision = evaluate(formerMember({ organizationId: 'org-2' }));
+    expect(decision.reasonCodes).toContain('ORGANIZATION_MISMATCH');
+  });
+
 });
