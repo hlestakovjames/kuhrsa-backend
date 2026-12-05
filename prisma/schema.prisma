@@ -215,6 +215,27 @@ enum FinancialPeriodStatus {
   LOCKED
 }
 
+enum ServiceAccessClassification {
+  PUBLIC
+  ACCOUNT_SUPPORT
+  LIMITED_FORMER_MEMBER
+  CURRENT_MEMBER
+  STAFF_ONLY
+}
+
+enum MemberServiceRequestStatus {
+  SUBMITTED
+  RECEIVED
+  IN_REVIEW
+  IN_PROGRESS
+  WAITING_FOR_MEMBER
+  WAITING_FOR_EXTERNAL_PARTY
+  RESOLVED
+  REJECTED
+  WITHDRAWN
+  CLOSED
+}
+
 model Organization {
   id        String   @id @default(uuid())
   name      String
@@ -240,6 +261,8 @@ model Organization {
   paymentConfigurations PaymentConfiguration[]
   receipts              Receipt[]
   financialPeriods      FinancialPeriod[]
+  memberServiceDefinitions MemberServiceDefinition[]
+  memberServiceRequests MemberServiceRequest[]
 
   @@index([name])
 }
@@ -325,6 +348,7 @@ model Member {
   memberCharges       MemberCharge[]
   payments            Payment[]
   receipts            Receipt[]
+  serviceRequests     MemberServiceRequest[]
 
   @@index([organizationId])
   @@index([status])
@@ -967,4 +991,69 @@ model FinancialPeriod {
   @@index([organizationId])
   @@index([status])
   @@index([startsAt, endsAt])
+}
+
+
+model MemberServiceDefinition {
+  id             String @id @default(uuid())
+  organizationId String
+  code           String
+  title          String
+  description    String
+  category       String
+  accessClassification ServiceAccessClassification
+  enabled        Boolean @default(true)
+  sortOrder      Int @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requests MemberServiceRequest[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, enabled, sortOrder])
+  @@index([accessClassification])
+}
+
+model MemberServiceRequest {
+  id             String @id @default(uuid())
+  organizationId String
+  memberId       String
+  serviceDefinitionId String
+  reference      String
+  idempotencyKey String
+  subject        String
+  description    String
+  status         MemberServiceRequestStatus @default(SUBMITTED)
+  latestMemberVisibleResponse String?
+  submittedAt    DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  serviceDefinition MemberServiceDefinition @relation(fields: [serviceDefinitionId], references: [id], onDelete: Restrict)
+  activities MemberServiceRequestActivity[]
+
+  @@unique([organizationId, reference])
+  @@unique([memberId, idempotencyKey])
+  @@index([organizationId, status, submittedAt])
+  @@index([memberId, submittedAt])
+  @@index([serviceDefinitionId])
+}
+
+model MemberServiceRequestActivity {
+  id String @id @default(uuid())
+  requestId String
+  actorUserId String?
+  message String
+  isMemberVisible Boolean @default(false)
+  fromStatus MemberServiceRequestStatus?
+  toStatus MemberServiceRequestStatus?
+  createdAt DateTime @default(now())
+
+  request MemberServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, createdAt])
+  @@index([actorUserId])
 }
