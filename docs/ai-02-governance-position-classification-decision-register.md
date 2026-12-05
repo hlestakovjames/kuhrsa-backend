@@ -80,4 +80,4 @@ The platform should model each IEC as a separate, time-bounded commission instan
 - Election petitions are filed within 48 hours after results declaration and determined within seven days (Article IX 9.18).
 - Final assumption of office follows final results, expiry/resolution of petitions and the prescribed oath (Article IX 9.20).
 
-Candidate and voter eligibility must continue to be evaluated against the approved membership policy and applicable constitutional provisions. Where those sources differ, the system must record the conflict for owner/constitutional resolution rather than silently choosing a rule.
+The Project Owner has clarified that **Ordinary Members means Students** in KUHRSA. Therefore, the Constitution's Article IX 9.2 reference to duly registered Ordinary Members aligns with the approved Student-only voter eligibility policy. The system must map Ordinary Member voter eligibility to the Students membership category; Alumni and Lecturers do not become eligible voters by virtue of their separate membership categories. Student four-year entitlement and other applicable constitutional qualifications remain subject to server-side verification.
