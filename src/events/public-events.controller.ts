@@ -25,6 +25,11 @@ export class PublicEventsController {
     return this.eventsService.listPublicDocuments(slug);
   }
 
+  @Get(':slug/documents/:documentId/download-url')
+  documentDownloadUrl(@Param('slug') slug: string, @Param('documentId') documentId: string) {
+    return this.eventsService.getPublicDocumentDownloadUrl(slug, documentId);
+  }
+
   @Get(':slug')
   detail(@Param('slug') slug: string) {
     return this.eventsService.findPublicEvent(slug);
