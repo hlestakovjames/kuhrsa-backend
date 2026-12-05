@@ -946,12 +946,13 @@ export class ElectionsService {
       submittedPositions.add(result.positionId);
       let votesTotal = 0;
       const candidates = result.candidates.map((candidate) => {
-        if (!Number.isInteger(candidate.votes) || candidate.votes < 0 ||
+        if (!Number.isSafeInteger(candidate.votes) || candidate.votes < 0 ||
             submittedApplicationIds.has(candidate.applicationId)) throw new ConflictException({ code: 'INVALID_TALLY_CANDIDATE_VOTES' });
         const application = approved.find((item) => item.id === candidate.applicationId && item.positionId === result.positionId);
         if (!application) throw new ConflictException({ code: 'TALLY_CANDIDATE_NOT_APPROVED_FOR_POSITION' });
         submittedApplicationIds.add(candidate.applicationId);
         votesTotal += candidate.votes;
+        if (!Number.isSafeInteger(votesTotal)) throw new ConflictException({ code: 'TALLY_VOTE_TOTAL_OUT_OF_RANGE' });
         return { applicationId: candidate.applicationId, votes: candidate.votes };
       });
       const expected = approved.filter((item) => item.positionId === result.positionId).map((item) => item.id).sort();
@@ -961,7 +962,7 @@ export class ElectionsService {
       }
       const validVotes = result.validVotes ?? votesTotal;
       const invalidVotes = result.invalidVotes ?? 0;
-      if (!Number.isInteger(validVotes) || !Number.isInteger(invalidVotes) || validVotes < votesTotal ||
+      if (!Number.isSafeInteger(validVotes) || !Number.isSafeInteger(invalidVotes) || validVotes !== votesTotal ||
           invalidVotes < 0 || validVotes + invalidVotes > snapshot.eligibleCount) {
         throw new ConflictException({ code: 'TALLY_TOTALS_EXCEED_VOTER_ROLL_OR_ARE_INVALID' });
       }
