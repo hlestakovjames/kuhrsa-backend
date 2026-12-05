@@ -145,3 +145,15 @@ These are not silently inferred from the portal mock. They require the remaining
 - GET /elections/member/petition-cycles lists only cycles whose 48-hour petition window is currently open.
 - POST /elections/cycles/:id/petitions files a petition. Backend checks the authenticated member against the frozen voter roll and approved candidate applications; the client cannot assert candidate/voter status.
 - Read-only petition access (elections.petitions.view) is deliberately separate from IEC decision authority. Super Administrator oversight does not grant conflict declaration, petition determination or final-results powers.
+
+
+## Governance & Leadership handoff after assumption
+- ElectionCycle now stores the final-results Commission resolution reference. PositionAssignment can retain a source ElectionApplication reference, preserving traceability from an office-bearer assignment back to the election application that produced it.
+- POST /governance/assignments/from-election is protected by the existing governance.assignments.create permission. It accepts an election cycle, an existing leadership term, explicit assignment start/end dates and the application IDs proposed as winners.
+- The backend accepts only cycles in ASSUMED state with final-results resolution, oath evidence and assumption evidence recorded.
+- The supplied application IDs must exactly match the unique highest-vote candidate for every position in the recorded tally. A tie blocks handoff and requires an IEC resolution before proceeding.
+- The Chairperson application is treated as a joint ticket: the approved running mate receives the Vice Chairperson assignment using the configured VICE_CHAIRPERSON position. No other deputy positions are created.
+- The term and assignment dates are explicitly supplied by the authorized governance actor. The backend checks that dates fit inside the selected term; it does not invent term dates or appointment authority.
+- The handoff creates PENDING PositionAssignment records only. Existing governance.assignments.activate and active-term/date checks remain a separate authorization and workflow. No role is auto-granted as a side effect.
+- Every created assignment stores sourceElectionApplicationId and an audit record with the election cycle, resolution and assumption evidence references.
+- This is a controlled transition into the existing Governance assignment register, not an automatic appointment or role activation.
