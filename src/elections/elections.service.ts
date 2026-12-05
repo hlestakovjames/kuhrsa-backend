@@ -918,4 +918,236 @@ export class ElectionsService {
     });
   }
 
+
+  async recordTally(organizationId: string, actorUserId: string, cycleId: string, input: {
+    evidenceReference: string; iecResolutionReference: string;
+    results: Array<{ positionId: string; candidates: Array<{ applicationId: string; votes: number }>; validVotes?: number; invalidVotes?: number }>;
+  }) {
+    const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId } });
+    if (!cycle) throw new NotFoundException('Election cycle not found.');
+    if (cycle.status !== 'TALLY_PENDING') throw new ConflictException({ code: 'ELECTION_NOT_READY_FOR_TALLY' });
+    await this.assertActiveCommissioner(organizationId, actorUserId, cycleId);
+    if (!input.evidenceReference?.trim() || !input.iecResolutionReference?.trim() ||
+        !Array.isArray(input.results) || input.results.length === 0) {
+      throw new ConflictException({ code: 'TALLY_EVIDENCE_AND_RESULTS_REQUIRED' });
+    }
+    const snapshot = await this.prisma.electionVoterRollSnapshot.findUnique({
+      where: { electionCycleId: cycleId }, select: { eligibleCount: true },
+    });
+    if (!snapshot) throw new ConflictException({ code: 'APPROVED_VOTER_ROLL_REQUIRED' });
+    const approved = await this.prisma.electionApplication.findMany({
+      where: { organizationId, electionCycleId: cycleId, status: 'APPROVED' },
+      select: { id: true, positionId: true },
+    });
+    const submittedApplicationIds = new Set<string>();
+    const submittedPositions = new Set<string>();
+    const normalizedResults = input.results.map((result) => {
+      if (!result.positionId || !Array.isArray(result.candidates) || result.candidates.length === 0 ||
+          submittedPositions.has(result.positionId)) throw new ConflictException({ code: 'INVALID_TALLY_POSITION_RESULTS' });
+      submittedPositions.add(result.positionId);
+      let votesTotal = 0;
+      const candidates = result.candidates.map((candidate) => {
+        if (!Number.isInteger(candidate.votes) || candidate.votes < 0 ||
+            submittedApplicationIds.has(candidate.applicationId)) throw new ConflictException({ code: 'INVALID_TALLY_CANDIDATE_VOTES' });
+        const application = approved.find((item) => item.id === candidate.applicationId && item.positionId === result.positionId);
+        if (!application) throw new ConflictException({ code: 'TALLY_CANDIDATE_NOT_APPROVED_FOR_POSITION' });
+        submittedApplicationIds.add(candidate.applicationId);
+        votesTotal += candidate.votes;
+        return { applicationId: candidate.applicationId, votes: candidate.votes };
+      });
+      const expected = approved.filter((item) => item.positionId === result.positionId).map((item) => item.id).sort();
+      const supplied = candidates.map((item) => item.applicationId).sort();
+      if (expected.length !== supplied.length || expected.some((id, index) => id !== supplied[index])) {
+        throw new ConflictException({ code: 'TALLY_MUST_INCLUDE_EVERY_APPROVED_CANDIDATE_FOR_POSITION' });
+      }
+      const validVotes = result.validVotes ?? votesTotal;
+      const invalidVotes = result.invalidVotes ?? 0;
+      if (!Number.isInteger(validVotes) || !Number.isInteger(invalidVotes) || validVotes < votesTotal ||
+          invalidVotes < 0 || validVotes + invalidVotes > snapshot.eligibleCount) {
+        throw new ConflictException({ code: 'TALLY_TOTALS_EXCEED_VOTER_ROLL_OR_ARE_INVALID' });
+      }
+      return { positionId: result.positionId, candidates, validVotes, invalidVotes };
+    });
+    const expectedPositions = new Set(approved.map((item) => item.positionId));
+    if (expectedPositions.size !== submittedPositions.size ||
+        [...expectedPositions].some((id) => !submittedPositions.has(id))) {
+      throw new ConflictException({ code: 'TALLY_MUST_COVER_ALL_APPROVED_ELECTIVE_POSITIONS' });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const tally = await tx.electionTally.create({ data: {
+        organizationId, electionCycleId: cycleId, results: normalizedResults,
+        eligibleVoterCount: snapshot.eligibleCount,
+        evidenceReference: input.evidenceReference.trim(),
+        iecResolutionReference: input.iecResolutionReference.trim(),
+        declaredAt: new Date(), declaredBy: actorUserId,
+      }});
+      const updated = await tx.electionCycle.update({ where: { id: cycleId }, data: { status: 'PETITIONS' } });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'APPROVE', entityType: 'ElectionTally', entityId: tally.id,
+        newValue: { electionCycleId: cycleId, evidenceReference: tally.evidenceReference,
+          iecResolutionReference: tally.iecResolutionReference, declaredAt: tally.declaredAt.toISOString(),
+          eligibleVoterCount: tally.eligibleVoterCount, resultPositionCount: normalizedResults.length },
+      }});
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'UPDATE', entityType: 'ElectionCycle', entityId: cycleId,
+        oldValue: { status: cycle.status }, newValue: { status: updated.status },
+      }});
+      return tally;
+    });
+  }
+
+  async getTally(organizationId: string, cycleId: string) {
+    const tally = await this.prisma.electionTally.findFirst({ where: { organizationId, electionCycleId: cycleId } });
+    if (!tally) throw new NotFoundException('Election tally has not been declared.');
+    return tally;
+  }
+
+  async filePetition(organizationId: string, actorUserId: string, cycleId: string, input: {
+    grounds: string; evidenceReference: string;
+  }) {
+    const member = await this.prisma.member.findFirst({
+      where: { organizationId, userId: actorUserId }, select: { id: true },
+    });
+    if (!member) throw new ForbiddenException({ code: 'ELECTION_PETITION_MEMBER_ACCOUNT_REQUIRED' });
+    const tally = await this.prisma.electionTally.findFirst({ where: { organizationId, electionCycleId: cycleId } });
+    if (!tally) throw new ConflictException({ code: 'RESULTS_NOT_DECLARED' });
+    const now = new Date();
+    if (now < tally.declaredAt || now.getTime() > tally.declaredAt.getTime() + 48 * 60 * 60 * 1000) {
+      throw new ConflictException({ code: 'ELECTION_PETITION_WINDOW_CLOSED', petitionDeadline: new Date(tally.declaredAt.getTime() + 48 * 60 * 60 * 1000).toISOString() });
+    }
+    const [voter, candidate] = await Promise.all([
+      this.prisma.electionEligibleVoter.findFirst({
+        where: { organizationId, snapshot: { electionCycleId: cycleId }, memberId: member.id }, select: { id: true },
+      }),
+      this.prisma.electionApplication.findFirst({
+        where: { organizationId, electionCycleId: cycleId, memberId: member.id, status: 'APPROVED' }, select: { id: true },
+      }),
+    ]);
+    if (!voter && !candidate) throw new ForbiddenException({ code: 'PETITION_FILER_MUST_BE_A_CANDIDATE_OR_VOTER' });
+    if (!input.grounds?.trim() || !input.evidenceReference?.trim()) {
+      throw new ConflictException({ code: 'PETITION_GROUNDS_AND_EVIDENCE_REQUIRED' });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const petition = await tx.electionPetition.create({ data: {
+        organizationId, electionCycleId: cycleId, filerMemberId: member.id,
+        filerRole: candidate ? 'CANDIDATE_AND_VOTER' : 'VOTER',
+        grounds: input.grounds.trim(), evidenceReference: input.evidenceReference.trim(),
+      }});
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'CREATE', entityType: 'ElectionPetition', entityId: petition.id,
+        newValue: { electionCycleId: cycleId, filerRole: petition.filerRole, status: petition.status },
+      }});
+      return petition;
+    });
+  }
+
+  async listPetitions(organizationId: string, cycleId: string, actorUserId: string) {
+    await this.assertActiveCommissioner(organizationId, actorUserId, cycleId);
+    return this.prisma.electionPetition.findMany({
+      where: { organizationId, electionCycleId: cycleId },
+      include: { conflicts: { select: { commissionerId: true, declaration: true, reason: true, declaredAt: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  async declarePetitionConflict(organizationId: string, actorUserId: string, petitionId: string, input: {
+    declaration: 'NO_CONFLICT' | 'RECUSED'; reason?: string;
+  }) {
+    const petition = await this.prisma.electionPetition.findFirst({ where: { id: petitionId, organizationId } });
+    if (!petition) throw new NotFoundException('Election petition not found.');
+    if (petition.status !== 'FILED' && petition.status !== 'UNDER_REVIEW') {
+      throw new ConflictException({ code: 'PETITION_NO_LONGER_UNDER_REVIEW' });
+    }
+    const commission = await this.assertActiveCommissioner(organizationId, actorUserId, petition.electionCycleId);
+    const actorMember = await this.prisma.member.findFirst({ where: { organizationId, userId: actorUserId }, select: { id: true } });
+    const commissioner = commission.commissioners.find((item) => item.memberId === actorMember?.id && item.status === 'APPROVED');
+    if (!commissioner) throw new ForbiddenException({ code: 'IEC_COMMISSIONER_ONLY' });
+    if (!['NO_CONFLICT', 'RECUSED'].includes(input.declaration) ||
+        (input.declaration === 'RECUSED' && !input.reason?.trim())) {
+      throw new ConflictException({ code: 'PETITION_CONFLICT_DECLARATION_INVALID' });
+    }
+    const existing = await this.prisma.electionPetitionConflict.findUnique({
+      where: { petitionId_commissionerId: { petitionId, commissionerId: commissioner.id } },
+    });
+    if (existing) throw new ConflictException({ code: 'PETITION_CONFLICT_ALREADY_DECLARED' });
+    return this.prisma.$transaction(async (tx) => {
+      const record = await tx.electionPetitionConflict.create({ data: {
+        organizationId, petitionId, commissionerId: commissioner.id,
+        declaration: input.declaration, reason: input.reason?.trim() || null, declaredBy: actorUserId,
+      }});
+      await tx.electionPetition.update({ where: { id: petitionId }, data: { status: 'UNDER_REVIEW' } });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'CREATE', entityType: 'ElectionPetitionConflict', entityId: record.id,
+        newValue: { petitionId, commissionerId: commissioner.id, declaration: record.declaration },
+      }});
+      return record;
+    });
+  }
+
+  async determinePetition(organizationId: string, actorUserId: string, petitionId: string, input: {
+    decisionText: string; resolutionReference: string;
+  }) {
+    const petition = await this.prisma.electionPetition.findFirst({ where: { id: petitionId, organizationId } });
+    if (!petition) throw new NotFoundException('Election petition not found.');
+    if (petition.status !== 'FILED' && petition.status !== 'UNDER_REVIEW') {
+      throw new ConflictException({ code: 'PETITION_ALREADY_DETERMINED' });
+    }
+    const commission = await this.assertActiveCommissioner(organizationId, actorUserId, petition.electionCycleId);
+    const actorMember = await this.prisma.member.findFirst({ where: { organizationId, userId: actorUserId }, select: { id: true } });
+    const actorCommissioner = commission.commissioners.find((item) => item.memberId === actorMember?.id && item.status === 'APPROVED');
+    if (!actorCommissioner) throw new ForbiddenException({ code: 'IEC_COMMISSIONER_ONLY' });
+    const declarations = await this.prisma.electionPetitionConflict.findMany({ where: { organizationId, petitionId } });
+    if (declarations.length !== commission.commissioners.filter((item) => item.status === 'APPROVED').length) {
+      throw new ConflictException({ code: 'ALL_COMMISSIONERS_MUST_DECLARE_CONFLICT_STATUS' });
+    }
+    const ownDeclaration = declarations.find((item) => item.commissionerId === actorCommissioner.id);
+    if (!ownDeclaration || ownDeclaration.declaration !== 'NO_CONFLICT') {
+      throw new ForbiddenException({ code: 'RECUSED_COMMISSIONER_CANNOT_RECORD_DETERMINATION' });
+    }
+    if (!input.decisionText?.trim() || !input.resolutionReference?.trim()) {
+      throw new ConflictException({ code: 'IEC_DETERMINATION_RESOLUTION_REQUIRED' });
+    }
+    const decidedAt = new Date();
+    const late = decidedAt.getTime() > petition.createdAt.getTime() + 7 * 24 * 60 * 60 * 1000;
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.electionPetition.update({ where: { id: petitionId }, data: {
+        status: 'DETERMINED', decisionText: input.decisionText.trim(),
+        decisionResolutionReference: input.resolutionReference.trim(), decidedAt, recordedBy: actorUserId,
+      }});
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'APPROVE', entityType: 'ElectionPetition', entityId: petitionId,
+        oldValue: { status: petition.status },
+        newValue: { status: updated.status, decisionResolutionReference: updated.decisionResolutionReference, decidedAt: decidedAt.toISOString(), determinationLate: late },
+      }});
+      return updated;
+    });
+  }
+
+  async finalizeResults(organizationId: string, actorUserId: string, cycleId: string, resolutionReference: string) {
+    const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId } });
+    if (!cycle) throw new NotFoundException('Election cycle not found.');
+    if (cycle.status !== 'PETITIONS') throw new ConflictException({ code: 'ELECTION_NOT_IN_PETITION_STAGE' });
+    const tally = await this.prisma.electionTally.findUnique({ where: { electionCycleId: cycleId } });
+    if (!tally) throw new ConflictException({ code: 'DECLARED_TALLY_REQUIRED' });
+    const petitionDeadline = new Date(tally.declaredAt.getTime() + 48 * 60 * 60 * 1000);
+    if (new Date() < petitionDeadline) throw new ConflictException({ code: 'PETITION_WINDOW_NOT_EXPIRED', petitionDeadline: petitionDeadline.toISOString() });
+    const openPetitions = await this.prisma.electionPetition.count({
+      where: { organizationId, electionCycleId: cycleId, status: { not: 'DETERMINED' } },
+    });
+    if (openPetitions > 0) throw new ConflictException({ code: 'UNRESOLVED_ELECTION_PETITIONS', count: openPetitions });
+    if (!resolutionReference?.trim()) throw new ConflictException({ code: 'FINAL_RESULTS_RESOLUTION_REQUIRED' });
+    await this.assertActiveCommissioner(organizationId, actorUserId, cycleId);
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.electionCycle.update({
+        where: { id: cycleId },
+        data: { status: 'FINAL_RESULTS', finalResultsAt: new Date(), petitionsClosedAt: new Date() },
+      });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'APPROVE', entityType: 'ElectionCycle', entityId: cycleId,
+        oldValue: { status: cycle.status }, newValue: { status: updated.status, resolutionReference: resolutionReference.trim() },
+      }});
+      return updated;
+    });
+  }
+
 }
