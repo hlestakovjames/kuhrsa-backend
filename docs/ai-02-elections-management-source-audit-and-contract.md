@@ -1,6 +1,6 @@
 # AI-02 Elections Management — Source Audit and Constitution-Driven Contract
 
-**Status:** Design/source audit only; no election runtime, database migration, or policy defaults introduced.
+**Status:** Source audit and implementation contract. The Project Owner's latest confirmed position classification supersedes the earlier working classification; runtime and migration implementation is tracked separately in the Elections workflow PR.
 
 ## 1. Source audit
 
@@ -13,37 +13,44 @@ The existing Position model has no explicit selection-method classification. The
 ## 2. Source hierarchy and ownership
 
 - The Revised KUHRSA Constitution, 2026 is the primary source for constitutional offices, election structure, IEC constitution and powers, ballot principles, petitions and assumption of office.
-- Explicit Project Owner clarifications supplement the Constitution where given, including adding Organizing Secretary to the elective list and confirming that Vice Chairperson is the only vice office.
+- Explicit Project Owner clarifications supplement the Constitution where given. The latest confirmed Executive Board classification is seven elective offices and four appointed Legal Representative offices; Vice Chairperson remains the only vice office and is jointly elected with Chairperson.
 - Approved membership policy supplies membership-category eligibility rules, subject to any constitutional conflict being referred for owner/constitutional resolution.
 - AI-02: election configuration, candidate applications, voter eligibility, voter-roll snapshots, ballot/vote workflow, results records and governance assignment hand-off.
 - AI-01: authentication/session, trusted time, organization/permission enforcement, audit conventions, event infrastructure and shared cryptographic primitives.
 - AI-03: notification delivery and document/file storage integrations.
 - Project Owner / constitutional organs: policy decisions and any approvals reserved to them by the Constitution.
 
-## 3. Approved elective office register
+## 3. Confirmed elective Executive Board positions
 
-Article IX section 9.3 lists the elective offices. The Project Owner has additionally directed that Organizing Secretary be included. The Chairperson and Vice Chairperson are elected together as a joint ticket under Articles VIII 8.5 and IX 9.9.
+The Project Owner's latest explicit confirmation supersedes the earlier ten-office working classification. The confirmed elective offices are:
 
 1. Chairperson
-2. Vice Chairperson — joint ticket with Chairperson
+2. Vice Chairperson — jointly elected with Chairperson as one ticket
 3. Secretary General
-4. Treasurer / Finance Director
-5. Publicity Secretary / Public Relations Officer
+4. Finance Director
+5. Public Relations Officer
 6. Legal Affairs Secretary
-7. Academic and Research Director
-8. Membership and Welfare Director
-9. Sports, Culture and Talent Director
-10. Organizing Secretary — included by explicit Project Owner clarification
+7. Membership and Welfare Director
 
-There is only one vice office: Vice Chairperson. No Deputy Secretary General, Deputy Treasurer, Deputy Publicity Secretary, Deputy Organizing Secretary, or other deputy/vice office exists in the approved KUHRSA executive structure. Such positions must not be seeded, displayed, assigned, offered as election vacancies or created as implied counterparts.
+This is seven offices but six voting contests because Chairperson and Vice Chairperson are one joint ticket. The application is made for Chairperson with a required Vice Chairperson running mate; the ticket is not split into independent applications or ballots.
 
-Existing seed names/codes that differ from constitutional office titles require a controlled mapping decision before migration or renaming. Do not create duplicate offices merely to preserve alternate labels.
+There is only one vice office: Vice Chairperson. No Deputy Secretary General, Deputy Treasurer, Deputy Publicity Secretary, Deputy Organizing Secretary, or other deputy/vice office exists in the confirmed Executive Board structure.
 
-## 4. Non-elective and additional offices
+## 4. Confirmed appointed offices and unresolved routes
 
-ICT Manager is present in the existing seed register but is not listed among Article IX 9.3 elective offices. It must not be offered as an election vacancy unless the Constitution is amended or an authorized additional-office decision expressly establishes an electoral route.
+The four appointed Executive Board positions are:
+- Legal Representative Year 1
+- Legal Representative Year 2
+- Legal Representative Year 3
+- Legal Representative Year 4
 
-No deputy positions are recognized. Article VII 7.2(j) permits additional offices to be established by the General Assembly; any such office must have an explicit approval record, title, selection method, appointing/electing authority, eligibility rules and effective term before it is configured. The system must not invent these details.
+They are not election vacancies and must not be returned by the elective-position API. Their appointing authority, nomination/selection process, eligibility, approval/ratification and term are not yet specified. The system must not infer or automate those rules; an authorized governance decision is required before an appointment workflow is implemented.
+
+Academic and Research Director, Sports, Culture and Talent Director, and Organizing Secretary appeared in the previous working elective register but are superseded by the Project Owner's latest confirmation. Their historical position records/assignments must be preserved, but they must not be offered as elective vacancies. ICT Manager remains non-elective and is not among the eleven confirmed Executive Board positions.
+
+Existing position codes TREASURER, PUBLICITY_SECRETARY and LEGAL_AFFAIRS_OFFICER are retained for historical assignment compatibility while the displayed titles are aligned to Finance Director, Public Relations Officer and Legal Affairs Secretary. Do not create duplicate positions merely to preserve alternate labels.
+
+Article VII 7.2(j) permits additional offices to be established by the General Assembly; any future office must have an explicit approval record, title, selection method, appointing/electing authority, eligibility rules and effective term before it is configured.
 
 ## 5. Independent Electoral Commission (IEC)
 
