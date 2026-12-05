@@ -368,6 +368,14 @@ export class ElectionsService {
     if ((status === 'REJECTED' || status === 'CLARIFICATION_REQUIRED') && !reason?.trim()) {
       throw new ConflictException({ code: 'REVIEW_REASON_REQUIRED' });
     }
+    if (status === 'APPROVED') {
+      const position = await this.prisma.position.findFirst({ where: { id: application.positionId, organizationId } });
+      if (!position) throw new NotFoundException('Election position not found.');
+      await this.assertEligibleStudent(organizationId, application.memberId, position.selectionMethod);
+      if (application.runningMateMemberId) {
+        await this.assertEligibleStudent(organizationId, application.runningMateMemberId, 'ELECTIVE');
+      }
+    }
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.electionApplication.update({
         where: { id: applicationId },
