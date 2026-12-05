@@ -24,6 +24,14 @@ export class ElectionsController {
     return this.elections.createCycle(req.user.organizationId, req.user.id, body);
   }
 
+
+  @Post('cycles/:id/open-nominations')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.elections.manage')
+  openNominations(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
+    return this.elections.openNominations(req.user.organizationId, req.user.id, id, body);
+  }
+
   @Post('cycles/:id/commission')
   @UseGuards(PermissionsGuard)
   @Permissions('elections.iec.setup')
