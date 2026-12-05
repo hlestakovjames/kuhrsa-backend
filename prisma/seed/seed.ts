@@ -308,6 +308,7 @@ async function main() {
     'governance.assignments.revoke',
     'governance.appointments.view',
     'governance.appointments.formalize',
+    'governance.appointments.oath_record',
 
     // Secretariat
     'secretariat.correspondence.view',
