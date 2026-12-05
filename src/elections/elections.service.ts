@@ -549,6 +549,151 @@ export class ElectionsService {
 
 
 
+
+  private async assertActiveCommissioner(organizationId: string, actorUserId: string, cycleId: string) {
+    const commission = await this.prisma.electoralCommission.findFirst({
+      where: { electionCycleId: cycleId, organizationId },
+      include: { commissioners: true },
+    });
+    if (!commission || commission.status !== ElectoralCommissionStatus.ACTIVE) {
+      throw new ForbiddenException({ code: 'ACTIVE_IEC_REQUIRED' });
+    }
+    const actorMember = await this.prisma.member.findFirst({
+      where: { organizationId, userId: actorUserId }, select: { id: true },
+    });
+    if (!actorMember || !commission.commissioners.some((item) =>
+      item.memberId === actorMember.id && item.status === ElectoralCommissionerStatus.APPROVED)) {
+      throw new ForbiddenException({ code: 'IEC_COMMISSIONER_ONLY' });
+    }
+    return commission;
+  }
+
+  async configureBallotMethod(organizationId: string, actorUserId: string, cycleId: string, input: {
+    method: 'PHYSICAL' | 'ELECTRONIC';
+    iecResolutionReference: string;
+    universityApprovalReference: string;
+    universityApprovedAt: string;
+  }) {
+    const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId } });
+    if (!cycle) throw new NotFoundException('Election cycle not found.');
+    if (cycle.status !== 'NOMINATIONS_OPEN') throw new ConflictException({ code: 'BALLOT_METHOD_CONFIGURATION_LOCKED' });
+    const snapshot = await this.prisma.electionVoterRollSnapshot.findUnique({ where: { electionCycleId: cycleId }, select: { id: true } });
+    if (!snapshot) throw new ConflictException({ code: 'APPROVED_VOTER_ROLL_REQUIRED' });
+    await this.assertActiveCommissioner(organizationId, actorUserId, cycleId);
+    if (!['PHYSICAL', 'ELECTRONIC'].includes(input.method) ||
+        !input.iecResolutionReference?.trim() || !input.universityApprovalReference?.trim()) {
+      throw new ConflictException({ code: 'BALLOT_METHOD_APPROVAL_EVIDENCE_REQUIRED' });
+    }
+    const approvedAt = parseInstitutionalDate(input.universityApprovedAt);
+    if (!Number.isFinite(approvedAt.getTime()) || approvedAt > new Date() ||
+        (cycle.votingStartsAt && approvedAt > cycle.votingStartsAt)) {
+      throw new ConflictException({ code: 'INVALID_BALLOT_METHOD_APPROVAL_DATE' });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.electionCycle.update({
+        where: { id: cycleId },
+        data: {
+          ballotMethod: input.method,
+          ballotMethodIecResolutionReference: input.iecResolutionReference.trim(),
+          ballotMethodUniversityApprovalReference: input.universityApprovalReference.trim(),
+          ballotMethodUniversityApprovedAt: approvedAt,
+          ballotMethodConfiguredAt: new Date(),
+          ballotMethodConfiguredBy: actorUserId,
+        },
+      });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'UPDATE',
+        entityType: 'ElectionCycle', entityId: cycleId,
+        oldValue: { ballotMethod: cycle.ballotMethod },
+        newValue: {
+          ballotMethod: updated.ballotMethod,
+          iecResolutionReference: updated.ballotMethodIecResolutionReference,
+          universityApprovalReference: updated.ballotMethodUniversityApprovalReference,
+          universityApprovedAt: approvedAt.toISOString(),
+        },
+      }});
+      return updated;
+    });
+  }
+
+  async startCampaign(organizationId: string, actorUserId: string, cycleId: string) {
+    const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId } });
+    if (!cycle) throw new NotFoundException('Election cycle not found.');
+    if (cycle.status !== 'NOMINATIONS_OPEN') throw new ConflictException({ code: 'ELECTION_NOT_READY_FOR_CAMPAIGN' });
+    const now = new Date();
+    if (!cycle.campaignStartsAt || !cycle.campaignEndsAt ||
+        now < cycle.campaignStartsAt || now >= cycle.campaignEndsAt) {
+      throw new ConflictException({ code: 'OUTSIDE_APPROVED_CAMPAIGN_WINDOW' });
+    }
+    if (cycle.ballotMethod === 'NOT_CONFIGURED' || !cycle.ballotMethodIecResolutionReference ||
+        !cycle.ballotMethodUniversityApprovalReference || !cycle.ballotMethodUniversityApprovedAt) {
+      throw new ConflictException({ code: 'APPROVED_BALLOT_METHOD_REQUIRED' });
+    }
+    await this.assertActiveCommissioner(organizationId, actorUserId, cycleId);
+    const snapshot = await this.prisma.electionVoterRollSnapshot.findUnique({ where: { electionCycleId: cycleId }, select: { id: true } });
+    if (!snapshot) throw new ConflictException({ code: 'APPROVED_VOTER_ROLL_REQUIRED' });
+    const unresolved = await this.prisma.electionApplication.count({
+      where: { organizationId, electionCycleId: cycleId, status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'CLARIFICATION_REQUIRED'] } },
+    });
+    if (unresolved > 0) throw new ConflictException({ code: 'CANDIDATE_VETTING_INCOMPLETE', unresolvedApplications: unresolved });
+    const approved = await this.prisma.electionApplication.count({ where: { organizationId, electionCycleId: cycleId, status: 'APPROVED' } });
+    if (approved === 0) throw new ConflictException({ code: 'NO_APPROVED_CANDIDATES' });
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.electionCycle.update({ where: { id: cycleId }, data: { status: 'CAMPAIGN' } });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'UPDATE', entityType: 'ElectionCycle', entityId: cycleId,
+        oldValue: { status: cycle.status }, newValue: { status: updated.status, campaignStartsAt: cycle.campaignStartsAt, campaignEndsAt: cycle.campaignEndsAt },
+      }});
+      return updated;
+    });
+  }
+
+  async openVoting(organizationId: string, actorUserId: string, cycleId: string) {
+    const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId } });
+    if (!cycle) throw new NotFoundException('Election cycle not found.');
+    if (cycle.status !== 'CAMPAIGN') throw new ConflictException({ code: 'ELECTION_NOT_IN_CAMPAIGN' });
+    const now = new Date();
+    if (!cycle.votingStartsAt || !cycle.votingEndsAt || now < cycle.votingStartsAt || now >= cycle.votingEndsAt) {
+      throw new ConflictException({ code: 'OUTSIDE_APPROVED_VOTING_WINDOW' });
+    }
+    await this.assertActiveCommissioner(organizationId, actorUserId, cycleId);
+    if (cycle.ballotMethod === 'ELECTRONIC') {
+      throw new ConflictException({ code: 'ELECTRONIC_BALLOT_ENGINE_NOT_AVAILABLE', message: 'Electronic voting remains disabled until the anonymous ballot and exactly-once vote engine is implemented and independently reviewed.' });
+    }
+    if (cycle.ballotMethod !== 'PHYSICAL' || !cycle.ballotMethodIecResolutionReference ||
+        !cycle.ballotMethodUniversityApprovalReference || !cycle.ballotMethodUniversityApprovedAt) {
+      throw new ConflictException({ code: 'APPROVED_PHYSICAL_BALLOT_METHOD_REQUIRED' });
+    }
+    const snapshot = await this.prisma.electionVoterRollSnapshot.findUnique({ where: { electionCycleId: cycleId }, select: { id: true } });
+    if (!snapshot) throw new ConflictException({ code: 'APPROVED_VOTER_ROLL_REQUIRED' });
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.electionCycle.update({ where: { id: cycleId }, data: { status: 'VOTING' } });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'UPDATE', entityType: 'ElectionCycle', entityId: cycleId,
+        oldValue: { status: cycle.status }, newValue: { status: updated.status, ballotMethod: cycle.ballotMethod },
+      }});
+      return updated;
+    });
+  }
+
+  async closeVoting(organizationId: string, actorUserId: string, cycleId: string) {
+    const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId } });
+    if (!cycle) throw new NotFoundException('Election cycle not found.');
+    if (cycle.status !== 'VOTING') throw new ConflictException({ code: 'ELECTION_NOT_VOTING' });
+    if (!cycle.votingEndsAt || new Date() < cycle.votingEndsAt) {
+      throw new ConflictException({ code: 'VOTING_WINDOW_NOT_ENDED' });
+    }
+    await this.assertActiveCommissioner(organizationId, actorUserId, cycleId);
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.electionCycle.update({ where: { id: cycleId }, data: { status: 'TALLY_PENDING' } });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'UPDATE', entityType: 'ElectionCycle', entityId: cycleId,
+        oldValue: { status: cycle.status }, newValue: { status: updated.status },
+      }});
+      return updated;
+    });
+  }
+
   async freezeVoterRoll(organizationId: string, actorUserId: string, cycleId: string, input: {
     cutoffAt: string;
     approvalReference: string;
