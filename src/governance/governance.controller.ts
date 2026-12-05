@@ -167,6 +167,20 @@ export class GovernanceController {
   }
 
 
+  @Get('election-handoffs')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.assignments.create')
+  listEligibleElectionHandoffs(@Request() req: AuthenticatedRequest) {
+    return this.governanceService.listEligibleElectionHandoffs(req.user.organizationId);
+  }
+
+  @Get('election-handoffs/:cycleId/tally')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.assignments.create')
+  getElectionHandoffTally(@Param('cycleId') cycleId: string, @Request() req: AuthenticatedRequest) {
+    return this.governanceService.getElectionHandoffTally(req.user.organizationId, cycleId);
+  }
+
   @Post('assignments/from-election')
   @UseGuards(PermissionsGuard)
   @Permissions('governance.assignments.create')
