@@ -11,9 +11,11 @@ This specification governs the four Legal Representative offices and ICT Manager
 
 It does not amend the Constitution, establish offices by itself, confer constitutional powers, or authorize a production migration.
 
-## 2. Project Owner-approved position catalogue
+## 2. Constitutional offices and operational system catalogue
 
-### Elective offices (7)
+Article VIII 8.1 recognizes nine elective positions. The Project Owner confirms that seven are currently enabled as operational positions in the system. The other two remain constitutionally recognized but are not currently operationally enabled. This system status does not abolish, amend, or reclassify those constitutional offices.
+
+### Currently operational elective offices (7)
 1. Chairperson
 2. Vice Chairperson
 3. Secretary General
@@ -31,7 +33,7 @@ Chairperson and Vice Chairperson remain a joint electoral ticket. Vice Chairpers
 4. Legal Representative — Year 4
 5. ICT Manager
 
-The previous Academic and Research Director, Sports, Culture and Talent Director, and Organizing Secretary entries are inactive in the Project Owner-approved active catalogue; historical assignments are retained.
+Any constitutional office not currently enabled in the operational catalogue must remain represented in governance reference data with its constitutional identity and a separate non-operational system status. Historical position entries and assignments must be preserved. Operational status must never be presented as constitutional abolition or reclassification.
 
 ## 3. Appointment eligibility approved by the Project Owner
 
