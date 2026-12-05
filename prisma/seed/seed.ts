@@ -221,7 +221,7 @@ async function main() {
 
   const restrictedElectionDecisionPermissionIds = [...permissionRecords.values()]
     .filter((permission) =>
-      (permission.code.startsWith('elections.iec.')) ||
+      (permission.code.startsWith('elections.iec.') && permission.code !== 'elections.iec.setup') ||
       permission.code === 'elections.voters.roll.freeze' ||
       protectedElectionDecisionPermissionCodes.has(permission.code),
     )
@@ -236,6 +236,14 @@ async function main() {
       },
     });
   }
+
+  const iecSetupPermission = permissionRecords.get('elections.iec.setup');
+  if (!iecSetupPermission) throw new Error('IEC setup permission is missing.');
+  await prisma.rolePermission.upsert({
+    where: { roleId_permissionId: { roleId: superAdmin.id, permissionId: iecSetupPermission.id } },
+    update: {},
+    create: { roleId: superAdmin.id, permissionId: iecSetupPermission.id },
+  });
 
   for (const permission of permissionRecords.values()) {
     if (
@@ -270,12 +278,9 @@ async function main() {
   }
 
   /*
-   * Administrators receive broad operational access across the KUHRSA
-   * management platform.
-   *
-   * Super Administrator receives broad platform permissions except
-   * constitutional IEC decision permissions, which are reserved for approved
-   * Electoral Commissioners and must never be inherited from an admin role.
+   * Administrators may perform technical IEC workspace setup, but may not
+   * exercise constitutional Commission or General Assembly decision authority.
+   * IEC setup is protected from delegation to ordinary custom roles.
    */
   const administratorPermissions = [
     // Membership
@@ -413,7 +418,9 @@ async function main() {
     'finance.ledger.view',
     'finance.reports.view',
 
-    // Elections
+    // Elections — administrators may prepare the technical IEC workspace;
+    // constitutional Commission decisions remain separately protected.
+    'elections.iec.setup',
     'elections.elections.view',
     'elections.elections.create',
     'elections.elections.update',
