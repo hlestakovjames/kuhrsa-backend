@@ -1,5 +1,6 @@
 import {
   IsDateString,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
@@ -39,7 +40,7 @@ export class CreateEventDto {
   coverImageUrl?: string;
 
   @IsOptional()
-  @IsInt()
+  @IsBoolean()
   isFeatured?: boolean;
 
   @IsDateString()
