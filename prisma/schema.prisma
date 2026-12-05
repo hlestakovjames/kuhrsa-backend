@@ -1064,6 +1064,11 @@ model ElectionCycle {
   votingStartsAt     DateTime?
   votingEndsAt       DateTime?
   ballotMethod       ElectionBallotMethod @default(NOT_CONFIGURED)
+  ballotMethodIecResolutionReference String?
+  ballotMethodUniversityApprovalReference String?
+  ballotMethodUniversityApprovedAt DateTime?
+  ballotMethodConfiguredAt DateTime?
+  ballotMethodConfiguredBy String?
   universityApprovalReference String?
   universityApprovalAt DateTime?
   finalResultsAt     DateTime?
