@@ -82,4 +82,48 @@ export class ElectionsController {
   closeCommission(@Param('id') id: string, @Body() body: { reportReference: string }, @Request() req: AuthenticatedRequest) {
     return this.elections.closeCommission(req.user.organizationId, req.user.id, id, body.reportReference);
   }
+  @Get('member/eligibility')
+  getMemberEligibility(@Request() req: AuthenticatedRequest) {
+    return this.elections.getMyEligibility(req.user.organizationId, req.user.id);
+  }
+
+  @Get('member/open-cycles')
+  listMemberCycles(@Request() req: AuthenticatedRequest) {
+    return this.elections.listMemberCycles(req.user.organizationId);
+  }
+
+  @Get('member/elective-positions')
+  listElectivePositions(@Request() req: AuthenticatedRequest) {
+    return this.elections.listElectivePositions(req.user.organizationId);
+  }
+
+  @Get('member/running-mate')
+  lookupRunningMate(@Query('memberNumber') memberNumber: string, @Request() req: AuthenticatedRequest) {
+    return this.elections.lookupEligibleRunningMate(req.user.organizationId, memberNumber);
+  }
+
+  @Get('applications/mine')
+  listMyApplications(@Request() req: AuthenticatedRequest) {
+    return this.elections.listMyApplicationsForUser(req.user.organizationId, req.user.id);
+  }
+
+  @Post('cycles/:id/applications')
+  submitApplication(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
+    return this.elections.submitMyApplication(req.user.organizationId, req.user.id, id, body);
+  }
+
+  @Get('cycles/:id/applications')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.candidates.view')
+  listApplications(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.elections.listApplications(req.user.organizationId, id);
+  }
+
+  @Post('applications/:id/review')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.candidates.review')
+  reviewApplication(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
+    return this.elections.reviewApplication(req.user.organizationId, req.user.id, id, body.status, body.reason);
+  }
+
 }
