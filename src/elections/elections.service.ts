@@ -429,6 +429,10 @@ export class ElectionsService {
     if (!commission || commission.status !== ElectoralCommissionStatus.ACTIVE) {
       throw new ConflictException({ code: 'ACTIVE_IEC_REQUIRED' });
     }
+    const electedOffices = new Set(commission.commissioners.filter((item) => item.office && item.officeElectionReference).map((item) => item.office));
+    if (electedOffices.size !== 3) {
+      throw new ConflictException({ code: 'IEC_INTERNAL_LEADERSHIP_INCOMPLETE' });
+    }
     const actorMember = await this.prisma.member.findFirst({ where: { organizationId, userId: actorUserId }, select: { id: true } });
     if (!actorMember || !commission.commissioners.some((item) => item.memberId === actorMember.id && item.status === ElectoralCommissionerStatus.APPROVED)) {
       throw new ForbiddenException({ code: 'IEC_COMMISSIONER_ONLY' });
