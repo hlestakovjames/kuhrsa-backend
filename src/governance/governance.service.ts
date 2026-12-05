@@ -1268,6 +1268,9 @@ export class GovernanceService {
       LEGAL_REPRESENTATIVE_YEAR_3: 3, LEGAL_REPRESENTATIVE_YEAR_4: 4,
     };
     const requiredYear = yearByPosition[position.code];
+    if (position.code === 'ICT_MANAGER' && !dto.competenceEvidenceReference?.trim()) {
+      throw new ConflictException({ code: 'ICT_COMPETENCE_EVIDENCE_REQUIRED', message: 'The Executive Board must record evidence of the ICT Manager nominee\'s practical ICT competence.' });
+    }
     if (requiredYear && member.yearOfStudy !== requiredYear) {
       throw new ConflictException({ code: 'LEGAL_REPRESENTATIVE_YEAR_MISMATCH', message: 'A Legal Representative must be a current student in the specific year represented.' });
     }
@@ -1288,6 +1291,8 @@ export class GovernanceService {
       const nomination = await tx.appointmentNomination.create({ data: {
         organizationId, memberId: member.id, positionId: position.id, termId: term.id,
         startsAt, endsAt, executiveBoardResolutionReference: dto.executiveBoardResolutionReference.trim(),
+        competenceEvidenceReference: dto.competenceEvidenceReference?.trim() || null,
+        diversityConsiderationNote: dto.diversityConsiderationNote?.trim() || null,
         recommendedByUserId: actorUserId, notes: dto.notes?.trim() || null,
       } });
       await tx.auditLog.create({ data: {
