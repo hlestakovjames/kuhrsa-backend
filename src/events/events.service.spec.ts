@@ -73,7 +73,7 @@ describe('EventsService', () => {
   });
 
   it('creates a new registration after cancellation instead of overwriting the cancelled attempt', async () => {
-    const created = { id: 'registration-new', status: 'REGISTERED' };
+    const created = { id: 'registration-new', status: 'REGISTERED', event: { title: 'Annual Meeting', startsAt: new Date('2027-01-10T10:00:00.000Z') } };
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([{ id: 'event-1' }]),
       event: { findFirst: jest.fn().mockResolvedValue({
