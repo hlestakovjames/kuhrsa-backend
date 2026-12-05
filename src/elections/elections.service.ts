@@ -55,6 +55,7 @@ export class ElectionsService {
   }) {
     const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId } });
     if (!cycle) throw new NotFoundException('Election cycle not found.');
+    if (input.invitationDate && !Number.isFinite(new Date(input.invitationDate).getTime())) throw new ConflictException({ code: 'INVALID_IEC_INVITATION_DATE' });
     const existing = await this.prisma.electoralCommission.findUnique({ where: { electionCycleId: cycleId } });
     if (existing) throw new ConflictException({ code: 'IEC_ALREADY_EXISTS' });
     return this.prisma.$transaction(async (tx) => {
@@ -102,6 +103,8 @@ export class ElectionsService {
       if (!member) throw new NotFoundException('A nominated Commissioner member number was not found in this organization.');
       return { ...entry, memberId: member.id };
     }));
+    const normalizedNames = resolvedEntries.map((entry) => entry.fullName.trim().toLowerCase());
+    if (new Set(normalizedNames).size !== normalizedNames.length) throw new ConflictException({ code: 'IEC_DUPLICATE_NOMINEE_NAME' });
     const memberIds = resolvedEntries.map((entry) => entry.memberId).filter(Boolean) as string[];
     if (new Set(memberIds).size !== memberIds.length) {
       throw new ConflictException({ code: 'IEC_DUPLICATE_MEMBER_NOMINEE' });
@@ -163,7 +166,7 @@ export class ElectionsService {
       throw new ConflictException({ code: 'GA_APPROVAL_EVIDENCE_REQUIRED' });
     }
     const approvalDate = new Date(input.approvalDate);
-    if (!Number.isFinite(approvalDate.getTime())) throw new ConflictException({ code: 'INVALID_GA_APPROVAL_DATE' });
+    if (!Number.isFinite(approvalDate.getTime()) || approvalDate.getTime() > Date.now()) throw new ConflictException({ code: 'INVALID_GA_APPROVAL_DATE' });
     return this.prisma.$transaction(async (tx) => {
       await tx.electoralCommissioner.updateMany({
         where: { commissionId }, data: { status: ElectoralCommissionerStatus.APPROVED },
@@ -334,7 +337,7 @@ export class ElectionsService {
     }
     return this.prisma.electionApplication.findMany({
       where: { organizationId, electionCycleId: cycleId },
-      include: { member: { select: { id: true, memberNumber: true, category: true, email: true } }, position: { select: { id: true, name: true, code: true } }, runningMate: { select: { id: true, memberNumber: true } } },
+      include: { member: { select: { id: true, memberNumber: true, category: true } }, position: { select: { id: true, name: true, code: true } }, runningMate: { select: { id: true, memberNumber: true } } },
       orderBy: { submittedAt: 'asc' },
     });
   }
@@ -444,7 +447,7 @@ export class ElectionsService {
     const opensAt = new Date(input.nominationsOpenAt);
     const closesAt = new Date(input.nominationsCloseAt);
     const universityApprovalAt = new Date(input.universityApprovalAt);
-    if (![opensAt, closesAt, universityApprovalAt].every((date) => Number.isFinite(date.getTime())) || closesAt <= opensAt) {
+    if (![opensAt, closesAt, universityApprovalAt].every((date) => Number.isFinite(date.getTime())) || closesAt <= opensAt || universityApprovalAt > opensAt) {
       throw new ConflictException({ code: 'INVALID_ELECTION_TIMETABLE' });
     }
     return this.prisma.$transaction(async (tx) => {
