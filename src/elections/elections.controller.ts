@@ -27,7 +27,7 @@ export class ElectionsController {
 
   @Post('cycles/:id/open-nominations')
   @UseGuards(PermissionsGuard)
-  @Permissions('elections.elections.manage')
+  @Permissions('elections.iec.commissioner')
   openNominations(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
     return this.elections.openNominations(req.user.organizationId, req.user.id, id, body);
   }
