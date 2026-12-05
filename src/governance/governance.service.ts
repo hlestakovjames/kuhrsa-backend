@@ -1336,38 +1336,41 @@ export class GovernanceService {
       }
     }
 
-    const priorHandoff = await this.prisma.positionAssignment.findFirst({
-      where: {
-        organizationId, termId: term.id,
-        sourceElectionApplicationId: { in: applicationIds },
-      },
-      select: { id: true },
-    });
-    if (priorHandoff) throw new ConflictException({ code: 'ELECTION_HANDOFF_ALREADY_CREATED' });
-
-    for (const row of assignmentRows) {
-      const positionConflict = await this.prisma.positionAssignment.findFirst({
-        where: {
-          organizationId, positionId: row.positionId, termId: term.id,
-          status: { in: [PositionAssignmentStatus.PENDING, PositionAssignmentStatus.ACTIVE] },
-          startsAt: { lt: endsAt }, endsAt: { gt: startsAt },
-        },
-        select: { id: true },
-      });
-      if (positionConflict) throw new ConflictException({ code: 'POSITION_ALREADY_ASSIGNED', positionId: row.positionId });
-      const memberConflict = await this.prisma.positionAssignment.findFirst({
-        where: {
-          organizationId, memberId: row.memberId, termId: term.id,
-          status: { in: [PositionAssignmentStatus.PENDING, PositionAssignmentStatus.ACTIVE] },
-          position: { isExecutive: true },
-          startsAt: { lt: endsAt }, endsAt: { gt: startsAt },
-        },
-        select: { id: true },
-      });
-      if (memberConflict) throw new ConflictException({ code: 'MEMBER_ALREADY_ASSIGNED', memberId: row.memberId });
-    }
-
     return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      // Keep duplicate/overlap checks in the same serializable transaction as
+      // assignment creation. This prevents two concurrent handoffs from both
+      // passing preflight checks and creating conflicting office-bearers.
+      const priorHandoff = await tx.positionAssignment.findFirst({
+        where: {
+          organizationId, termId: term.id,
+          sourceElectionApplicationId: { in: applicationIds },
+        },
+        select: { id: true },
+      });
+      if (priorHandoff) throw new ConflictException({ code: 'ELECTION_HANDOFF_ALREADY_CREATED' });
+
+      for (const row of assignmentRows) {
+        const positionConflict = await tx.positionAssignment.findFirst({
+          where: {
+            organizationId, positionId: row.positionId, termId: term.id,
+            status: { in: [PositionAssignmentStatus.PENDING, PositionAssignmentStatus.ACTIVE] },
+            startsAt: { lt: endsAt }, endsAt: { gt: startsAt },
+          },
+          select: { id: true },
+        });
+        if (positionConflict) throw new ConflictException({ code: 'POSITION_ALREADY_ASSIGNED', positionId: row.positionId });
+        const memberConflict = await tx.positionAssignment.findFirst({
+          where: {
+            organizationId, memberId: row.memberId, termId: term.id,
+            status: { in: [PositionAssignmentStatus.PENDING, PositionAssignmentStatus.ACTIVE] },
+            position: { isExecutive: true },
+            startsAt: { lt: endsAt }, endsAt: { gt: startsAt },
+          },
+          select: { id: true },
+        });
+        if (memberConflict) throw new ConflictException({ code: 'MEMBER_ALREADY_ASSIGNED', memberId: row.memberId });
+      }
+
       const created = [];
       for (const row of assignmentRows) {
         const assignment = await tx.positionAssignment.create({
@@ -1395,7 +1398,7 @@ export class GovernanceService {
         });
       }
       return { electionCycleId: cycle.id, termId: term.id, status: 'PENDING_GOVERNANCE_ACTIVATION', assignments: created };
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   async updatePositionAssignment(
