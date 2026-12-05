@@ -179,7 +179,38 @@ async function main() {
     throw new Error('Super Administrator role was not created.');
   }
 
+  // 5. Super Administrator receives broad platform permissions, but IEC
+  // authority is constitutional and must never be inherited from an admin role.
+  const superAdmin = roleRecords.get('SUPER_ADMINISTRATOR');
+
+  if (!superAdmin) {
+    throw new Error('Super Administrator role was not created.');
+  }
+
+  const commissionerOnlyPermissions = [...permissionRecords.values()]
+    .filter((permission) =>
+      permission.code.startsWith('elections.iec.') ||
+      permission.code === 'elections.voters.roll.freeze',
+    )
+    .map((permission) => permission.id);
+
+  // Remove any previously seeded grants as well as preventing new grants.
+  if (commissionerOnlyPermissions.length > 0) {
+    await prisma.rolePermission.deleteMany({
+      where: {
+        roleId: superAdmin.id,
+        permissionId: { in: commissionerOnlyPermissions },
+      },
+    });
+  }
+
   for (const permission of permissionRecords.values()) {
+    if (
+      permission.code.startsWith('elections.iec.') ||
+      permission.code === 'elections.voters.roll.freeze'
+    ) {
+      continue;
+    }
     await prisma.rolePermission.upsert({
       where: {
         roleId_permissionId: {
