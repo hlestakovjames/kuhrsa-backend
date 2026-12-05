@@ -51,86 +51,17 @@ const memberCategories = [
 ] as const;
 
 const governancePositions = [
-  {
-    code: 'CHAIRPERSON',
-    name: 'Chairperson',
-    description: 'Head of the KUHRSA executive leadership.',
-  },
-  {
-    code: 'VICE_CHAIRPERSON',
-    name: 'Vice Chairperson',
-    description: 'Deputy to the Chairperson and supports executive leadership.',
-  },
-  {
-    code: 'SECRETARY_GENERAL',
-    name: 'Secretary General',
-    description: 'Leads official administration, records, and executive correspondence.',
-  },
-  {
-    code: 'DEPUTY_SECRETARY_GENERAL',
-    name: 'Deputy Secretary General',
-    description: 'Supports the Secretary General in administrative responsibilities.',
-  },
-  {
-    code: 'TREASURER',
-    name: 'Treasurer',
-    description: 'Leads KUHRSA financial administration and financial reporting.',
-  },
-  {
-    code: 'DEPUTY_TREASURER',
-    name: 'Deputy Treasurer',
-    description: 'Supports the Treasurer in financial administration.',
-  },
-  {
-    code: 'PUBLICITY_SECRETARY',
-    name: 'Publicity Secretary',
-    description: 'Leads KUHRSA publicity, communication, and public information.',
-  },
-  {
-    code: 'DEPUTY_PUBLICITY_SECRETARY',
-    name: 'Deputy Publicity Secretary',
-    description: 'Supports the Publicity Secretary in communication and publicity.',
-  },
-  {
-    code: 'ORGANIZING_SECRETARY',
-    name: 'Organizing Secretary',
-    description: 'Coordinates KUHRSA events, programs, and organizational activities.',
-  },
-  {
-    code: 'DEPUTY_ORGANIZING_SECRETARY',
-    name: 'Deputy Organizing Secretary',
-    description: 'Supports the Organizing Secretary in coordination of activities.',
-  },
-  {
-    code: 'LEGAL_AFFAIRS_OFFICER',
-    name: 'Legal Affairs Officer',
-    description: 'Oversees KUHRSA legal affairs and provides organizational legal guidance.',
-  },
-  {
-    code: 'LEGAL_REPRESENTATIVE_YEAR_1',
-    name: 'Legal Representative – Year 1',
-    description: 'Represents Year 1 members in KUHRSA legal and representative matters.',
-  },
-  {
-    code: 'LEGAL_REPRESENTATIVE_YEAR_2',
-    name: 'Legal Representative – Year 2',
-    description: 'Represents Year 2 members in KUHRSA legal and representative matters.',
-  },
-  {
-    code: 'LEGAL_REPRESENTATIVE_YEAR_3',
-    name: 'Legal Representative – Year 3',
-    description: 'Represents Year 3 members in KUHRSA legal and representative matters.',
-  },
-  {
-    code: 'LEGAL_REPRESENTATIVE_YEAR_4',
-    name: 'Legal Representative – Year 4',
-    description: 'Represents Year 4 members in KUHRSA legal and representative matters.',
-  },
-  {
-    code: 'ICT_MANAGER',
-    name: 'ICT Manager',
-    description: 'Leads KUHRSA information technology, digital systems, and technical operations.',
-  },
+  { code: 'CHAIRPERSON', name: 'Chairperson', description: 'Head of the KUHRSA Executive Board.' },
+  { code: 'VICE_CHAIRPERSON', name: 'Vice Chairperson', description: 'Elected jointly with the Chairperson as one ticket.' },
+  { code: 'SECRETARY_GENERAL', name: 'Secretary General', description: 'Leads official administration, records and executive correspondence.' },
+  { code: 'TREASURER', name: 'Treasurer / Finance Director', description: 'Leads KUHRSA financial administration and reporting.' },
+  { code: 'PUBLICITY_SECRETARY', name: 'Publicity Secretary / Public Relations Officer', description: 'Leads KUHRSA publicity, communication and public information.' },
+  { code: 'LEGAL_AFFAIRS_OFFICER', name: 'Legal Affairs Secretary', description: 'Oversees KUHRSA legal affairs and provides organizational legal guidance.' },
+  { code: 'ACADEMIC_RESEARCH_DIRECTOR', name: 'Academic and Research Director', description: 'Leads academic and research programmes.' },
+  { code: 'MEMBERSHIP_WELFARE_DIRECTOR', name: 'Membership and Welfare Director', description: 'Leads member welfare and membership support.' },
+  { code: 'SPORTS_CULTURE_TALENT_DIRECTOR', name: 'Sports, Culture and Talent Director', description: 'Leads sports, culture and talent programmes.' },
+  { code: 'ORGANIZING_SECRETARY', name: 'Organizing Secretary', description: 'Coordinates KUHRSA events, programmes and organizational activities.' },
+  { code: 'ICT_MANAGER', name: 'ICT Manager', description: 'Leads KUHRSA information technology and technical operations.' },
 ] as const;
 
 async function main() {
