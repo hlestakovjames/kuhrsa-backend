@@ -137,6 +137,7 @@ export class GovernanceService {
                 },
                 position: {
                   status: PositionStatus.ACTIVE,
+                  operationallyEnabled: true,
                 },
                 term: {
                   status: TermStatus.ACTIVE,
@@ -410,6 +411,7 @@ export class GovernanceService {
       where: {
         organizationId,
         status: PositionStatus.ACTIVE,
+        operationallyEnabled: true,
       },
       orderBy: [
         {
