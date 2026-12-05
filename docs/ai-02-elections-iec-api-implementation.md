@@ -54,6 +54,10 @@ Status: implementation branch; review required. No migration is applied to a liv
 - `GET /elections/cycles/:id/applications` — requires `elections.candidates.view`; active IEC required.
 - `POST /elections/applications/:id/review` — requires `elections.candidates.review`; approved Commissioner only.
 - `POST /elections/cycles/:id/voter-roll/freeze` — requires `elections.voters.roll.freeze`; active approved Commissioner, closed nomination window, completed candidate vetting, approved election period, cutoff and voting timetable required.
+- `POST /elections/cycles/:id/ballot-method` — requires `elections.iec.commissioner`; records the method selected by the IEC with separate IEC resolution and University approval evidence.
+- `POST /elections/cycles/:id/start-campaign` — requires an active approved Commissioner, approved voter roll, approved ballot-method evidence, completed vetting and current campaign window.
+- `POST /elections/cycles/:id/open-voting` — requires an active approved Commissioner and current voting window. PHYSICAL mode only; ELECTRONIC is explicitly blocked until the secret-ballot engine is implemented and reviewed.
+- `POST /elections/cycles/:id/close-voting` — requires an active approved Commissioner and the configured voting end time to have passed; moves the cycle to TALLY_PENDING.
 - `GET /elections/cycles/:id/voter-roll` — requires `elections.voters.roll.view`; active approved Commissioner; returns summary/hash only, never member identities.
 
 ### Member-facing
@@ -86,6 +90,13 @@ AI-01 must assign GA approval permission only to the authorized GA actor(s), and
 - Every Student is evaluated server-side using the canonical membership eligibility policy at the cutoff instant. The portal cannot submit or edit the eligible-member list.
 - Eligible member references are stored in a protected relation; summary endpoints expose only counts, policy version, approval reference and integrity hash.
 - The hash is deterministic over cycle, cutoff, policy version and sorted eligible member IDs. General audit records contain the hash and counts, not voter choices.
+
+## Campaign and voting stage controls
+- The IEC must record a ballot method with separate IEC resolution and University approval evidence after the voter roll is frozen.
+- Campaign start is blocked until the campaign window is active, candidate vetting is complete, an approved candidate exists, the voter roll is frozen and ballot-method evidence is recorded.
+- Voting can be marked open only inside the approved voting window and only for the PHYSICAL method. This is a timetable/status control for an externally administered secret-ballot process; the portal does not issue ballots or record votes.
+- ELECTRONIC method approval can be recorded, but opening electronic voting is explicitly blocked until anonymous ballot storage, identity-choice separation, replay prevention and exactly-once vote recording are implemented and reviewed.
+- Voting closure is allowed only after the approved end time and moves the cycle to TALLY_PENDING.
 
 ## Explicitly not implemented
 - Electronic or physical ballot casting, anonymous ballot storage, duplicate-vote prevention and ballot secrecy workflow.
