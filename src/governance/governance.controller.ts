@@ -15,6 +15,7 @@ import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
 import { AuthenticatedRequest } from '../auth/types/authenticated-request';
 
 import { CreatePositionAssignmentDto } from './dto/create-position-assignment.dto';
+import { CreateElectionGovernanceHandoffDto } from './dto/create-election-governance-handoff.dto';
 import { CreatePositionDto } from './dto/create-position.dto';
 import { CreateTermDto } from './dto/create-term.dto';
 import { UpdatePositionAssignmentDto } from './dto/update-position-assignment.dto';
@@ -162,6 +163,21 @@ export class GovernanceController {
     return this.governanceService.findOneAssignment(
       id,
       req.user.organizationId,
+    );
+  }
+
+
+  @Post('assignments/from-election')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.assignments.create')
+  async createElectionGovernanceHandoff(
+    @Body() dto: CreateElectionGovernanceHandoffDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.governanceService.createElectionGovernanceHandoff(
+      req.user.organizationId,
+      req.user.id,
+      dto,
     );
   }
 
