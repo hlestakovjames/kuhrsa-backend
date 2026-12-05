@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMemberServiceRequestDto } from './dto/create-member-service-request.dto';
 import { CreateMemberServiceDefinitionDto } from './dto/create-member-service-definition.dto';
+import { UpdateMemberServiceRequestStatusDto } from './dto/update-member-service-request-status.dto';
 
 @Injectable()
 export class MemberServicesService {
@@ -118,6 +119,75 @@ export class MemberServicesService {
       return request;
     });
     return this.toMemberRequest(created);
+  }
+
+
+  async findAllRequests(organizationId: string) {
+    return this.prisma.memberServiceRequest.findMany({
+      where: { organizationId },
+      orderBy: { submittedAt: 'desc' },
+      include: {
+        serviceDefinition: { select: { title: true, code: true } },
+        member: { select: { id: true, memberNumber: true, category: true } },
+      },
+    });
+  }
+
+  async updateRequestStatus(id: string, organizationId: string, actorUserId: string, dto: UpdateMemberServiceRequestStatusDto) {
+    const existing = await this.prisma.memberServiceRequest.findFirst({
+      where: { id, organizationId },
+      include: { serviceDefinition: { select: { title: true, code: true } } },
+    });
+    if (!existing) throw new NotFoundException('Service request not found.');
+
+    const transitions: Record<MemberServiceRequestStatus, MemberServiceRequestStatus[]> = {
+      SUBMITTED: ['RECEIVED', 'IN_REVIEW', 'REJECTED', 'WITHDRAWN'],
+      RECEIVED: ['IN_REVIEW', 'IN_PROGRESS', 'WAITING_FOR_MEMBER', 'WAITING_FOR_EXTERNAL_PARTY', 'REJECTED'],
+      IN_REVIEW: ['IN_PROGRESS', 'WAITING_FOR_MEMBER', 'WAITING_FOR_EXTERNAL_PARTY', 'REJECTED'],
+      IN_PROGRESS: ['WAITING_FOR_MEMBER', 'WAITING_FOR_EXTERNAL_PARTY', 'RESOLVED', 'REJECTED'],
+      WAITING_FOR_MEMBER: ['IN_REVIEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'],
+      WAITING_FOR_EXTERNAL_PARTY: ['IN_REVIEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'],
+      RESOLVED: ['IN_PROGRESS', 'CLOSED'],
+      REJECTED: ['CLOSED'],
+      WITHDRAWN: ['CLOSED'],
+      CLOSED: [],
+    };
+    if (!transitions[existing.status].includes(dto.status)) {
+      throw new ConflictException({
+        code: 'INVALID_SERVICE_REQUEST_TRANSITION',
+        message: `A request cannot move from ${existing.status} to ${dto.status}.`,
+      });
+    }
+
+    const response = dto.memberVisibleResponse?.trim() || null;
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.memberServiceRequest.update({
+        where: { id },
+        data: {
+          status: dto.status,
+          ...(response ? { latestMemberVisibleResponse: response } : {}),
+          activities: {
+            create: {
+              actorUserId,
+              message: response || `Request status changed to ${dto.status}.`,
+              isMemberVisible: !!response,
+              fromStatus: existing.status,
+              toStatus: dto.status,
+            },
+          },
+        },
+        include: { serviceDefinition: { select: { title: true, code: true } } },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId, actorUserId, action: 'UPDATE',
+          entityType: 'MemberServiceRequest', entityId: id,
+          oldValue: { status: existing.status },
+          newValue: { status: updated.status, memberVisibleResponse: response },
+        },
+      });
+      return this.toMemberRequest(updated);
+    });
   }
 
   async createDefinition(organizationId: string, actorUserId: string, dto: CreateMemberServiceDefinitionDto) {
