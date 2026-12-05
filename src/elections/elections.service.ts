@@ -46,17 +46,34 @@ export class ElectionsService {
     const code = input.code?.trim().toUpperCase();
     const title = input.title?.trim();
     if (!code || !title) throw new ConflictException({ code: 'ELECTION_CYCLE_FIELDS_REQUIRED' });
+
+    const parsedScheduleDates = [
+      input.nominationsOpenAt ? parseInstitutionalDate(input.nominationsOpenAt) : null,
+      input.nominationsCloseAt ? parseInstitutionalDate(input.nominationsCloseAt) : null,
+      input.campaignStartsAt ? parseInstitutionalDate(input.campaignStartsAt) : null,
+      input.campaignEndsAt ? parseInstitutionalDate(input.campaignEndsAt) : null,
+      input.votingStartsAt ? parseInstitutionalDate(input.votingStartsAt) : null,
+      input.votingEndsAt ? parseInstitutionalDate(input.votingEndsAt) : null,
+    ];
+    if (parsedScheduleDates.some((date) => date !== null && !Number.isFinite(date.getTime()))) {
+      throw new ConflictException({ code: 'INVALID_ELECTION_CYCLE_DATE' });
+    }
+    const [
+      nominationsOpenAt, nominationsCloseAt, campaignStartsAt,
+      campaignEndsAt, votingStartsAt, votingEndsAt,
+    ] = parsedScheduleDates;
+
     return this.prisma.$transaction(async (tx) => {
       const cycle = await tx.electionCycle.create({
         data: {
           organizationId, createdBy: actorUserId, code, title,
           description: input.description?.trim() || null,
-          nominationsOpenAt: input.nominationsOpenAt ? parseInstitutionalDate(input.nominationsOpenAt) : null,
-          nominationsCloseAt: input.nominationsCloseAt ? parseInstitutionalDate(input.nominationsCloseAt) : null,
-          campaignStartsAt: input.campaignStartsAt ? parseInstitutionalDate(input.campaignStartsAt) : null,
-          campaignEndsAt: input.campaignEndsAt ? parseInstitutionalDate(input.campaignEndsAt) : null,
-          votingStartsAt: input.votingStartsAt ? parseInstitutionalDate(input.votingStartsAt) : null,
-          votingEndsAt: input.votingEndsAt ? parseInstitutionalDate(input.votingEndsAt) : null,
+          nominationsOpenAt,
+          nominationsCloseAt,
+          campaignStartsAt,
+          campaignEndsAt,
+          votingStartsAt,
+          votingEndsAt,
         },
       });
       await tx.auditLog.create({ data: {
