@@ -93,6 +93,7 @@ CREATE TABLE "ElectionApplication" (
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL,
   CONSTRAINT "ElectionApplication_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "ElectionApplication_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT "ElectionApplication_electionCycleId_fkey" FOREIGN KEY ("electionCycleId") REFERENCES "ElectionCycle"("id") ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT "ElectionApplication_memberId_fkey" FOREIGN KEY ("memberId") REFERENCES "Member"("id") ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT "ElectionApplication_runningMateMemberId_fkey" FOREIGN KEY ("runningMateMemberId") REFERENCES "Member"("id") ON DELETE SET NULL ON UPDATE CASCADE,
