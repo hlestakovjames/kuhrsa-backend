@@ -47,6 +47,17 @@ describe('resolveUniqueElectionWinners', () => {
       { positionId: 'chair', candidates: [{ applicationId: 'app-a', votes: 2 }] },
       { positionId: 'chair', candidates: [{ applicationId: 'app-b', votes: 1 }] },
     ],
+    [
+      { positionId: 'chair', candidates: [
+        { applicationId: 'app-a', votes: 2 },
+        { applicationId: 'app-a', votes: 1 },
+      ] },
+    ],
+    [
+      { positionId: 'chair', candidates: [{ applicationId: 'app-a', votes: 2 }] },
+      { positionId: 'treasurer', candidates: [{ applicationId: 'app-a', votes: 1 }] },
+    ],
+
   ])('rejects malformed tally results: %p', (results) => {
     expect(() => resolveUniqueElectionWinners(results)).toThrow(ConflictException);
   });
