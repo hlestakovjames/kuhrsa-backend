@@ -887,6 +887,10 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     this.documentScannerConfig();
     const document = await this.prisma.eventDocument.findFirst({ where: { id: documentId, organizationId, eventId, visibility: allowedVisibility } });
     if (!document) throw new NotFoundException('Event document not found.');
+    // Re-scan at access time as well. This protects legacy records created before
+    // the quarantine workflow and prevents serving objects if their stored bytes
+    // were changed outside the application.
+    await this.scanDocument(document.storageKey, document.name, document.sizeBytes, document.mimeType);
     const signed = this.presignR2('GET', document.storageKey, 300);
     return { downloadUrl: signed.url, expiresInSeconds: 300, fileName: document.name, contentType: document.mimeType };
   }
