@@ -73,11 +73,11 @@ The IEC's internal Vice Chairperson is an officer of the Commission; it does not
 - The system must distinguish tally completion from final results, petition resolution, oath and assumption of office. It must not automatically publish or activate elected assignments merely because votes have been tallied.
 - The IEC's final report and closure are part of the constitutional lifecycle (Article X).
 
-## 7. Membership eligibility and constitutional discrepancy
+## 7. Membership eligibility and meaning of Ordinary Member
 
-The currently approved membership policy states that only Students may vote and contest elective executive positions; Students are subject to the four-year maximum and verified entitlement. Alumni membership requires confirmed graduation. Lecturers and Alumni are not eligible to vote or contest under the currently approved Student-only rule.
+The Project Owner has clarified that **Ordinary Members means Students** in KUHRSA. Accordingly, the Constitution's Article IX 9.2 reference to duly registered Ordinary Members is consistent with the approved Student-only voting policy; it does not create a separate Alumni or Lecturer voter class.
 
-The Constitution's Article IX 9.2 wording refers to duly registered Ordinary Members for voting, while candidate qualifications also refer to registered students. If the constitutional definition of Ordinary Member could include categories beyond Students, that is a policy/constitutional discrepancy requiring explicit Project Owner or competent constitutional interpretation. Do not silently broaden or narrow the approved voter pool in code.
+For election eligibility, Ordinary Member status must map to the Students membership category. Students remain subject to the four-year maximum and verified entitlement, together with applicable constitutional candidate qualifications. Alumni membership requires confirmed graduation. Alumni and Lecturers are not eligible to vote or contest elective executive positions under this clarified rule.
 
 Eligibility must be evaluated server-side against authoritative records and the policy version applicable to the election. Do not silently use financial arrears, generic good-standing or disciplinary labels as election disqualifiers without explicit approval.
 
