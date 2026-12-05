@@ -21,6 +21,7 @@ import { CreateEventTaskDto, UpdateEventTaskDto, CreateEventLogisticsDto, Update
 import { randomUUID, createHmac, timingSafeEqual, createHash } from 'crypto';
 import { CreateEventDocumentUploadDto } from './dto/event-document-upload.dto';
 import { ManageEventParticipantDto } from './dto/manage-event-participant.dto';
+import { UpdateVenueDto } from './dto/update-venue.dto';
 import { QrCheckInDto } from './dto/qr-check-in.dto';
 
 @Injectable()
@@ -575,7 +576,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
 
   async findVenues(organizationId: string) {
     return this.prisma.eventVenue.findMany({
-      where: { organizationId, isActive: true },
+      where: { organizationId },
       orderBy: { name: 'asc' },
     });
   }
@@ -827,6 +828,27 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       this.prisma.eventCertificate.count({ where: { organizationId, eventId, revokedAt: null } }),
     ]);
     return { event: { id: event.id, title: event.title, kind: event.kind, status: event.status, startsAt: event.startsAt, endsAt: event.endsAt, venue: event.venue?.name ?? null }, registrations, cancelledRegistrations, attendance, attendanceRate: registrations ? Math.round(attendance / registrations * 10000) / 100 : 0, tasksByStatus: tasks.map((item) => ({ status: item.status, count: item._count._all })), certificatesIssued: certificates };
+  }
+
+  async updateVenue(organizationId: string, actorUserId: string, venueId: string, dto: UpdateVenueDto) {
+    const current = await this.prisma.eventVenue.findFirst({ where: { id: venueId, organizationId } });
+    if (!current) throw new NotFoundException('Event venue not found.');
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const venue = await tx.eventVenue.update({ where: { id: venueId }, data: { ...(dto.name !== undefined ? { name: dto.name.trim() } : {}), ...(dto.location !== undefined ? { location: dto.location?.trim() || null } : {}), ...(dto.capacity !== undefined ? { capacity: dto.capacity } : {}), ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}), ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}) } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'EventVenue', entityId: venueId, oldValue: { name: current.name, isActive: current.isActive, capacity: current.capacity }, newValue: { name: venue.name, isActive: venue.isActive, capacity: venue.capacity } } });
+      return venue;
+    });
+    return updated;
+  }
+
+  async deactivateVenue(organizationId: string, actorUserId: string, venueId: string) {
+    const venue = await this.prisma.eventVenue.findFirst({ where: { id: venueId, organizationId, isActive: true } });
+    if (!venue) throw new NotFoundException('Active event venue not found.');
+    const upcoming = await this.prisma.event.count({ where: { organizationId, venueId, status: EventStatus.PUBLISHED, endsAt: { gte: new Date() } } });
+    if (upcoming > 0) throw new BadRequestException('Reassign or cancel upcoming published events before deactivating this venue.');
+    const updated = await this.prisma.eventVenue.update({ where: { id: venueId }, data: { isActive: false } });
+    await this.prisma.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'EventVenue', entityId: venueId, oldValue: { isActive: true }, newValue: { isActive: false }, reason: 'Venue deactivated by administrator.' } });
+    return updated;
   }
 
   private async findVenue(organizationId: string, venueId: string) {
