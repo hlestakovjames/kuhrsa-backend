@@ -19,7 +19,7 @@ export class SecretariatController {
 
   @Get('correspondence')
   @UseGuards(PermissionsGuard)
-  @Permissions('secretariat.correspondence.read')
+  @Permissions('secretariat.correspondence.view')
   listCorrespondence(@Request() req: AuthenticatedRequest, @Query('direction') direction?: string) {
     return this.service.listCorrespondence(req.user.organizationId, direction);
   }
