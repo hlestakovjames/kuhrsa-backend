@@ -172,13 +172,6 @@ async function main() {
 
   console.log(`System roles ready: ${roleRecords.size}`);
 
-  // 5. Super Administrator gets all permissions
-  const superAdmin = roleRecords.get('SUPER_ADMINISTRATOR');
-
-  if (!superAdmin) {
-    throw new Error('Super Administrator role was not created.');
-  }
-
   // 5. Super Administrator receives broad platform permissions, but IEC
   // authority is constitutional and must never be inherited from an admin role.
   const superAdmin = roleRecords.get('SUPER_ADMINISTRATOR');
