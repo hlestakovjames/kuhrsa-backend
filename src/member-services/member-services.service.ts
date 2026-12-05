@@ -1,5 +1,5 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { MemberServiceRequestStatus, ServiceAccessClassification } from '../../generated/prisma/client';
+import { MemberServiceRequestStatus, Prisma, ServiceAccessClassification } from '../../generated/prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMemberServiceRequestDto } from './dto/create-member-service-request.dto';
@@ -133,7 +133,7 @@ export class MemberServicesService {
     });
   }
 
-  private toMemberRequest(request: any) {
+  private toMemberRequest(request: Prisma.MemberServiceRequestGetPayload<{ include: { serviceDefinition: { select: { title: true; code: true } } } }>) {
     return {
       id: request.id,
       reference: request.reference,
