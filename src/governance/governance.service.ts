@@ -1156,6 +1156,44 @@ export class GovernanceService {
   }
 
 
+  async listEligibleElectionHandoffs(organizationId: string) {
+    return this.prisma.electionCycle.findMany({
+      where: {
+        organizationId, status: 'ASSUMED',
+        finalResultsAt: { not: null },
+        finalResultsResolutionReference: { not: null },
+        oathCompletedAt: { not: null }, oathEvidenceReference: { not: null },
+        assumedAt: { not: null }, assumptionEvidenceReference: { not: null },
+        tally: { isNot: null },
+      },
+      select: {
+        id: true, code: true, title: true, status: true,
+        finalResultsResolutionReference: true, assumedAt: true,
+        assumptionEvidenceReference: true,
+      },
+      orderBy: { assumedAt: 'desc' },
+    });
+  }
+
+  async getElectionHandoffTally(organizationId: string, cycleId: string) {
+    const cycle = await this.prisma.electionCycle.findFirst({
+      where: {
+        id: cycleId, organizationId, status: 'ASSUMED',
+        finalResultsAt: { not: null }, finalResultsResolutionReference: { not: null },
+        oathCompletedAt: { not: null }, oathEvidenceReference: { not: null },
+        assumedAt: { not: null }, assumptionEvidenceReference: { not: null },
+      },
+      select: { id: true },
+    });
+    if (!cycle) throw new NotFoundException('Eligible assumed election cycle not found.');
+    const tally = await this.prisma.electionTally.findFirst({
+      where: { organizationId, electionCycleId: cycleId },
+      select: { results: true },
+    });
+    if (!tally) throw new NotFoundException('Election tally has not been declared.');
+    return tally;
+  }
+
   async createElectionGovernanceHandoff(
     organizationId: string,
     actorUserId: string,
