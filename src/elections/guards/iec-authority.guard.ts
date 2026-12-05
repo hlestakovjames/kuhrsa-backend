@@ -19,11 +19,11 @@ export class IecAuthorityGuard implements CanActivate {
       throw new ForbiddenException('User not authenticated.');
     }
 
-    const isSuperAdministrator = user.userRoles?.some(
-      (assignment) => assignment.role.code === 'SUPER_ADMINISTRATOR',
+    const isPlatformAdministrator = user.userRoles?.some(
+      (assignment) => ['SUPER_ADMINISTRATOR', 'ADMINISTRATOR'].includes(assignment.role.code),
     ) ?? false;
 
-    if (!user.isSystemOwner && isSuperAdministrator) {
+    if (!user.isSystemOwner && isPlatformAdministrator) {
       throw new ForbiddenException({
         code: 'PLATFORM_ADMIN_HAS_NO_IEC_AUTHORITY',
         message: 'IEC authority belongs to the approved Electoral Commission, not Super Administrators or ordinary Administrators.',
