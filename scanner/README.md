@@ -27,3 +27,8 @@ The backend uploads first to a private R2 `quarantine/` key. It retrieves the ob
 - Monitor container health, ClamAV signature freshness, scan latency, and rejected/inconclusive counts.
 - Apply platform resource limits and keep ClamAV definitions updated.
 - This service scans file contents but does not sanitize macros, repair files, or guarantee detection of every novel threat. Continue enforcing file-type and size allowlists and access controls.
+
+
+## R2 quarantine retention
+
+Configure an R2 lifecycle rule to expire objects under the `quarantine/` prefix after a short retention window (for example, 24 hours). This is a backstop for interrupted requests or failed cleanup; it is not a substitute for scanning. Keep the approved `documents/` prefix outside that expiration rule. The bucket must remain private.
