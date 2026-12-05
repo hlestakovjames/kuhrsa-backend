@@ -65,3 +65,6 @@ jobs:
 
       - name: Build backend
         run: npm run build
+
+      - name: Build private ClamAV scanner container
+        run: docker build --tag kuhrsa-document-scanner:ci ./scanner
