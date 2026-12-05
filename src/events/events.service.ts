@@ -5,6 +5,8 @@ import {
   Logger,
   NotFoundException,
   Optional,
+  OnModuleDestroy,
+  OnModuleInit,
 } from '@nestjs/common';
 import {
   AttendanceMethod,
@@ -17,7 +19,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CheckInDto, CreateEventDto, CreateVenueDto, UpdateEventDto } from './dto/event.dto';
 
 @Injectable()
-export class EventsService {
+export class EventsService implements OnModuleInit, OnModuleDestroy {
+  private reminderInterval?: ReturnType<typeof setInterval>;
   private readonly logger = new Logger(EventsService.name);
 
   constructor(
@@ -51,6 +54,49 @@ export class EventsService {
     }
   }
 
+  onModuleInit() {
+    if (process.env.EVENT_REMINDERS_ENABLED === 'false') return;
+    this.reminderInterval = setInterval(() => {
+      void this.processUpcomingReminders();
+    }, 5 * 60 * 1000);
+    this.reminderInterval.unref?.();
+    void this.processUpcomingReminders();
+  }
+
+  onModuleDestroy() {
+    if (this.reminderInterval) clearInterval(this.reminderInterval);
+  }
+
+  async processUpcomingReminders() {
+    if (!this.notificationsService) return;
+    try {
+      const now = Date.now();
+      const reminderWindowStart = new Date(now + (24 * 60 - 5) * 60 * 1000);
+      const reminderWindowEnd = new Date(now + 24 * 60 * 60 * 1000);
+      const events = await this.prisma.event.findMany({
+        where: {
+          status: EventStatus.PUBLISHED,
+          startsAt: { gte: reminderWindowStart, lt: reminderWindowEnd },
+        },
+        select: {
+          id: true, organizationId: true, title: true, startsAt: true,
+          registrations: {
+            where: { status: EventRegistrationStatus.REGISTERED },
+            select: { memberId: true },
+          },
+        },
+      });
+      for (const event of events) {
+        await Promise.all(event.registrations.map((registration) => this.notifyMember(
+          registration.memberId, event.organizationId, event.id, 'reminder-24h',
+          'Reminder: ' + event.title + ' is tomorrow',
+          'This is a reminder that ' + event.title + ' starts at ' + event.startsAt.toISOString() + '. Please review the event details in KUHRSA.',
+        )));
+      }
+    } catch (error) {
+      this.logger.warn('Upcoming event reminders could not be processed: ' + (error instanceof Error ? error.message : 'Unknown error'));
+    }
+  }
   private validateDates(input: {
     startsAt?: string;
     endsAt?: string;
