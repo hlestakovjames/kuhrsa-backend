@@ -427,9 +427,15 @@ export class ElectionsService {
     if (cycle.status !== 'DRAFT' && cycle.status !== 'ANNOUNCED') {
       throw new ConflictException({ code: 'ELECTION_CYCLE_NOT_READY_FOR_NOMINATIONS' });
     }
-    const commission = await this.prisma.electoralCommission.findUnique({ where: { electionCycleId: cycleId } });
+    const commission = await this.prisma.electoralCommission.findUnique({
+      where: { electionCycleId: cycleId }, include: { commissioners: true },
+    });
     if (!commission || commission.status !== ElectoralCommissionStatus.ACTIVE) {
       throw new ConflictException({ code: 'ACTIVE_IEC_REQUIRED' });
+    }
+    const actorMember = await this.prisma.member.findFirst({ where: { organizationId, userId: actorUserId }, select: { id: true } });
+    if (!actorMember || !commission.commissioners.some((item) => item.memberId === actorMember.id && item.status === ElectoralCommissionerStatus.APPROVED)) {
+      throw new ForbiddenException({ code: 'IEC_COMMISSIONER_ONLY' });
     }
     if (!input.universityApprovalReference?.trim() || !input.universityApprovalAt) {
       throw new ConflictException({ code: 'UNIVERSITY_ELECTION_APPROVAL_REQUIRED' });
