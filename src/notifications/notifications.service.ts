@@ -575,7 +575,7 @@ export class NotificationsService {
     const escapedMessage = message.replace(/[&<>"']/g, (character) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     })[character] || character);
-    let notification;
+    let notification: { id: string };
     try {
       notification = await this.createNotification({
         organizationId: member.organizationId, memberId: member.id, userId: member.user?.id,
