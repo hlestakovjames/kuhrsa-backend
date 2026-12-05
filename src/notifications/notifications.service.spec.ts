@@ -27,6 +27,7 @@ describe('NotificationsService member access', () => {
   beforeEach(() => {
     prisma = {
       notification: {
+        findUnique: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
