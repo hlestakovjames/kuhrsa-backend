@@ -276,18 +276,19 @@ export class SecretariatService {
   }
 
   async getReports(organizationId: string) {
-    const [correspondence, letterDrafts, noticeDrafts, documents] = await Promise.all([
+    const [correspondence, letterDrafts, noticeDrafts, documents, pendingStorageLink] = await Promise.all([
       this.prisma.secretariatCorrespondence.groupBy({ by: ['direction', 'status'], where: { organizationId }, _count: { _all: true } }),
       this.prisma.secretariatLetterDraft.groupBy({ by: ['status'], where: { organizationId }, _count: { _all: true } }),
       this.prisma.secretariatNoticeDraft.groupBy({ by: ['status'], where: { organizationId }, _count: { _all: true } }),
       this.prisma.secretariatDocument.count({ where: { organizationId } }),
+      this.prisma.secretariatDocument.count({ where: { organizationId, storageStatus: 'PENDING_STORAGE_LINK' } }),
     ]);
     return {
       generatedAt: new Date().toISOString(),
       correspondence: correspondence.map((row) => ({ direction: row.direction, status: row.status, count: row._count._all })),
       letterDrafts: letterDrafts.map((row) => ({ status: row.status, count: row._count._all })),
       noticeDrafts: noticeDrafts.map((row) => ({ status: row.status, count: row._count._all })),
-      documents: { total: documents, pendingStorageLink: documents },
+      documents: { total: documents, pendingStorageLink },
     };
   }
 
