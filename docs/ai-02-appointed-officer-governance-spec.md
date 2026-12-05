@@ -74,7 +74,7 @@ A formal appointment creates a PENDING PositionAssignment. It does not automatic
 - Each appointed officer serves only for the remainder of the current Executive Board term.
 - The appointment end date must equal the selected current Executive Board term end date.
 - The appointee may be considered for reappointment by a subsequent administration, subject to a fresh recommendation and General Assembly approval.
-- A vacancy or replacement must follow the same recommendation, General Assembly approval, administrative formalization and oath sequence, subject to the Constitution's vacancy provisions.
+- This implementation covers initial appointments to the approved appointed offices. A vacancy replacement must follow the same authority sequence, but must not use this endpoint operationally until Article VII 7.14(6)'s vacancy-specific eligibility rule is interpreted and its additional check is implemented.
 
 ## 6. Constitutional cross-check
 
