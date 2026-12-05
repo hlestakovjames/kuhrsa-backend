@@ -16,6 +16,10 @@ import { AuthenticatedRequest } from '../auth/types/authenticated-request';
 
 import { CreatePositionAssignmentDto } from './dto/create-position-assignment.dto';
 import { CreateElectionGovernanceHandoffDto } from './dto/create-election-governance-handoff.dto';
+import { CreateAppointmentRecommendationDto } from './dto/create-appointment-recommendation.dto';
+import { DecideAppointmentNominationDto } from './dto/decide-appointment-nomination.dto';
+import { FormalizeAppointmentDto } from './dto/formalize-appointment.dto';
+import { RecordAppointmentOathDto } from './dto/record-appointment-oath.dto';
 import { CreatePositionDto } from './dto/create-position.dto';
 import { CreateTermDto } from './dto/create-term.dto';
 import { UpdatePositionAssignmentDto } from './dto/update-position-assignment.dto';
@@ -166,6 +170,43 @@ export class GovernanceController {
     );
   }
 
+
+
+  // APPOINTED OFFICER APPOINTMENT WORKFLOW
+  @Get('appointments')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.appointments.view')
+  listAppointmentNominations(@Request() req: AuthenticatedRequest) {
+    return this.governanceService.listAppointmentNominations(req.user.organizationId);
+  }
+
+  @Post('appointments/recommend')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.appointments.recommend')
+  recommendAppointment(@Body() dto: CreateAppointmentRecommendationDto, @Request() req: AuthenticatedRequest) {
+    return this.governanceService.recommendAppointment(req.user.organizationId, req.user.id, dto);
+  }
+
+  @Post('appointments/:id/ga-decision')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.appointments.ga_approve')
+  decideAppointment(@Param('id') id: string, @Body() dto: DecideAppointmentNominationDto, @Request() req: AuthenticatedRequest) {
+    return this.governanceService.decideAppointmentNomination(id, req.user.organizationId, req.user.id, dto);
+  }
+
+  @Post('appointments/:id/formalize')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.appointments.formalize')
+  formalizeAppointment(@Param('id') id: string, @Body() dto: FormalizeAppointmentDto, @Request() req: AuthenticatedRequest) {
+    return this.governanceService.formalizeAppointment(id, req.user.organizationId, req.user.id, dto);
+  }
+
+  @Post('appointments/:id/oath')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.appointments.oath_record')
+  recordAppointmentOath(@Param('id') id: string, @Body() dto: RecordAppointmentOathDto, @Request() req: AuthenticatedRequest) {
+    return this.governanceService.recordAppointmentOath(id, req.user.organizationId, req.user.id, dto);
+  }
 
   @Get('election-handoffs')
   @UseGuards(PermissionsGuard)
