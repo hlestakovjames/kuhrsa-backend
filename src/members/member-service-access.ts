@@ -31,6 +31,8 @@ export type MemberServiceAccessReasonCode =
   | 'INVALID_ACCESS_CONFIGURATION'
   | 'SOURCE_DATA_INCONSISTENT'
   | 'CURRENT_MEMBERSHIP_REQUIRED'
+  | 'MEMBERSHIP_NOT_LAPSED'
+  | 'FUTURE_MEMBERSHIP_PERIOD_EXISTS'
   | EligibilityReasonCode;
 
 export interface MemberServiceAccessConfiguration {
@@ -169,6 +171,12 @@ export function evaluateMemberServiceAccess(
       member.status === 'PENDING') {
     return denied(input, 'MEMBER_SUSPENDED_OR_ARCHIVED');
   }
+  // Former-member access is only for an explicitly inactive membership.
+  // An ACTIVE member with no current period is inconsistent and must not be
+  // silently reclassified as lapsed while lifecycle reconciliation is pending.
+  if (member.status !== 'INACTIVE') {
+    return denied(input, 'MEMBERSHIP_NOT_LAPSED');
+  }
   if (member.activationStatus !== 'COMPLETED' &&
       !(member.activationStatus === 'NOT_REQUIRED' &&
         member.legacyActivationExemptionApproved === true)) {
@@ -208,6 +216,12 @@ export function evaluateMemberServiceAccess(
     return denied(input, 'CURRENT_MEMBERSHIP_REQUIRED');
   }
 
+  // A pending or future active period represents a renewal/activation in
+  // progress. Do not grant former-member access until that period is resolved.
+  if (periods.some((period) => period.startsAt.getTime() > evaluatedAt.getTime())) {
+    return denied(input, 'FUTURE_MEMBERSHIP_PERIOD_EXISTS');
+  }
+
   const priorPeriods = periods.filter(
     (period) =>
       (period.status === 'ACTIVE' || period.status === 'EXPIRED') &&
@@ -215,6 +229,18 @@ export function evaluateMemberServiceAccess(
   );
   if (priorPeriods.length === 0) {
     return denied(input, 'NO_PREVIOUS_MEMBERSHIP_PERIOD');
+  }
+
+  const orderedPriorPeriods = [...priorPeriods].sort(
+    (left, right) => left.startsAt.getTime() - right.startsAt.getTime(),
+  );
+  for (let index = 1; index < orderedPriorPeriods.length; index += 1) {
+    if (
+      orderedPriorPeriods[index].startsAt.getTime() <
+      orderedPriorPeriods[index - 1].endsAt.getTime()
+    ) {
+      return denied(input, 'SOURCE_DATA_INCONSISTENT');
+    }
   }
 
   const latestPriorPeriod = priorPeriods.reduce((latest, period) =>
