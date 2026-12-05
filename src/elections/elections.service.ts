@@ -45,12 +45,12 @@ export class ElectionsService {
         data: {
           organizationId, createdBy: actorUserId, code, title,
           description: input.description?.trim() || null,
-          nominationsOpenAt: input.nominationsOpenAt ? new Date(input.nominationsOpenAt) : null,
-          nominationsCloseAt: input.nominationsCloseAt ? new Date(input.nominationsCloseAt) : null,
-          campaignStartsAt: input.campaignStartsAt ? new Date(input.campaignStartsAt) : null,
-          campaignEndsAt: input.campaignEndsAt ? new Date(input.campaignEndsAt) : null,
-          votingStartsAt: input.votingStartsAt ? new Date(input.votingStartsAt) : null,
-          votingEndsAt: input.votingEndsAt ? new Date(input.votingEndsAt) : null,
+          nominationsOpenAt: input.nominationsOpenAt ? parseInstitutionalDate(input.nominationsOpenAt) : null,
+          nominationsCloseAt: input.nominationsCloseAt ? parseInstitutionalDate(input.nominationsCloseAt) : null,
+          campaignStartsAt: input.campaignStartsAt ? parseInstitutionalDate(input.campaignStartsAt) : null,
+          campaignEndsAt: input.campaignEndsAt ? parseInstitutionalDate(input.campaignEndsAt) : null,
+          votingStartsAt: input.votingStartsAt ? parseInstitutionalDate(input.votingStartsAt) : null,
+          votingEndsAt: input.votingEndsAt ? parseInstitutionalDate(input.votingEndsAt) : null,
         },
       });
       await tx.auditLog.create({ data: {
@@ -75,7 +75,7 @@ export class ElectionsService {
         organizationId, electionCycleId: cycleId, createdBy: actorUserId,
         status: ElectoralCommissionStatus.SETUP,
         invitationReference: input.invitationReference?.trim() || null,
-        invitationDate: input.invitationDate ? new Date(input.invitationDate) : null,
+        invitationDate: input.invitationDate ? parseInstitutionalDate(input.invitationDate) : null,
       }});
       await tx.auditLog.create({ data: {
         organizationId, actorUserId, action: 'CREATE',
