@@ -16,4 +16,16 @@ describe('ElectionsService internal IEC officer election', () => {
       response: { code: 'IEC_INTERNAL_ELECTION_EVIDENCE_CONTRACT_REQUIRED' },
     });
   });
+  it('rejects invalid election schedule dates before opening a database transaction', async () => {
+    const service = new ElectionsService({} as any);
+
+    await expect(service.createCycle('org-1', 'admin-1', {
+      code: 'KUHRSA-2027',
+      title: 'KUHRSA Executive Elections 2027',
+      nominationsOpenAt: '2026-02-30',
+    })).rejects.toMatchObject({
+      response: { code: 'INVALID_ELECTION_CYCLE_DATE' },
+    });
+  });
+
 });
