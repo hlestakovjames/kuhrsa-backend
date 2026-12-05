@@ -244,6 +244,21 @@ export class MembersService {
       );
     }
 
+    const existingMemberEmail = await this.prisma.member.findFirst({
+      where: {
+        organizationId,
+        email,
+      },
+      select: { id: true },
+    });
+
+    if (existingMemberEmail) {
+      throw new ConflictException({
+        code: 'MEMBER_EMAIL_IN_USE',
+        message: 'This email address is already assigned to a KUHRSA member record.',
+      });
+    }
+
     const createdMember = await this.prisma.$transaction(
       async (tx: Prisma.TransactionClient) => {
         const memberNumber = await this.memberNumberService.generate(
@@ -594,6 +609,39 @@ export class MembersService {
     }
 
     const email = dto.email !== undefined ? effectiveEmail : undefined;
+
+    if (
+      dto.email !== undefined &&
+      effectiveEmail !== existingMember.email?.trim().toLowerCase()
+    ) {
+      const duplicateMember = await this.prisma.member.findFirst({
+        where: {
+          organizationId,
+          email: effectiveEmail,
+          id: { not: id },
+        },
+        select: { id: true },
+      });
+
+      if (duplicateMember) {
+        throw new ConflictException({
+          code: 'MEMBER_EMAIL_IN_USE',
+          message: 'This email address is already assigned to another KUHRSA member.',
+        });
+      }
+
+      const existingAccount = await this.prisma.user.findUnique({
+        where: { email: effectiveEmail },
+        select: { id: true },
+      });
+
+      if (existingAccount && existingAccount.id !== existingMember.userId) {
+        throw new ConflictException({
+          code: 'MEMBER_EMAIL_IN_USE',
+          message: 'This email address is already associated with another KUHRSA account.',
+        });
+      }
+    }
 
     if (registrationNumber !== undefined && registrationNumber !== null) {
       if (registrationNumber !== existingMember.registrationNumber) {
