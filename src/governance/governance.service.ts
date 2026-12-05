@@ -1330,19 +1330,32 @@ export class GovernanceService {
     if (!dto.approved && !dto.rejectionReason?.trim()) throw new ConflictException({ code: 'REJECTION_REASON_REQUIRED', message: 'A reason must be recorded when a nomination is rejected.' });
 
     return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const resolutionDate = new Date(dto.resolutionDate);
+      const establishesOffice = dto.approved && dto.establishesOffice === true;
       const updated = await tx.appointmentNomination.update({ where: { id }, data: {
         status: dto.approved ? 'GA_APPROVED' : 'GA_REJECTED',
         gaResolutionReference: dto.resolutionReference.trim(),
-        gaResolutionDate: new Date(dto.resolutionDate),
+        gaResolutionDate: resolutionDate,
         gaApprovedByUserId: actorUserId,
         gaDecisionAt: new Date(),
         rejectionReason: dto.approved ? null : dto.rejectionReason!.trim(),
       } });
+      if (establishesOffice) {
+        await tx.position.update({ where: { id: nomination.positionId }, data: {
+          establishmentResolutionReference: dto.resolutionReference.trim(),
+          establishmentResolutionDate: resolutionDate,
+        } });
+        await tx.auditLog.create({ data: {
+          organizationId, actorUserId, action: 'UPDATE', entityType: 'Position', entityId: nomination.positionId,
+          oldValue: { establishmentResolutionReference: null, establishmentResolutionDate: null },
+          newValue: { establishmentResolutionReference: dto.resolutionReference.trim(), establishmentResolutionDate: resolutionDate.toISOString(), source: 'GENERAL_ASSEMBLY_APPOINTMENT_RESOLUTION' },
+        } });
+      }
       await tx.auditLog.create({ data: {
         organizationId, actorUserId, action: dto.approved ? 'APPROVE' : 'REJECT',
         entityType: 'AppointmentNomination', entityId: id,
         oldValue: { status: nomination.status },
-        newValue: { status: updated.status, resolutionReference: updated.gaResolutionReference, resolutionDate: updated.gaResolutionDate?.toISOString(), rejectionReason: updated.rejectionReason },
+        newValue: { status: updated.status, resolutionReference: updated.gaResolutionReference, resolutionDate: updated.gaResolutionDate?.toISOString(), establishesOffice, rejectionReason: updated.rejectionReason },
       } });
       return updated;
     });
@@ -1372,8 +1385,13 @@ export class GovernanceService {
     if (nomination.position.code === 'ICT_MANAGER' && !nomination.competenceEvidenceReference) {
       throw new ConflictException({ code: 'ICT_COMPETENCE_EVIDENCE_REQUIRED', message: 'ICT competence evidence is required before formal appointment.' });
     }
-    if (!dto.constitutionalAuthorityReference.trim()) {
-      throw new ConflictException({ code: 'CONSTITUTIONAL_AUTHORITY_EVIDENCE_REQUIRED', message: 'Record the General Assembly resolution or constitutional amendment establishing/authorizing this office before formal appointment.' });
+    if (nomination.position.constitutionalBasis !== 'GA_ESTABLISHMENT_REQUIRED' ||
+        !nomination.position.establishmentResolutionReference ||
+        !nomination.position.establishmentResolutionDate) {
+      throw new ConflictException({ code: 'OFFICE_ESTABLISHMENT_RESOLUTION_REQUIRED', message: 'The General Assembly must have an explicit recorded resolution establishing this appointed office before formal appointment.' });
+    }
+    if (dto.constitutionalAuthorityReference.trim() !== nomination.position.establishmentResolutionReference) {
+      throw new ConflictException({ code: 'OFFICE_ESTABLISHMENT_REFERENCE_MISMATCH', message: 'The constitutional authority reference must match the recorded General Assembly office-establishment resolution.' });
     }
     if (nomination.term.status !== TermStatus.ACTIVE || nomination.endsAt.getTime() !== nomination.term.endsAt.getTime()) {
       throw new ConflictException({ code: 'APPOINTMENT_TERM_INVALID', message: 'The appointment must remain within the current Executive Board term.' });
@@ -1381,23 +1399,12 @@ export class GovernanceService {
     const roleIds = [...new Set(dto.roleIds ?? [])];
     if (roleIds.length > 0) await this.validatePositionAssignmentRoles(organizationId, roleIds);
     return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      const positionConflict = await tx.positionAssignment.findFirst({ where: {
-        organizationId, positionId: nomination.positionId, termId: nomination.termId,
-        status: { in: [PositionAssignmentStatus.PENDING, PositionAssignmentStatus.ACTIVE] },
-        startsAt: { lt: nomination.endsAt }, endsAt: { gt: nomination.startsAt },
-      } });
-      if (positionConflict) throw new ConflictException({ code: 'POSITION_ALREADY_ASSIGNED', message: 'This appointed office already has a pending or active assignment during the selected term.' });
-      const memberConflict = await tx.positionAssignment.findFirst({ where: {
-        organizationId, memberId: nomination.memberId, termId: nomination.termId,
-        status: { in: [PositionAssignmentStatus.PENDING, PositionAssignmentStatus.ACTIVE] },
-        position: { isExecutive: true },
-        startsAt: { lt: nomination.endsAt }, endsAt: { gt: nomination.startsAt },
-      } });
-      if (memberConflict) throw new ConflictException({ code: 'MEMBER_ALREADY_ASSIGNED', message: 'This nominee already has another pending or active executive assignment during the selected term.' });
       const assignment = await tx.positionAssignment.create({ data: {
         organizationId, memberId: nomination.memberId, positionId: nomination.positionId, termId: nomination.termId,
         appointmentNominationId: nomination.id, status: PositionAssignmentStatus.PENDING,
-        startsAt: nomination.startsAt, endsAt: nomination.endsAt, assignedBy: actorUserId,
+        // A zero-length pending interval prevents the assignment from becoming effective before oath.
+        // The actual start is set atomically when the oath is recorded.
+        startsAt: nomination.endsAt, endsAt: nomination.endsAt, assignedBy: actorUserId,
         notes: 'Formal appointment following General Assembly approval. Awaiting constitutional oath and activation.',
         roles: roleIds.length > 0 ? { create: roleIds.map((roleId) => ({ roleId, assignedBy: actorUserId })) } : undefined,
       } });
@@ -1416,21 +1423,45 @@ export class GovernanceService {
   }
 
   async recordAppointmentOath(id: string, organizationId: string, actorUserId: string, dto: RecordAppointmentOathDto) {
-    const nomination = await this.prisma.appointmentNomination.findFirst({ where: { id, organizationId }, include: { assignment: true } });
+    const nomination = await this.prisma.appointmentNomination.findFirst({
+      where: { id, organizationId }, include: { assignment: true, term: true },
+    });
     if (!nomination) throw new NotFoundException('Appointment nomination not found.');
     if (nomination.status !== 'APPOINTED' || !nomination.assignment) throw new ConflictException({ code: 'FORMAL_APPOINTMENT_REQUIRED', message: 'A formal appointment must exist before oath evidence can be recorded.' });
+    const oathCompletedAt = new Date();
+    if (nomination.term.status !== TermStatus.ACTIVE || oathCompletedAt >= nomination.endsAt ||
+        oathCompletedAt >= nomination.term.endsAt) {
+      throw new ConflictException({ code: 'APPOINTMENT_TERM_ENDED_BEFORE_OATH', message: 'The oath must be completed before the current Executive Board term ends; an appointment cannot take effect after the term.' });
+    }
     return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const positionConflict = await tx.positionAssignment.findFirst({ where: {
+        id: { not: nomination.assignment!.id }, organizationId, positionId: nomination.positionId,
+        termId: nomination.termId, status: { in: [PositionAssignmentStatus.PENDING, PositionAssignmentStatus.ACTIVE] },
+        startsAt: { lt: nomination.endsAt }, endsAt: { gt: oathCompletedAt },
+      } });
+      if (positionConflict) throw new ConflictException({ code: 'POSITION_ALREADY_ASSIGNED', message: 'This appointed office already has a pending or active assignment during the remaining term.' });
+      const memberConflict = await tx.positionAssignment.findFirst({ where: {
+        id: { not: nomination.assignment!.id }, organizationId, memberId: nomination.memberId,
+        termId: nomination.termId, status: { in: [PositionAssignmentStatus.PENDING, PositionAssignmentStatus.ACTIVE] },
+        position: { isExecutive: true }, startsAt: { lt: nomination.endsAt }, endsAt: { gt: oathCompletedAt },
+      } });
+      if (memberConflict) throw new ConflictException({ code: 'MEMBER_ALREADY_ASSIGNED', message: 'This nominee already has another pending or active executive assignment during the remaining term.' });
+      const assignment = await tx.positionAssignment.update({ where: { id: nomination.assignment!.id }, data: {
+        startsAt: oathCompletedAt,
+        notes: 'Formal appointment and constitutional oath completed. Assignment is effective from the oath completion time; activation remains separately controlled.',
+      } });
       const updated = await tx.appointmentNomination.update({ where: { id }, data: {
-        status: 'OATH_COMPLETED', oathEvidenceReference: dto.oathEvidenceReference.trim(),
+        status: 'OATH_COMPLETED', startsAt: oathCompletedAt,
+        oathEvidenceReference: dto.oathEvidenceReference.trim(),
         declarationEvidenceReference: dto.declarationEvidenceReference.trim(),
-        oathRecordedByUserId: actorUserId, oathCompletedAt: new Date(),
+        oathRecordedByUserId: actorUserId, oathCompletedAt,
       } });
       await tx.auditLog.create({ data: {
         organizationId, actorUserId, action: 'UPDATE', entityType: 'AppointmentNomination', entityId: id,
-        oldValue: { status: nomination.status },
-        newValue: { status: updated.status, oathEvidenceReference: updated.oathEvidenceReference, declarationEvidenceReference: updated.declarationEvidenceReference, oathCompletedAt: updated.oathCompletedAt?.toISOString() },
+        oldValue: { status: nomination.status, startsAt: nomination.startsAt.toISOString(), assignmentStartsAt: nomination.assignment!.startsAt.toISOString() },
+        newValue: { status: updated.status, startsAt: updated.startsAt.toISOString(), assignmentStartsAt: assignment.startsAt.toISOString(), oathEvidenceReference: updated.oathEvidenceReference, declarationEvidenceReference: updated.declarationEvidenceReference, oathCompletedAt: updated.oathCompletedAt?.toISOString() },
       } });
-      return updated;
+      return { nomination: updated, assignment };
     });
   }
 
