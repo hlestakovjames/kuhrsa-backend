@@ -169,14 +169,14 @@ export class GovernanceController {
 
   @Get('election-handoffs')
   @UseGuards(PermissionsGuard)
-  @Permissions('governance.assignments.create')
+  @Permissions('governance.election-handoffs.view')
   listEligibleElectionHandoffs(@Request() req: AuthenticatedRequest) {
     return this.governanceService.listEligibleElectionHandoffs(req.user.organizationId);
   }
 
   @Get('election-handoffs/:cycleId/tally')
   @UseGuards(PermissionsGuard)
-  @Permissions('governance.assignments.create')
+  @Permissions('governance.election-handoffs.view')
   getElectionHandoffTally(@Param('cycleId') cycleId: string, @Request() req: AuthenticatedRequest) {
     return this.governanceService.getElectionHandoffTally(req.user.organizationId, cycleId);
   }
