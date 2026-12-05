@@ -1323,7 +1323,7 @@ export class GovernanceService {
   }
 
   async decideAppointmentNomination(id: string, organizationId: string, actorUserId: string, dto: DecideAppointmentNominationDto) {
-    const nomination = await this.prisma.appointmentNomination.findFirst({ where: { id, organizationId } });
+    const nomination = await this.prisma.appointmentNomination.findFirst({ where: { id, organizationId }, include: { position: true } });
     if (!nomination) throw new NotFoundException('Appointment nomination not found.');
     if (nomination.status !== 'RECOMMENDED') throw new ConflictException({ code: 'NOMINATION_NOT_AWAITING_GA', message: 'Only a recommended nomination can receive a General Assembly decision.' });
     if (nomination.recommendedByUserId === actorUserId) throw new ForbiddenException({ code: 'GA_DECISION_ACTOR_MUST_BE_INDEPENDENT', message: 'The General Assembly decision must be recorded by an actor other than the Executive Board recommender.' });
@@ -1341,14 +1341,17 @@ export class GovernanceService {
         rejectionReason: dto.approved ? null : dto.rejectionReason!.trim(),
       } });
       if (establishesOffice) {
-        await tx.position.update({ where: { id: nomination.positionId }, data: {
+        if (nomination.position.constitutionalBasis !== 'GA_ESTABLISHMENT_REQUIRED') {
+          throw new ConflictException({ code: 'POSITION_NOT_AWAITING_GA_ESTABLISHMENT', message: 'This office is not classified as requiring General Assembly establishment evidence.' });
+        }
+        const establishedPosition = await tx.position.update({ where: { id: nomination.positionId }, data: {
           establishmentResolutionReference: dto.resolutionReference.trim(),
           establishmentResolutionDate: resolutionDate,
         } });
         await tx.auditLog.create({ data: {
           organizationId, actorUserId, action: 'UPDATE', entityType: 'Position', entityId: nomination.positionId,
-          oldValue: { establishmentResolutionReference: null, establishmentResolutionDate: null },
-          newValue: { establishmentResolutionReference: dto.resolutionReference.trim(), establishmentResolutionDate: resolutionDate.toISOString(), source: 'GENERAL_ASSEMBLY_APPOINTMENT_RESOLUTION' },
+          oldValue: { establishmentResolutionReference: nomination.position.establishmentResolutionReference, establishmentResolutionDate: nomination.position.establishmentResolutionDate?.toISOString() ?? null },
+          newValue: { establishmentResolutionReference: establishedPosition.establishmentResolutionReference, establishmentResolutionDate: establishedPosition.establishmentResolutionDate?.toISOString() ?? null, source: 'GENERAL_ASSEMBLY_APPOINTMENT_RESOLUTION' },
         } });
       }
       await tx.auditLog.create({ data: {
