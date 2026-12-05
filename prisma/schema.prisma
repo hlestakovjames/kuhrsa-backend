@@ -255,6 +255,8 @@ model Organization {
   electionCycles        ElectionCycle[]
   electoralCommissions  ElectoralCommission[]
   electionApplications  ElectionApplication[]
+  electionVoterRollSnapshots ElectionVoterRollSnapshot[]
+  electionEligibleVoters ElectionEligibleVoter[]
 
   @@index([name])
 }
@@ -347,6 +349,7 @@ model Member {
   electionApplications ElectionApplication[] @relation("ElectionCandidate")
   runningMateApplications ElectionApplication[] @relation("ElectionRunningMate")
   commissionerNominations ElectoralCommissioner[]
+  eligibleVoterEntries ElectionEligibleVoter[]
 
   @@index([organizationId])
   @@index([status])
@@ -1074,10 +1077,51 @@ model ElectionCycle {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   commission ElectoralCommission?
   applications ElectionApplication[]
+  voterRollSnapshot ElectionVoterRollSnapshot?
 
   @@unique([organizationId, code])
   @@index([organizationId, status])
   @@index([nominationsOpenAt, nominationsCloseAt])
+}
+
+
+model ElectionVoterRollSnapshot {
+  id String @id @default(uuid())
+  organizationId String
+  electionCycleId String @unique
+  cutoffAt DateTime
+  frozenAt DateTime @default(now())
+  approvedAt DateTime
+  approvedBy String
+  approvalReference String
+  policyVersion String
+  eligibleCount Int
+  ineligibleCount Int
+  snapshotHash String
+  createdBy String
+  createdAt DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  electionCycle ElectionCycle @relation(fields: [electionCycleId], references: [id], onDelete: Cascade)
+  entries ElectionEligibleVoter[]
+
+  @@index([organizationId, approvedAt])
+}
+
+model ElectionEligibleVoter {
+  id String @id @default(uuid())
+  organizationId String
+  snapshotId String
+  memberId String
+  memberNumberSnapshot String
+  createdAt DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  snapshot ElectionVoterRollSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  member Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([snapshotId, memberId])
+  @@index([organizationId, memberId])
 }
 
 model ElectoralCommission {
