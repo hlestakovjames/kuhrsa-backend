@@ -18,6 +18,7 @@ Status: implementation branch; review required. No migration is applied to a liv
 - `ElectoralCommission`: one per cycle; SETUP, AWAITING_GA_APPROVAL, ACTIVE, CLOSURE_PENDING, CLOSED.
 - `ElectoralCommissioner`: exactly seven proposed names before GA submission; optional member-number linkage when a Commissioner has a KUHRSA member account.
 - `ElectionApplication`: member-owned application, selected elective Position, optional running-mate member for the Chairperson joint ticket, status and IEC review audit.
+- `ElectionVoterRollSnapshot` and `ElectionEligibleVoter`: one immutable, organization-scoped Student voter-roll snapshot per cycle, with cutoff, membership-policy version, approval reference, aggregate counts, SHA-256 integrity hash and protected eligible-member references.
 
 ## IEC workflow
 1. Authorized setup actor creates the election cycle and non-operational IEC workspace.
@@ -52,6 +53,8 @@ Status: implementation branch; review required. No migration is applied to a liv
 - `POST /elections/cycles/:id/open-nominations` — requires `elections.iec.commissioner`; approved Commissioner and University approval evidence required.
 - `GET /elections/cycles/:id/applications` — requires `elections.candidates.view`; active IEC required.
 - `POST /elections/applications/:id/review` — requires `elections.candidates.review`; approved Commissioner only.
+- `POST /elections/cycles/:id/voter-roll/freeze` — requires `elections.voters.roll.freeze`; active approved Commissioner, closed nomination window, completed candidate vetting, approved election period, cutoff and voting timetable required.
+- `GET /elections/cycles/:id/voter-roll` — requires `elections.voters.roll.view`; active approved Commissioner; returns summary/hash only, never member identities.
 
 ### Member-facing
 - `GET /elections/member/eligibility`
@@ -71,8 +74,18 @@ Registered in the seed catalogue, not granted to ordinary Administrator:
 - `elections.iec.approval.record`
 - `elections.iec.commissioner`
 - `elections.iec.close`
+- `elections.voters.roll.view`
+- `elections.voters.roll.freeze`
 
 AI-01 must assign GA approval permission only to the authorized GA actor(s), and Commissioner permission only to the appointed Commissioners (or their verified account links). The existing broad Super Administrator visibility permission is not accepted as constitutional authority.
+
+## Voter-roll freeze safeguards
+- Freeze is a one-time operation per election cycle; the unique cycle relation and transaction prevent a second snapshot.
+- The cutoff is interpreted in `Africa/Nairobi` when no explicit offset is supplied and must be after nominations close, not in the future, and no later than the configured voting start.
+- Candidate vetting must have no unresolved submitted/review/clarification applications and at least one approved candidate.
+- Every Student is evaluated server-side using the canonical membership eligibility policy at the cutoff instant. The portal cannot submit or edit the eligible-member list.
+- Eligible member references are stored in a protected relation; summary endpoints expose only counts, policy version, approval reference and integrity hash.
+- The hash is deterministic over cycle, cutoff, policy version and sorted eligible member IDs. General audit records contain the hash and counts, not voter choices.
 
 ## Explicitly not implemented
 - Electronic or physical ballot casting, anonymous ballot storage, duplicate-vote prevention and ballot secrecy workflow.
