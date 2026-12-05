@@ -641,7 +641,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     return encodeURIComponent(value).replace(/[!'()*]/g, (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase());
   }
 
-  private presignR2(method: 'GET' | 'PUT' | 'DELETE', key: string, expiresSeconds: number) {
+  private presignR2(method: 'GET' | 'PUT' | 'DELETE' | 'HEAD', key: string, expiresSeconds: number) {
     const config = this.r2Config();
     const host = config.accountId + '.r2.cloudflarestorage.com';
     const path = '/' + this.awsEncode(config.bucket) + '/' + key.split('/').map((part) => this.awsEncode(part)).join('/');
@@ -692,6 +692,12 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     if (dto.storageProvider !== 'R2') throw new BadRequestException('Only the configured private R2 storage provider is supported.');
     if (!dto.storageKey.startsWith(organizationId + '/' + eventId + '/')) throw new BadRequestException('Document storage key must be scoped to its organization and event.');
     if (dto.sizeBytes > 20 * 1024 * 1024) throw new BadRequestException('Event documents cannot exceed 20 MB.');
+    const headUrl = this.presignR2('HEAD', dto.storageKey, 60).url;
+    const objectResponse = await fetch(headUrl, { method: 'HEAD' });
+    if (!objectResponse.ok) throw new BadRequestException('The uploaded document could not be verified in private storage.');
+    const storedSize = Number(objectResponse.headers.get('content-length'));
+    const storedType = objectResponse.headers.get('content-type')?.split(';')[0];
+    if (storedSize !== dto.sizeBytes || storedType !== dto.mimeType) throw new BadRequestException('Uploaded document metadata does not match the stored object.');
     return this.prisma.eventDocument.create({ data: { organizationId, eventId, name: dto.name.trim(), description: dto.description?.trim() || null, storageKey: dto.storageKey, storageProvider: dto.storageProvider, mimeType: dto.mimeType, sizeBytes: dto.sizeBytes, visibility: dto.visibility, uploadedBy: actorUserId }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true } });
   }
 
