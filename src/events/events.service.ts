@@ -18,7 +18,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CheckInDto, CreateEventDto, CreateVenueDto, UpdateEventDto } from './dto/event.dto';
 import { CreateEventTaskDto, UpdateEventTaskDto, CreateEventLogisticsDto, UpdateEventLogisticsDto, CreateEventDocumentDto, IssueCertificateDto } from './dto/event-operations.dto';
-import { randomUUID, createHmac, timingSafeEqual } from 'crypto';
+import { randomUUID, createHmac, timingSafeEqual, createHash } from 'crypto';
+import { CreateEventDocumentUploadDto } from './dto/event-document-upload.dto';
 import { QrCheckInDto } from './dto/qr-check-in.dto';
 
 @Injectable()
@@ -625,6 +626,65 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   async listDocuments(organizationId: string, eventId: string) {
     await this.assertEvent(organizationId, eventId);
     return this.prisma.eventDocument.findMany({ where: { organizationId, eventId }, select: { id: true, eventId: true, name: true, description: true, storageProvider: true, mimeType: true, sizeBytes: true, visibility: true, uploadedBy: true, createdAt: true }, orderBy: { createdAt: 'desc' } });
+  }
+
+  private r2Config() {
+    const accountId = process.env.R2_ACCOUNT_ID?.trim();
+    const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
+    const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim();
+    const bucket = process.env.R2_BUCKET_NAME?.trim();
+    if (!accountId || !accessKeyId || !secretAccessKey || !bucket) throw new BadRequestException('Event document storage is not configured.');
+    return { accountId, accessKeyId, secretAccessKey, bucket };
+  }
+
+  private awsEncode(value: string) {
+    return encodeURIComponent(value).replace(/[!'()*]/g, (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase());
+  }
+
+  private presignR2(method: 'GET' | 'PUT', key: string, expiresSeconds: number) {
+    const config = this.r2Config();
+    const host = config.accountId + '.r2.cloudflarestorage.com';
+    const path = '/' + this.awsEncode(config.bucket) + '/' + key.split('/').map((part) => this.awsEncode(part)).join('/');
+    const now = new Date();
+    const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+    const dateStamp = amzDate.slice(0, 8);
+    const scope = dateStamp + '/auto/s3/aws4_request';
+    const params: Record<string, string> = {
+      'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
+      'X-Amz-Credential': config.accessKeyId + '/' + scope,
+      'X-Amz-Date': amzDate,
+      'X-Amz-Expires': String(expiresSeconds),
+      'X-Amz-SignedHeaders': 'host',
+    };
+    const canonicalQuery = Object.entries(params).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => this.awsEncode(k) + '=' + this.awsEncode(v)).join('&');
+    const canonicalRequest = method + '\n' + path + '\n' + canonicalQuery + '\nhost:' + host + '\n\nhost\nUNSIGNED-PAYLOAD';
+    const hash = createHash('sha256').update(canonicalRequest).digest('hex');
+    const stringToSign = 'AWS4-HMAC-SHA256\n' + amzDate + '\n' + scope + '\n' + hash;
+    const hmac = (key: Buffer | string, value: string) => createHmac('sha256', key).update(value).digest();
+    const kDate = hmac('AWS4' + config.secretAccessKey, dateStamp);
+    const kRegion = hmac(kDate, 'auto');
+    const kService = hmac(kRegion, 's3');
+    const kSigning = hmac(kService, 'aws4_request');
+    const signature = createHmac('sha256', kSigning).update(stringToSign).digest('hex');
+    return { url: 'https://' + host + path + '?' + canonicalQuery + '&X-Amz-Signature=' + signature, bucket: config.bucket };
+  }
+
+  async createDocumentUploadUrl(organizationId: string, eventId: string, dto: CreateEventDocumentUploadDto) {
+    await this.assertEvent(organizationId, eventId);
+    const allowedTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']);
+    if (!allowedTypes.has(dto.contentType)) throw new BadRequestException('Unsupported event document file type.');
+    if (dto.sizeBytes > 20 * 1024 * 1024) throw new BadRequestException('Event documents cannot exceed 20 MB.');
+    const safeName = dto.fileName.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-120);
+    const key = organizationId + '/' + eventId + '/' + randomUUID() + '-' + safeName;
+    const signed = this.presignR2('PUT', key, 600);
+    return { uploadUrl: signed.url, storageKey: key, storageProvider: 'R2', expiresInSeconds: 600, requiredHeaders: { 'Content-Type': dto.contentType } };
+  }
+
+  async getDocumentDownloadUrl(organizationId: string, eventId: string, documentId: string) {
+    const document = await this.prisma.eventDocument.findFirst({ where: { id: documentId, organizationId, eventId } });
+    if (!document) throw new NotFoundException('Event document not found.');
+    const signed = this.presignR2('GET', document.storageKey, 300);
+    return { downloadUrl: signed.url, expiresInSeconds: 300, fileName: document.name, contentType: document.mimeType };
   }
 
   async registerDocument(organizationId: string, actorUserId: string, eventId: string, dto: CreateEventDocumentDto) {
