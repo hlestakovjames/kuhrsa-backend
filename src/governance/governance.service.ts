@@ -1215,6 +1215,15 @@ export class GovernanceService {
   // administrative formal appointment, then oath before activation.
   // ---------------------------------------------------------------------------
 
+  async lookupAppointmentMember(organizationId: string, memberNumber: string) {
+    const member = await this.prisma.member.findFirst({
+      where: { organizationId, memberNumber: memberNumber.trim(), category: 'STUDENT' },
+      select: { id: true, memberNumber: true, category: true, constitutionalCategory: true, status: true, yearOfStudy: true, goodStandingStatus: true, financialStatus: true, disciplinaryStatus: true },
+    });
+    if (!member) throw new NotFoundException('Student member not found.');
+    return member;
+  }
+
   async listAppointmentNominations(organizationId: string) {
     return this.prisma.appointmentNomination.findMany({
       where: { organizationId },
