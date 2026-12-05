@@ -182,7 +182,7 @@ async function main() {
 
   const commissionerOnlyPermissions = [...permissionRecords.values()]
     .filter((permission) =>
-      permission.code.startsWith('elections.iec.') ||
+      (permission.code.startsWith('elections.iec.') && permission.code !== 'elections.iec.setup') ||
       permission.code === 'elections.voters.roll.freeze',
     )
     .map((permission) => permission.id);
@@ -199,7 +199,7 @@ async function main() {
 
   for (const permission of permissionRecords.values()) {
     if (
-      permission.code.startsWith('elections.iec.') ||
+      (permission.code.startsWith('elections.iec.') && permission.code !== 'elections.iec.setup') ||
       permission.code === 'elections.voters.roll.freeze'
     ) {
       continue;
