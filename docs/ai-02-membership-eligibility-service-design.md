@@ -159,6 +159,23 @@ If the configured limited-access window ends, the member loses access to service
 
 The exact service catalogue, permitted former-member services, alumni/lecturer eligibility, default lapse-age values and any service-specific limits require Project Owner approval. The configurability of the lapse threshold, window duration and per-service access classification is approved by the Project Owner. Staff case handling remains separately permission-controlled.
 
+
+#### Isolated implementation added (not yet integrated)
+
+The backend draft branch now includes `src/members/member-service-access.ts` and its unit tests. The pure `evaluateMemberServiceAccess` function accepts the service classification, authoritative member/period snapshot, evaluation instant and effective organization configuration. It implements the five classifications above without database, notification, Finance or authorization side effects.
+
+For `LIMITED_FORMER_MEMBER`, the helper:
+- requires an activated member with an active linked account and rejects pending, suspended or archived records;
+- uses the latest prior ACTIVE/EXPIRED period end as the lapse anchor;
+- applies the configured delay, then the configured finite window (or an explicitly configured unlimited window);
+- requires the service code to be explicitly listed and applies category restrictions only when configured;
+- uses a half-open access window: access begins at the calculated start instant and ends exclusively at the calculated end instant;
+- returns the effective configuration version and the period-end anchor used for the decision.
+
+For `CURRENT_MEMBER`, it delegates to the shared active-membership evaluator. PUBLIC and ACCOUNT_SUPPORT do not require a membership record in this entitlement helper. STAFF_ONLY returns a permission-required denial because staff authorization remains AI-01-owned.
+
+This is an isolated, tested policy primitive only. There is no service catalogue persistence, organization configuration UI/API, database model, Member Services request workflow or controller integration yet. Callers must still enforce authentication, ownership and AI-01 permissions. No default lapse duration or service list has been selected.
+
 ### 6.6 Secretariat
 
 Secretariat staff access is controlled by AI-01 permissions and assigned responsibility. A member's eligibility status may affect the member-facing action (for example, requesting a member-only certificate) but must not grant staff access to correspondence, meeting records or case files.
