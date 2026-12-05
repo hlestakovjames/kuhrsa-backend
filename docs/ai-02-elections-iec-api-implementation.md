@@ -7,7 +7,7 @@ Status: implementation branch; review required. No migration is applied to a liv
 - AI-01 owns shared authentication, permission assignment conventions and platform identity/role foundations.
 - The General Assembly remains the constitutional authority to approve the seven proposed Commissioners.
 - The seven Commissioners elect their own internal Chairperson, Vice Chairperson and Secretary.
-- Super Administrator/System Owner access is not IEC decision authority.
+- Super Administrator and ordinary Administrator access is not IEC decision authority. The protected System Owner is expressly outside this exclusion; this election-specific correction does not alter System Owner authority.
 
 ## Time handling
 - Election invitation, approval and nomination-window date inputs without an explicit offset are interpreted in the institutional `Africa/Nairobi` timezone (UTC+03:00), then stored as UTC instants by the database.
@@ -25,7 +25,7 @@ Status: implementation branch; review required. No migration is applied to a liv
 2. Setup actor records the Executive Board invitation reference/date.
 3. Exactly seven proposed Commissioner names are recorded. Optional KUHRSA member numbers are resolved within the same organization.
 4. Setup actor submits the workspace for GA approval. IEC status becomes AWAITING_GA_APPROVAL.
-5. A different, explicitly authorized GA actor records resolution reference/date. Super Administrator and System Owner acting only in those capacities are rejected. IEC status becomes ACTIVE and the seven nominations become APPROVED.
+5. A different, explicitly authorized GA actor records resolution reference/date. Super Administrator and ordinary Administrator acting only in those capacities are rejected. The protected System Owner is not excluded by this rule. IEC status becomes ACTIVE and the seven nominations become APPROVED.
 6. Approved Commissioners elect their own internal officers. The acting user must be linked to one of the approved Commissioner member records; each office requires a Commission meeting/resolution reference; one Commissioner cannot hold multiple internal offices.
 7. An approved Commissioner may open nominations only after all three internal offices are recorded, with University election-period approval evidence and a valid nomination window.
 
@@ -169,11 +169,11 @@ The system does not silently infer ballot methods, tie remedies, appointment aut
 - Election-to-governance duplicate and overlapping-assignment checks execute inside the same serializable database transaction as pending assignment creation. This prevents concurrent handoff requests from relying on stale preflight reads. A database serialization conflict must be retried by the caller as a fresh request; it must not be treated as a successful handoff.
 
 
-## AI-01 security correction — platform administrator exclusion
+## AI-01 security correction — Administrator exclusion only
 
-IEC setup and decision endpoints are protected by the dedicated `IecAuthorityGuard` in addition to the normal permission checks. The guard explicitly rejects the protected System Owner and Super Administrator, because the shared `PermissionsGuard` intentionally gives the System Owner a general platform bypass. Decision operations still require the service-level approved-Commissioner membership checks.
+The dedicated `IecAuthorityGuard` excludes users assigned the Super Administrator or ordinary Administrator role from IEC operational and decision routes. It deliberately does not reject the protected System Owner. The System Owner's existing platform-owner authority and general permission bypass remain unchanged. Technical workspace setup remains a separate permission-controlled workflow.
 
-The permission seed removes and withholds IEC Commissioner, General Assembly approval, closure, voter-roll-freeze, candidate-review, eligibility-management, voter-management, voting-management and result-finalization decision grants from the Super Administrator role. Re-running the seed removes legacy decision grants as well as preventing new ones. The same decision permissions are removed from the ordinary Administrator role and omitted from its default grant list. The separate `elections.iec.setup` permission remains available to Super Administrator for technical workspace preparation; it does not constitute the IEC or grant operational authority.
+The permission seed removes and withholds IEC Commissioner, General Assembly approval, closure, voter-roll-freeze, candidate-review, eligibility-management, voter-management, voting-management and result-finalization decision grants from the Super Administrator role. Re-running the seed removes legacy decision grants as well as preventing new ones. The same decision permissions, including technical IEC setup, are removed from the ordinary Administrator role and omitted from its default grant list. The System Owner is not treated as an ordinary Super Administrator for this exclusion.
 
 The Secretariat and Governance controller permission decorators were aligned with the canonical permission catalogue; Member Services now has dedicated read/manage/catalogue permissions with separate read and mutation access.
 
@@ -181,3 +181,14 @@ The Secretariat and Governance controller permission decorators were aligned wit
 ### Collective IEC internal-officer election evidence
 
 The current internal-officer endpoint accepted one actor's selected Commissioner and a free-text minutes reference. That is insufficient to represent or verify the collective election required by the Constitution. The endpoint now fails closed with `IEC_INTERNAL_ELECTION_EVIDENCE_CONTRACT_REQUIRED`, and the portal no longer offers an assignment form. It remains unavailable until the collective decision record, evidence linkage and applicable voting/quorum rules are approved and implemented. No office assignment is made by the setup creator or platform administrator.
+
+
+## Owner-confirmed KUHRSA Executive positions
+
+The current executive register is owner-confirmed and supersedes earlier draft position lists:
+
+**Elective:** Chairperson; Vice Chairperson; Secretary General; Finance Director; Public Relations Officer; Legal Affairs Secretary; Membership and Welfare Director.
+
+**Appointed:** Legal Representative Year 1; Legal Representative Year 2; Legal Representative Year 3; Legal Representative Year 4.
+
+Only the seven elective offices may appear in election applications/ballots. The four Legal Representative offices are classified APPOINTED and must use a separate appointment workflow. The appointed offices' appointing authority, evidence requirements, eligibility and term rules remain to be specified before that workflow is enabled.
