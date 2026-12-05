@@ -20,30 +20,38 @@ The existing Position model has no explicit selection-method classification. The
 - AI-03: notification delivery and document/file storage integrations.
 - Project Owner / constitutional organs: policy decisions and any approvals reserved to them by the Constitution.
 
-## 3. Approved elective office register
+## 3. Confirmed KUHRSA Executive position register
 
-Article IX section 9.3 lists the elective offices. The Project Owner has additionally directed that Organizing Secretary be included. The Chairperson and Vice Chairperson are elected together as a joint ticket under Articles VIII 8.5 and IX 9.9.
+The Project Owner has explicitly confirmed the current KUHRSA Executive positions below. This owner-confirmed register supersedes earlier draft/source-audit lists where they differ. The election application catalogue must expose only the seven elective positions; appointed offices must never appear as election vacancies.
+
+### 3.1 Elective positions
 
 1. Chairperson
-2. Vice Chairperson — joint ticket with Chairperson
+2. Vice Chairperson
 3. Secretary General
-4. Treasurer / Finance Director
-5. Publicity Secretary / Public Relations Officer
+4. Finance Director
+5. Public Relations Officer
 6. Legal Affairs Secretary
-7. Academic and Research Director
-8. Membership and Welfare Director
-9. Sports, Culture and Talent Director
-10. Organizing Secretary — included by explicit Project Owner clarification
+7. Membership and Welfare Director
 
-There is only one vice office: Vice Chairperson. No Deputy Secretary General, Deputy Treasurer, Deputy Publicity Secretary, Deputy Organizing Secretary, or other deputy/vice office exists in the approved KUHRSA executive structure. Such positions must not be seeded, displayed, assigned, offered as election vacancies or created as implied counterparts.
+Chairperson and Vice Chairperson are treated as a joint ticket, as already specified in the election workflow. The joint-ticket implementation must remain consistent with the confirmed two office titles.
 
-Existing seed names/codes that differ from constitutional office titles require a controlled mapping decision before migration or renaming. Do not create duplicate offices merely to preserve alternate labels.
+### 3.2 Appointed positions
 
-## 4. Non-elective and additional offices
+8. Legal Representative Year 1
+9. Legal Representative Year 2
+10. Legal Representative Year 3
+11. Legal Representative Year 4
 
-ICT Manager is present in the existing seed register but is not listed among Article IX 9.3 elective offices. It must not be offered as an election vacancy unless the Constitution is amended or an authorized additional-office decision expressly establishes an electoral route.
+These four offices are appointed, not elected. They must be represented with an explicit APPOINTED selection method and must not be offered in the candidate application or ballot catalogue. The appointment workflow must preserve the appointing authority, appointment evidence, effective term and audit trail; do not infer the appointing authority or qualifications from the office names alone.
 
-No deputy positions are recognized. Article VII 7.2(j) permits additional offices to be established by the General Assembly; any such office must have an explicit approval record, title, selection method, appointing/electing authority, eligibility rules and effective term before it is configured. The system must not invent these details.
+### 3.3 Register integrity
+
+The application must not offer unlisted historical/draft positions such as Academic and Research Director, Sports/Culture/Talent Director, Organizing Secretary or ICT Manager as current KUHRSA Executive vacancies. Preserve historical assignments and records when normalizing legacy position codes; retire superseded positions from active selection rather than deleting history. Use canonical position names and avoid duplicate alias positions.
+
+## 4. Selection and appointment authority
+
+The seven positions in section 3.1 are ELECTIVE. The four Legal Representative positions in section 3.2 are APPOINTED. These are distinct lifecycle paths. The system must not infer appointment authority, eligibility, selection process or term from the word "appointed"; those policy details must be confirmed before the appointment workflow is enabled.
 
 ## 5. Independent Electoral Commission (IEC)
 
