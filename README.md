@@ -156,3 +156,15 @@ Map these capability sets to the actual KUHRSA role records through the existing
 
 - Document listing is scoped by visibility: `GET /events/:id/documents` is INTERNAL-only; `GET /events/:id/member-documents` requires the authenticated member's active registration and returns PARTICIPANTS documents; separately permissioned administrator routes list PARTICIPANTS and PUBLIC records. The public website can list PUBLIC documents through `GET /public/events/:slug/documents`.
 - Participant and public download routes also verify the matching visibility class and participant registration where applicable. They currently fail closed with HTTP 503 while malware scanning/quarantine is unavailable.
+
+
+### Event document malware scanning
+
+Event documents use a private quarantine-and-scan workflow backed by the ClamAV adapter in `scanner/`. Deploy that Docker service on a private container platform, expose it only over HTTPS, and configure the same cryptographically random 32+ character secret in both services:
+
+- `EVENT_DOCUMENT_SCANNER_URL`: scanner HTTPS base URL (the backend appends `/scan`).
+- `EVENT_DOCUMENT_SCANNER_API_KEY`: bearer credential shared with the scanner's `SCANNER_API_KEY`.
+
+The backend issues upload URLs only for private R2 quarantine keys. On registration it verifies the uploaded object's size/type, streams the bytes to ClamAV, and promotes only a clean result to a separate private approved-document key. Infected, unavailable or inconclusive scans are rejected; quarantine cleanup is attempted. Download URL issuance also re-scans the stored object, protecting legacy records and detecting out-of-band object changes. If scanner configuration or service availability is missing, uploads and downloads fail closed.
+
+See [scanner/README.md](scanner/README.md) for container deployment, health checks and operational safeguards. Scanner configuration and a healthy ClamAV engine are required before enabling document handling in production.
