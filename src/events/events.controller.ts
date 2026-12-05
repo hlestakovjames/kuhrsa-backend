@@ -190,21 +190,21 @@ export class EventsController {
   @UseGuards(PermissionsGuard)
   @Permissions('events.logistics.manage')
   createLogistics(@Param('id') id: string, @Request() req: AuthenticatedRequest, @Body() dto: CreateEventLogisticsDto) {
-    return this.eventsService.createLogistics(req.user.organizationId, id, dto);
+    return this.eventsService.createLogistics(req.user.organizationId, req.user.id, id, dto);
   }
 
   @Patch(':id/logistics/:itemId')
   @UseGuards(PermissionsGuard)
   @Permissions('events.logistics.manage')
   updateLogistics(@Param('id') id: string, @Param('itemId') itemId: string, @Request() req: AuthenticatedRequest, @Body() dto: UpdateEventLogisticsDto) {
-    return this.eventsService.updateLogistics(req.user.organizationId, id, itemId, dto);
+    return this.eventsService.updateLogistics(req.user.organizationId, req.user.id, id, itemId, dto);
   }
 
   @Post(':id/logistics/:itemId/delete')
   @UseGuards(PermissionsGuard)
   @Permissions('events.logistics.manage')
   deleteLogistics(@Param('id') id: string, @Param('itemId') itemId: string, @Request() req: AuthenticatedRequest) {
-    return this.eventsService.deleteLogistics(req.user.organizationId, id, itemId);
+    return this.eventsService.deleteLogistics(req.user.organizationId, req.user.id, id, itemId);
   }
 
   @Get(':id/documents')
@@ -246,7 +246,7 @@ export class EventsController {
   @UseGuards(PermissionsGuard)
   @Permissions('events.documents.manage')
   removeDocumentRecord(@Param('id') id: string, @Param('documentId') documentId: string, @Request() req: AuthenticatedRequest) {
-    return this.eventsService.removeDocumentRecord(req.user.organizationId, id, documentId);
+    return this.eventsService.removeDocumentRecord(req.user.organizationId, req.user.id, id, documentId);
   }
 
   @Get(':id/certificates')
