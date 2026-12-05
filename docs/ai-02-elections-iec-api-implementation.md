@@ -98,15 +98,15 @@ AI-01 must assign GA approval permission only to the authorized GA actor(s), and
 - ELECTRONIC method approval can be recorded, but opening electronic voting is explicitly blocked until anonymous ballot storage, identity-choice separation, replay prevention and exactly-once vote recording are implemented and reviewed.
 - Voting closure is allowed only after the approved end time and moves the cycle to TALLY_PENDING.
 
-## Explicitly not implemented
-- Electronic or physical ballot casting, anonymous ballot storage, duplicate-vote prevention and ballot secrecy workflow.
-- Tally evidence capture, petition filing/adjudication, final-results finality, oath/assumption and final IEC closure remain unimplemented.
-- Petition submission/adjudication and final report/IEC closure workflow.
-- University/IEC-approved ballot-method configuration.
-- Commissioner account association for Commissioners who do not have a KUHRSA member account.
-- Production role grants, database migration execution or deployment.
+## Remaining / deliberately unavailable election capabilities
+- **Electronic ballot engine:** not implemented. Anonymous ballot storage, identity-choice separation, replay prevention, exactly-once vote recording, independent security review and University approval remain required before electronic voting can be enabled.
+- **Physical ballot casting:** administered outside the portal. The portal records approved timetable/status, external tally evidence and results; it does not issue or count physical ballots.
+- **Tie resolution:** the handoff rejects tied positions. The Constitution/approved IEC regulations must define the lawful resolution or rerun process before a tied result can proceed.
+- **Commissioner account association:** nominees without a linked KUHRSA member account cannot yet authenticate as Commissioners; an approved identity-linking workflow remains needed.
+- **Operational readiness:** permission catalogue registration/assignment by AI-01, automated tests, Prisma validation, migration rehearsal, CI on an integration base, and Project Owner approval remain outstanding.
+- **Production role grants, database migration execution, merge and deployment** remain outside this branch's authority and have not been performed.
 
-These are not silently inferred from the portal mock. They require the remaining constitutional, AI-01 identity/permission and Project Owner policy decisions before enabling voting or final results.
+The system does not silently infer ballot methods, tie remedies, appointment authority, or election powers from the portal mock.
 
 
 ## Tally, petitions and final-results workflow (AI-02 implementation)
@@ -156,4 +156,6 @@ These are not silently inferred from the portal mock. They require the remaining
 - The term and assignment dates are explicitly supplied by the authorized governance actor. The backend checks that dates fit inside the selected term; it does not invent term dates or appointment authority.
 - The handoff creates PENDING PositionAssignment records only. Existing governance.assignments.activate and active-term/date checks remain a separate authorization and workflow. No role is auto-granted as a side effect.
 - Every created assignment stores sourceElectionApplicationId and an audit record with the election cycle, resolution and assumption evidence references.
+- GET /governance/election-handoffs and GET /governance/election-handoffs/:cycleId/tally provide a minimal governance-scoped read model protected by governance.assignments.create. This avoids requiring governance users to receive the broader elections.elections.view permission simply to prepare a handoff.
+- IEC closure changes the Commission status only; the ElectionCycle remains ASSUMED, preserving the evidence gate for governance handoff even after Commission closure.
 - This is a controlled transition into the existing Governance assignment register, not an automatic appointment or role activation.
