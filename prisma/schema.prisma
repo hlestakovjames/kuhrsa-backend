@@ -215,6 +215,19 @@ enum FinancialPeriodStatus {
   LOCKED
 }
 
+enum SecretariatCorrespondenceDirection {
+  INCOMING
+  OUTGOING
+}
+
+enum SecretariatCorrespondenceStatus {
+  REGISTERED
+  UNDER_REVIEW
+  ACTION_REQUIRED
+  CLOSED
+  ARCHIVED
+}
+
 model Organization {
   id        String   @id @default(uuid())
   name      String
@@ -240,6 +253,7 @@ model Organization {
   paymentConfigurations PaymentConfiguration[]
   receipts              Receipt[]
   financialPeriods      FinancialPeriod[]
+  secretariatCorrespondence SecretariatCorrespondence[]
 
   @@index([name])
 }
@@ -967,4 +981,45 @@ model FinancialPeriod {
   @@index([organizationId])
   @@index([status])
   @@index([startsAt, endsAt])
+}
+
+
+model SecretariatCorrespondence {
+  id             String @id @default(uuid())
+  organizationId String
+  reference      String
+  direction      SecretariatCorrespondenceDirection
+  subject        String
+  sender         String?
+  recipient      String?
+  receivedAt     DateTime?
+  sentAt         DateTime?
+  summary        String?
+  status         SecretariatCorrespondenceStatus @default(REGISTERED)
+  recordedBy     String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  activities SecretariatCorrespondenceActivity[]
+
+  @@unique([organizationId, reference])
+  @@index([organizationId, direction, createdAt])
+  @@index([organizationId, status, createdAt])
+}
+
+model SecretariatCorrespondenceActivity {
+  id              String @id @default(uuid())
+  correspondenceId String
+  actorUserId     String?
+  action          String
+  note            String?
+  fromStatus      SecretariatCorrespondenceStatus?
+  toStatus        SecretariatCorrespondenceStatus?
+  createdAt       DateTime @default(now())
+
+  correspondence SecretariatCorrespondence @relation(fields: [correspondenceId], references: [id], onDelete: Cascade)
+
+  @@index([correspondenceId, createdAt])
+  @@index([actorUserId])
 }
