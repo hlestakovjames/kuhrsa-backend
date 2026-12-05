@@ -382,7 +382,8 @@ export class ElectionsService {
       return updated;
     });
   }
-\n
+
+
   async listMemberCycles(organizationId: string) {
     const now = new Date();
     return this.prisma.electionCycle.findMany({
@@ -402,7 +403,8 @@ export class ElectionsService {
       orderBy: { name: 'asc' },
     });
   }
-\n
+
+
   async lookupEligibleRunningMate(organizationId: string, memberNumber: string) {
     const member = await this.prisma.member.findFirst({
       where: { organizationId, memberNumber: memberNumber.trim(), category: 'STUDENT' },
@@ -412,7 +414,8 @@ export class ElectionsService {
     await this.assertEligibleStudent(organizationId, member.id, 'ELECTIVE');
     return { id: member.id, memberNumber: member.memberNumber, displayName: [member.user?.firstName, member.user?.lastName].filter(Boolean).join(' ') };
   }
-\n
+
+
   async openNominations(organizationId: string, actorUserId: string, cycleId: string, input: {
     nominationsOpenAt: string; nominationsCloseAt: string;
     universityApprovalReference: string; universityApprovalAt: string;
@@ -458,4 +461,5 @@ export class ElectionsService {
     });
   }
 
-\n}
+
+}
