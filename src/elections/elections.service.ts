@@ -76,7 +76,7 @@ export class ElectionsService {
   async getCommission(organizationId: string, commissionId: string) {
     const commission = await this.prisma.electoralCommission.findFirst({
       where: { id: commissionId, organizationId },
-      include: { commissioners: { orderBy: { createdAt: 'asc' } }, electionCycle: true },
+      include: { commissioners: { orderBy: { createdAt: 'asc' }, include: { member: { select: { memberNumber: true } } } }, electionCycle: true },
     });
     if (!commission) throw new NotFoundException('Electoral Commission not found.');
     return commission;
