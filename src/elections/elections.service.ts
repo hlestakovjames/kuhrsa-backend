@@ -396,6 +396,30 @@ export class ElectionsService {
   }
 
 
+
+  private async resolveMemberId(organizationId: string, userId: string): Promise<string> {
+    const member = await this.prisma.member.findFirst({
+      where: { organizationId, userId },
+      select: { id: true },
+    });
+    if (!member) throw new ForbiddenException({ code: 'AUTHENTICATED_USER_HAS_NO_MEMBER_PROFILE' });
+    return member.id;
+  }
+
+  async getMyEligibility(organizationId: string, userId: string) {
+    return this.getMemberEligibility(organizationId, await this.resolveMemberId(organizationId, userId));
+  }
+
+  async listMyApplicationsForUser(organizationId: string, userId: string) {
+    return this.listMyApplications(organizationId, await this.resolveMemberId(organizationId, userId));
+  }
+
+  async submitMyApplication(organizationId: string, userId: string, cycleId: string, input: {
+    positionId: string; runningMateMemberId?: string; statement?: string;
+  }) {
+    return this.submitApplication(organizationId, userId, await this.resolveMemberId(organizationId, userId), cycleId, input);
+  }
+
   async listMemberCycles(organizationId: string) {
     const now = new Date();
     return this.prisma.electionCycle.findMany({
