@@ -265,7 +265,7 @@ export class ElectionsService {
     return member;
   }
 
-  async submitApplication(organizationId: string, memberId: string, cycleId: string, input: {
+  async submitApplication(organizationId: string, actorUserId: string, memberId: string, cycleId: string, input: {
     positionId: string; runningMateMemberId?: string; statement?: string;
   }) {
     const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId } });
@@ -316,7 +316,7 @@ export class ElectionsService {
         },
       });
       await tx.auditLog.create({ data: {
-        organizationId, actorUserId: null, action: 'CREATE',
+        organizationId, actorUserId, action: 'CREATE',
         entityType: 'ElectionApplication', entityId: application.id,
         newValue: { electionCycleId: cycleId, memberId, positionId: position.id, status: application.status, jointTicket: Boolean(runningMateMemberId) },
       }});
