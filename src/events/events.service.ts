@@ -204,6 +204,10 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
           organizationId,
           title: dto.title.trim(),
           description: dto.description?.trim() || null,
+          publicSummary: dto.publicSummary?.trim() || null,
+          category: dto.category?.trim() || null,
+          coverImageUrl: dto.coverImageUrl?.trim() || null,
+          isFeatured: dto.isFeatured ?? false,
           kind: dto.kind ?? EventKind.EVENT,
           startsAt,
           endsAt,
@@ -252,6 +256,10 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
         data: {
           ...(dto.title !== undefined ? { title: dto.title.trim() } : {}),
           ...(dto.description !== undefined ? { description: dto.description.trim() || null } : {}),
+          ...(dto.publicSummary !== undefined ? { publicSummary: dto.publicSummary?.trim() || null } : {}),
+          ...(dto.category !== undefined ? { category: dto.category?.trim() || null } : {}),
+          ...(dto.coverImageUrl !== undefined ? { coverImageUrl: dto.coverImageUrl?.trim() || null } : {}),
+          ...(dto.isFeatured !== undefined ? { isFeatured: dto.isFeatured } : {}),
           ...(dto.startsAt ? { startsAt } : {}),
           ...(dto.endsAt ? { endsAt } : {}),
           ...(dto.registrationOpensAt !== undefined ? { registrationOpensAt: dto.registrationOpensAt ? new Date(dto.registrationOpensAt) : null } : {}),
@@ -286,10 +294,12 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException('Only draft events can be published.');
     }
     if (event.endsAt <= new Date()) throw new BadRequestException('Past events cannot be published.');
+    const baseSlug = (event.title.normalize('NFKD').toLowerCase().replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'event').slice(0, 90);
+    const publicSlug = baseSlug + '-' + event.id.slice(0, 8);
     const updated = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.event.update({
         where: { id },
-        data: { status: EventStatus.PUBLISHED, publishedAt: new Date(), updatedBy: actorUserId },
+        data: { status: EventStatus.PUBLISHED, publishedAt: new Date(), publicSlug, updatedBy: actorUserId },
       });
       await tx.auditLog.create({
         data: {
