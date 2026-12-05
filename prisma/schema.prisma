@@ -228,6 +228,13 @@ enum SecretariatCorrespondenceStatus {
   ARCHIVED
 }
 
+enum SecretariatDraftStatus {
+  DRAFT
+  READY_FOR_REVIEW
+  RETURNED
+  ARCHIVED
+}
+
 model Organization {
   id        String   @id @default(uuid())
   name      String
@@ -254,6 +261,8 @@ model Organization {
   receipts              Receipt[]
   financialPeriods      FinancialPeriod[]
   secretariatCorrespondence SecretariatCorrespondence[]
+  secretariatLetterDrafts SecretariatLetterDraft[]
+  secretariatNoticeDrafts SecretariatNoticeDraft[]
 
   @@index([name])
 }
@@ -1021,5 +1030,63 @@ model SecretariatCorrespondenceActivity {
   correspondence SecretariatCorrespondence @relation(fields: [correspondenceId], references: [id], onDelete: Cascade)
 
   @@index([correspondenceId, createdAt])
+  @@index([actorUserId])
+}
+
+
+model SecretariatLetterDraft {
+  id             String @id @default(uuid())
+  organizationId String
+  reference      String
+  subject        String
+  recipient      String?
+  body           String
+  status         SecretariatDraftStatus @default(DRAFT)
+  createdBy      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  activities SecretariatDraftActivity[]
+
+  @@unique([organizationId, reference])
+  @@index([organizationId, status, updatedAt])
+}
+
+model SecretariatNoticeDraft {
+  id             String @id @default(uuid())
+  organizationId String
+  reference      String
+  title          String
+  body           String
+  intendedAudience String?
+  status         SecretariatDraftStatus @default(DRAFT)
+  createdBy      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  activities SecretariatDraftActivity[]
+
+  @@unique([organizationId, reference])
+  @@index([organizationId, status, updatedAt])
+}
+
+model SecretariatDraftActivity {
+  id             String @id @default(uuid())
+  letterDraftId  String?
+  noticeDraftId  String?
+  actorUserId    String?
+  action         String
+  note           String?
+  fromStatus     SecretariatDraftStatus?
+  toStatus       SecretariatDraftStatus?
+  createdAt      DateTime @default(now())
+
+  letterDraft SecretariatLetterDraft? @relation(fields: [letterDraftId], references: [id], onDelete: Cascade)
+  noticeDraft SecretariatNoticeDraft? @relation(fields: [noticeDraftId], references: [id], onDelete: Cascade)
+
+  @@index([letterDraftId, createdAt])
+  @@index([noticeDraftId, createdAt])
   @@index([actorUserId])
 }
