@@ -209,7 +209,7 @@ async function main() {
 
   for (const permission of permissionRecords.values()) {
     if (
-      (permission.code.startsWith('elections.iec.') && permission.code !== 'elections.iec.setup') ||
+      permission.code.startsWith('elections.iec.') ||
       permission.code === 'elections.voters.roll.freeze' ||
       protectedElectionDecisionPermissionCodes.has(permission.code)
     ) {
