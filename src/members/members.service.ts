@@ -13,6 +13,7 @@ import {
   MemberActivationStatus,
   MemberCategory,
   MemberSource,
+  MembershipPeriodStatus,
   Prisma,
   UserStatus,
 } from '../../generated/prisma/client';
@@ -243,6 +244,21 @@ export class MembersService {
       );
     }
 
+    const existingMemberEmail = await this.prisma.member.findFirst({
+      where: {
+        organizationId,
+        email,
+      },
+      select: { id: true },
+    });
+
+    if (existingMemberEmail) {
+      throw new ConflictException({
+        code: 'MEMBER_EMAIL_IN_USE',
+        message: 'This email address is already assigned to a KUHRSA member record.',
+      });
+    }
+
     const createdMember = await this.prisma.$transaction(
       async (tx: Prisma.TransactionClient) => {
         const memberNumber = await this.memberNumberService.generate(
@@ -350,6 +366,28 @@ export class MembersService {
             },
           },
         });
+
+        /*
+         * Manual administrative entries receive a pending period at creation,
+         * consistent with migration imports. This does not activate the member
+         * or period and does not bypass account verification or Finance.
+         * Public registration creates its period in AuthService; migration
+         * imports create theirs in MigrationsService.
+         */
+        if (source === MemberSource.MANUAL_ENTRY) {
+          const membership = this.getCurrentMembershipDates();
+
+          await tx.membershipPeriod.create({
+            data: {
+              memberId: member.id,
+              organizationId,
+              membershipYear: membership.membershipYear,
+              startsAt: membership.startsAt,
+              endsAt: membership.endsAt,
+              status: MembershipPeriodStatus.PENDING,
+            },
+          });
+        }
 
         const memberRole = await tx.role.findUnique({
           where: {
@@ -542,10 +580,68 @@ export class MembersService {
     const county =
       dto.county !== undefined ? normalizeString(dto.county) : undefined;
 
-    const email =
+    const effectiveEmail =
       dto.email !== undefined
         ? normalizeString(dto.email)?.toLowerCase() ?? null
-        : undefined;
+        : existingMember.email?.trim().toLowerCase() ?? null;
+
+    if (
+      !effectiveEmail ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(effectiveEmail)
+    ) {
+      throw new ConflictException({
+        code: 'MEMBER_EMAIL_REQUIRED',
+        message:
+          'A valid email address is required. Supply or correct the member email before updating this record.',
+      });
+    }
+
+    if (
+      dto.email !== undefined &&
+      existingMember.user &&
+      effectiveEmail !== existingMember.user.email.trim().toLowerCase()
+    ) {
+      throw new ConflictException({
+        code: 'MEMBER_EMAIL_CHANGE_REQUIRES_ACCOUNT_FLOW',
+        message:
+          'A linked member email must be changed through the account email-change and verification process.',
+      });
+    }
+
+    const email = dto.email !== undefined ? effectiveEmail : undefined;
+
+    if (
+      dto.email !== undefined &&
+      effectiveEmail !== existingMember.email?.trim().toLowerCase()
+    ) {
+      const duplicateMember = await this.prisma.member.findFirst({
+        where: {
+          organizationId,
+          email: effectiveEmail,
+          id: { not: id },
+        },
+        select: { id: true },
+      });
+
+      if (duplicateMember) {
+        throw new ConflictException({
+          code: 'MEMBER_EMAIL_IN_USE',
+          message: 'This email address is already assigned to another KUHRSA member.',
+        });
+      }
+
+      const existingAccount = await this.prisma.user.findUnique({
+        where: { email: effectiveEmail },
+        select: { id: true },
+      });
+
+      if (existingAccount && existingAccount.id !== existingMember.userId) {
+        throw new ConflictException({
+          code: 'MEMBER_EMAIL_IN_USE',
+          message: 'This email address is already associated with another KUHRSA account.',
+        });
+      }
+    }
 
     if (registrationNumber !== undefined && registrationNumber !== null) {
       if (registrationNumber !== existingMember.registrationNumber) {
@@ -1631,6 +1727,46 @@ export class MembersService {
 
     const oldStatus = existingMember.status;
 
+    /*
+     * Public registrations must pass the dedicated verified-payment
+     * activation workflow. Administrative approval changes only the
+     * membership record status and must never bypass the Finance-backed
+     * initial settlement and account activation requirements.
+     */
+    if (
+      status === 'ACTIVE' &&
+      existingMember.source === MemberSource.REGISTRATION &&
+      (existingMember.activationStatus !== MemberActivationStatus.COMPLETED ||
+        existingMember.user?.status !== UserStatus.ACTIVE)
+    ) {
+      throw new ConflictException({
+        code: 'REGISTRATION_ACTIVATION_REQUIRED',
+        message:
+          'New registrations can only become active through the verified membership activation workflow after all required initial obligations are satisfied.',
+      });
+    }
+
+    /*
+     * Manual-entry membership approval is a separate step from account
+     * activation. Do not approve the membership until the member has
+     * completed the one-time account activation flow and the linked user
+     * account is active. Email verification is an additional approved
+     * precondition, but must be enforced only after AI-01 confirms the
+     * authoritative shared verification state/contract.
+     */
+    if (
+      status === 'ACTIVE' &&
+      existingMember.source === MemberSource.MANUAL_ENTRY &&
+      (existingMember.activationStatus !== MemberActivationStatus.COMPLETED ||
+        existingMember.user?.status !== UserStatus.ACTIVE)
+    ) {
+      throw new ConflictException({
+        code: 'MANUAL_ENTRY_ACCOUNT_ACTIVATION_REQUIRED',
+        message:
+          'The member must complete account activation before membership approval.',
+      });
+    }
+
     if (action === 'APPROVE' && oldStatus !== 'PENDING') {
       throw new ConflictException('Only pending members can be approved.');
     }
@@ -1685,6 +1821,22 @@ export class MembersService {
     );
 
     return this.toSafeMember(updatedMember);
+  }
+
+  private getCurrentMembershipDates(): {
+    membershipYear: string;
+    startsAt: Date;
+    endsAt: Date;
+  } {
+    const now = new Date();
+    const startYear =
+      now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+
+    return {
+      membershipYear: `${startYear}/${startYear + 1}`,
+      startsAt: new Date(startYear, 8, 1, 0, 0, 0, 0),
+      endsAt: new Date(startYear + 1, 7, 31, 23, 59, 59, 999),
+    };
   }
 
   private toSafeMember(member: SafeMemberRecord) {
