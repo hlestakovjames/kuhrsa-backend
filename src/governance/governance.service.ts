@@ -396,9 +396,12 @@ export class GovernanceService {
   // ---------------------------------------------------------------------------
 
   async findAllPositions(organizationId: string) {
+    // The operational catalogue excludes retired offices; historical assignments
+    // remain accessible through their assignment records and position detail.
     return this.prisma.position.findMany({
       where: {
         organizationId,
+        status: PositionStatus.ACTIVE,
       },
       orderBy: [
         {
