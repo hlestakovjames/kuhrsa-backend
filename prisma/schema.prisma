@@ -730,6 +730,8 @@ model AppointmentNomination {
 
   status AppointmentNominationStatus @default(RECOMMENDED)
   executiveBoardResolutionReference String
+  competenceEvidenceReference String?
+  diversityConsiderationNote String?
   recommendedByUserId String
   recommendedAt DateTime @default(now())
 
