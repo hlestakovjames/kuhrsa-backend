@@ -1332,11 +1332,26 @@ export class GovernanceService {
   async formalizeAppointment(id: string, organizationId: string, actorUserId: string, dto: FormalizeAppointmentDto) {
     const nomination = await this.prisma.appointmentNomination.findFirst({
       where: { id, organizationId },
-      include: { position: true, term: true },
+      include: { position: true, term: true, member: true },
     });
     if (!nomination) throw new NotFoundException('Appointment nomination not found.');
     if (nomination.status !== 'GA_APPROVED' || !nomination.gaResolutionReference) {
       throw new ConflictException({ code: 'GENERAL_ASSEMBLY_APPROVAL_REQUIRED', message: 'Admin may only formally appoint a nominee after recorded General Assembly approval.' });
+    }
+    if (nomination.member.category !== 'STUDENT' || nomination.member.constitutionalCategory !== 'ORDINARY' ||
+        nomination.member.status !== 'ACTIVE' || nomination.member.goodStandingStatus !== 'GOOD_STANDING' ||
+        nomination.member.financialStatus !== 'PAID' || nomination.member.disciplinaryStatus !== 'CLEAR') {
+      throw new ConflictException({ code: 'APPOINTMENT_CANDIDATE_NO_LONGER_ELIGIBLE', message: 'The nominee no longer satisfies the approved active Ordinary Student Member and good-standing requirements.' });
+    }
+    const yearByPosition: Record<string, number> = {
+      LEGAL_REPRESENTATIVE_YEAR_1: 1, LEGAL_REPRESENTATIVE_YEAR_2: 2,
+      LEGAL_REPRESENTATIVE_YEAR_3: 3, LEGAL_REPRESENTATIVE_YEAR_4: 4,
+    };
+    if (yearByPosition[nomination.position.code] && nomination.member.yearOfStudy !== yearByPosition[nomination.position.code]) {
+      throw new ConflictException({ code: 'LEGAL_REPRESENTATIVE_YEAR_MISMATCH', message: 'The nominee must still be in the specific academic year represented at formal appointment.' });
+    }
+    if (nomination.position.code === 'ICT_MANAGER' && !nomination.competenceEvidenceReference) {
+      throw new ConflictException({ code: 'ICT_COMPETENCE_EVIDENCE_REQUIRED', message: 'ICT competence evidence is required before formal appointment.' });
     }
     if (!dto.constitutionalAuthorityReference.trim()) {
       throw new ConflictException({ code: 'CONSTITUTIONAL_AUTHORITY_EVIDENCE_REQUIRED', message: 'Record the General Assembly resolution or constitutional amendment establishing/authorizing this office before formal appointment.' });
