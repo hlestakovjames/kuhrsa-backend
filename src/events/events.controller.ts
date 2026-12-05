@@ -18,6 +18,7 @@ import { AuthenticatedRequest } from '../auth/types/authenticated-request';
 import { CheckInDto, CreateEventDto, CreateVenueDto, UpdateEventDto } from './dto/event.dto';
 import { QrCheckInDto } from './dto/qr-check-in.dto';
 import { CreateEventDocumentUploadDto } from './dto/event-document-upload.dto';
+import { ManageEventParticipantDto } from './dto/manage-event-participant.dto';
 import { CreateEventTaskDto, UpdateEventTaskDto, CreateEventLogisticsDto, UpdateEventLogisticsDto, CreateEventDocumentDto, IssueCertificateDto, RevokeCertificateDto } from './dto/event-operations.dto';
 import { EventsService } from './events.service';
 
@@ -287,6 +288,20 @@ export class EventsController {
   @Permissions('events.qr_checkin.scan')
   qrCheckIn(@Param('id') id: string, @Request() req: AuthenticatedRequest, @Body() dto: QrCheckInDto) {
     return this.eventsService.checkInWithQr(req.user.organizationId, req.user.id, id, dto);
+  }
+
+  @Post(':id/participants')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.participants.manage')
+  addParticipant(@Param('id') id: string, @Request() req: AuthenticatedRequest, @Body() dto: ManageEventParticipantDto) {
+    return this.eventsService.addParticipant(req.user.organizationId, req.user.id, id, dto);
+  }
+
+  @Post(':id/participants/:memberId/cancel')
+  @UseGuards(PermissionsGuard)
+  @Permissions('events.participants.manage')
+  removeParticipant(@Param('id') id: string, @Param('memberId') memberId: string, @Request() req: AuthenticatedRequest) {
+    return this.eventsService.removeParticipant(req.user.organizationId, req.user.id, id, memberId);
   }
 
   @Get(':id/attendance')
