@@ -188,3 +188,16 @@ The current internal-officer endpoint accepted one actor's selected Commissioner
 IEC setup and decision endpoints are protected by the dedicated `IecAuthorityGuard` in addition to the normal permission checks. The guard rejects users assigned the Super Administrator or ordinary Administrator role. It expressly does not reject the protected System Owner, preserving the existing platform-owner authority and general permission bypass. The same guard applies to IEC setup and decision routes; the separate permission checks and service-level approved-Commissioner checks remain in force.
 
 The permission seed removes and withholds all `elections.iec.*` permissions, including `elections.iec.setup`, plus the related IEC decision permissions, from Super Administrator and ordinary Administrator defaults. Re-running the seed removes legacy grants as well as preventing new grants. The System Owner is not subject to this election-specific exclusion.
+
+
+## Confirmed Executive Board position catalogue update
+
+The Project Owner's latest confirmed classification supersedes the previous ten-elective-office working list.
+
+Seven offices are elective: Chairperson, Vice Chairperson, Secretary General, Finance Director, Public Relations Officer, Legal Affairs Secretary, and Membership and Welfare Director. Chairperson and Vice Chairperson remain one joint ticket, represented by the Chairperson application plus its required Vice Chairperson running mate.
+
+Four Legal Representative offices (Years 1–4) are appointed and are classified with the explicit APPOINTED position-selection method. They are not returned by the elective-position API and cannot receive candidate applications through Elections.
+
+Academic and Research Director, Sports, Culture and Talent Director, and Organizing Secretary are no longer included in the confirmed elective catalogue; their existing position rows are retained and reclassified UNCLASSIFIED. ICT Manager remains NON_ELECTIVE. Existing position records and historical assignments are preserved. Existing Treasurer, Publicity Secretary and Legal Affairs Officer codes are retained to avoid duplicate records while their displayed titles are aligned to Finance Director, Public Relations Officer and Legal Affairs Secretary.
+
+The appointment authority, process, eligibility and term for the four Legal Representatives remain unresolved. The Elections implementation does not infer or automate those decisions.
