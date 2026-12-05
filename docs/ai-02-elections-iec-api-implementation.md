@@ -119,7 +119,7 @@ The system does not silently infer ballot methods, tie remedies, appointment aut
 - The seven-day constitutional determination target is measured from petition filing. A late determination is still recorded and explicitly flagged in the audit event rather than blocked and left unresolved.
 - Final results require expiry of the full 48-hour petition window, resolution of every filed petition, an active Commissioner action and a final Commission resolution reference.
 - The API does not prescribe petition remedies, voting method, recount rules, adjudication quorum or substantive grounds/outcomes beyond what is provided by the Constitution and valid IEC regulations. Those remain governed by the Commission and constitutional instruments.
-- Tally/petition endpoints are implemented in the backend. Portal integration, permission catalogue registration/assignment by AI-01, tests, Prisma validation and CI remain outstanding. No migration has been applied to a live database.
+- Tally/petition endpoints are implemented in the backend and integrated into the Elections portal branch. Focused winner-resolution tests are present; broader service tests, Prisma validation and CI remain outstanding. AI-01 must register and assign the required read permissions. No migration has been applied to a live database.
 
 ### New routes
 - POST /elections/cycles/:id/tally — active approved Commissioner records external tally evidence and results.
@@ -163,3 +163,7 @@ The system does not silently infer ballot methods, tie remedies, appointment aut
 
 ### AI-01 permission integration
 - Register `governance.election-handoffs.view` in the shared permission catalogue and assign it only to authorized governance actors who need to prepare election handoffs. Keep `governance.assignments.create` separate for the actual pending-assignment creation action.
+
+
+### Handoff concurrency safeguard
+- Election-to-governance duplicate and overlapping-assignment checks execute inside the same serializable database transaction as pending assignment creation. This prevents concurrent handoff requests from relying on stale preflight reads. A database serialization conflict must be retried by the caller as a fresh request; it must not be treated as a successful handoff.
