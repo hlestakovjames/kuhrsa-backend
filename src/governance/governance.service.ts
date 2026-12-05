@@ -492,7 +492,10 @@ export class GovernanceService {
           code,
           description,
           isExecutive,
-          status: PositionStatus.ACTIVE,
+          status: PositionStatus.INACTIVE,
+          operationallyEnabled: false,
+          constitutionalBasis: 'UNVERIFIED',
+          selectionMethod: 'UNCLASSIFIED',
         },
       });
 
@@ -1533,7 +1536,8 @@ export class GovernanceService {
     const memberIds = new Set<string>();
     for (const application of applications) {
       if (application.position.selectionMethod !== 'ELECTIVE' ||
-          application.position.status !== PositionStatus.ACTIVE) {
+          application.position.status !== PositionStatus.ACTIVE ||
+          !application.position.operationallyEnabled) {
         throw new ConflictException({ code: 'ELECTION_WINNER_POSITION_NOT_ACTIVE_ELECTIVE' });
       }
       if (memberIds.has(application.memberId)) {
@@ -1554,7 +1558,7 @@ export class GovernanceService {
           throw new ConflictException({ code: 'RUNNING_MATE_ALREADY_SELECTED_FOR_ANOTHER_OFFICE' });
         }
         const vicePosition = await this.prisma.position.findFirst({
-          where: { organizationId, code: 'VICE_CHAIRPERSON', status: PositionStatus.ACTIVE, selectionMethod: 'ELECTIVE' },
+          where: { organizationId, code: 'VICE_CHAIRPERSON', status: PositionStatus.ACTIVE, operationallyEnabled: true, selectionMethod: 'ELECTIVE' },
         });
         if (!vicePosition) throw new ConflictException({ code: 'VICE_CHAIRPERSON_ELECTIVE_POSITION_NOT_CONFIGURED' });
         memberIds.add(application.runningMateMemberId);
@@ -1861,7 +1865,7 @@ export class GovernanceService {
       throw new ConflictException({ code: 'APPOINTED_OFFICER_OATH_REQUIRED', message: 'The appointed officer must complete the constitutional oath and integrity/confidentiality declaration before activation.' });
     }
 
-    if (assignment.position.status !== PositionStatus.ACTIVE) {
+    if (assignment.position.status !== PositionStatus.ACTIVE || !assignment.position.operationallyEnabled) {
       throw new ConflictException({
         code: 'POSITION_NOT_ACTIVE',
         message: 'The assigned governance position is not active.',
