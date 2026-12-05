@@ -135,15 +135,25 @@ The service must distinguish appointment eligibility from election eligibility. 
 
 The position model needs an approved selection-method concept (for example `ELECTIVE` / `APPOINTED`) before automated enforcement can be safely implemented. This is a schema/API change and is not included in this documentation-only step.
 
-### 6.5 Member Services
+### 6.5 Member Services — service-by-service access after non-renewal
 
-Proposed access tiers:
-- Public/guest: public service catalogue and public guidance only.
-- Authenticated but inactive/pending member: account and registration/activation support only, with restricted personal data.
-- Active member: services explicitly designated for active members.
-- Staff/secretariat: case handling based on AI-01 permissions and assigned scope, not membership eligibility alone.
+**Important source-code finding:** the current pure evaluator treats `MEMBER_SERVICE` like the other protected purposes and applies the full active-membership predicate. It therefore does **not yet implement limited service access for expired/non-renewed members**. The Member Services backend itself is also not yet implemented; its portal workspace is currently mock-only.
 
-The exact service catalogue, whether alumni/lecturers may request each service, and the permitted services for inactive members require owner approval.
+The target design must avoid a single all-or-nothing switch. Each catalogue service should carry an explicit, owner-approved membership access rule, evaluated at request submission and again before any restricted fulfilment:
+
+- `PUBLIC`: public catalogue/guidance; no member entitlement required.
+- `ACCOUNT_SUPPORT`: authenticated account, registration, verification and renewal assistance; does not require a current paid membership period.
+- `LIMITED_FORMER_MEMBER`: available to an authenticated member whose prior membership has lapsed, subject to the approved lapse-age window and any service-specific conditions.
+- `CURRENT_MEMBER`: requires the shared active-membership predicate.
+- `STAFF_ONLY`: staff access is controlled by AI-01 permissions and assigned scope, never by member entitlement.
+
+The catalogue rule must be stored/configured per service, not inferred from the service title or UI. A limited former-member entitlement must not restore voting, elective candidacy, member-only benefits or any other current-membership privilege.
+
+**Lapse-duration rule:** the system should calculate the elapsed time from the authoritative membership-period end instant using the institutional calendar/time standard. The Project Owner must approve the point at which restrictions begin, the length of any limited-access window, whether the window is configurable, and what happens when that window ends. Until then, no grace duration or automatic cutoff is assumed.
+
+**Safe default:** if a service has no approved access classification, deny the restricted action with a review-required outcome; do not silently treat it as public or current-member-only. Existing requests should remain visible to their requester according to privacy policy even if membership later expires, while new requests and fulfilment actions are re-evaluated under the service's approved rule. Renewal/account-support routes must remain discoverable to members with lapsed membership.
+
+The exact service catalogue, permitted former-member services, alumni/lecturer eligibility, lapse-age window, and any service-specific limits require Project Owner approval. Staff case handling remains separately permission-controlled.
 
 ### 6.6 Secretariat
 
