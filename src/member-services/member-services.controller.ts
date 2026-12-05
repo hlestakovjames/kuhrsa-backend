@@ -35,7 +35,7 @@ export class MemberServicesController {
 
   @Get('requests')
   @UseGuards(PermissionsGuard)
-  @Permissions('member-services.requests.manage')
+  @Permissions('member-services.requests.view')
   findAllRequests(@Request() req: AuthenticatedRequest) {
     return this.service.findAllRequests(req.user.organizationId);
   }
