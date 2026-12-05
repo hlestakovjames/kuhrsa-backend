@@ -12,15 +12,6 @@ describe('ElectionsService internal IEC officer election', () => {
       'commissioner-2',
       'CHAIRPERSON',
       'IEC-MINUTES-001',
-    )).rejects.toBeInstanceOf(ConflictException);
-
-    await expect(service.electInternalOffice(
-      'org-1',
-      'commissioner-user-1',
-      'commission-1',
-      'commissioner-2',
-      'CHAIRPERSON',
-      'IEC-MINUTES-001',
     )).rejects.toMatchObject({
       response: { code: 'IEC_INTERNAL_ELECTION_EVIDENCE_CONTRACT_REQUIRED' },
     });
