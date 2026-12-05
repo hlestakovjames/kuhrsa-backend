@@ -168,4 +168,51 @@ export class ElectionsController {
     return this.elections.reviewApplication(req.user.organizationId, req.user.id, id, body.status, body.reason);
   }
 
+  @Post('cycles/:id/tally')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.commissioner')
+  recordTally(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
+    return this.elections.recordTally(req.user.organizationId, req.user.id, id, body);
+  }
+
+  @Get('cycles/:id/tally')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.elections.view')
+  getTally(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.elections.getTally(req.user.organizationId, id);
+  }
+
+  @Post('cycles/:id/petitions')
+  filePetition(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
+    return this.elections.filePetition(req.user.organizationId, req.user.id, id, body);
+  }
+
+  @Get('cycles/:id/petitions')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.petitions.view')
+  listPetitions(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.elections.listPetitions(req.user.organizationId, id, req.user.id);
+  }
+
+  @Post('petitions/:id/conflict-declaration')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.commissioner')
+  declarePetitionConflict(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
+    return this.elections.declarePetitionConflict(req.user.organizationId, req.user.id, id, body);
+  }
+
+  @Post('petitions/:id/determination')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.commissioner')
+  determinePetition(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
+    return this.elections.determinePetition(req.user.organizationId, req.user.id, id, body);
+  }
+
+  @Post('cycles/:id/finalize-results')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.commissioner')
+  finalizeResults(@Param('id') id: string, @Body() body: { resolutionReference: string }, @Request() req: AuthenticatedRequest) {
+    return this.elections.finalizeResults(req.user.organizationId, req.user.id, id, body.resolutionReference);
+  }
+
 }
