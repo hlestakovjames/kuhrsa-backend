@@ -266,6 +266,10 @@ model Organization {
   eventVenues           EventVenue[]
   eventRegistrations    EventRegistration[]
   eventAttendances      EventAttendance[]
+  eventTasks            EventTask[]
+  eventLogisticsItems   EventLogisticsItem[]
+  eventDocuments        EventDocument[]
+  eventCertificates     EventCertificate[]
 
   @@index([name])
 }
@@ -353,6 +357,7 @@ model Member {
   receipts            Receipt[]
   eventRegistrations  EventRegistration[]
   eventAttendances    EventAttendance[]
+  eventCertificates   EventCertificate[]
 
   @@index([organizationId])
   @@index([status])
@@ -648,6 +653,11 @@ model Event {
   venueId        String?
   title          String
   description    String?
+  publicSlug     String?
+  publicSummary  String?
+  category       String?
+  coverImageUrl  String?
+  isFeatured     Boolean @default(false)
   kind           EventKind  @default(EVENT)
   status         EventStatus @default(DRAFT)
   startsAt       DateTime
@@ -666,7 +676,12 @@ model Event {
   venue        EventVenue?  @relation(fields: [venueId], references: [id], onDelete: SetNull)
   registrations EventRegistration[]
   attendances   EventAttendance[]
+  tasks         EventTask[]
+  logistics     EventLogisticsItem[]
+  documents     EventDocument[]
+  certificates  EventCertificate[]
 
+  @@unique([organizationId, publicSlug])
   @@index([organizationId, kind, status, startsAt])
   @@index([venueId])
 }
@@ -713,6 +728,105 @@ model EventAttendance {
   @@unique([registrationId, eventId, memberId])
   @@index([organizationId, checkedInAt])
   @@index([eventId, memberId])
+}
+
+
+enum EventTaskStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+  CANCELLED
+}
+
+enum EventDocumentVisibility {
+  INTERNAL
+  PARTICIPANTS
+  PUBLIC
+}
+
+model EventTask {
+  id             String @id @default(uuid())
+  organizationId String
+  eventId        String
+  title          String
+  description    String?
+  assignedTo     String?
+  dueAt          DateTime?
+  status         EventTaskStatus @default(TODO)
+  createdBy      String
+  completedAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  event        Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, eventId, status])
+  @@index([assignedTo, status])
+  @@index([dueAt])
+}
+
+model EventLogisticsItem {
+  id             String @id @default(uuid())
+  organizationId String
+  eventId        String
+  category       String
+  title          String
+  description    String?
+  quantity       Int?
+  owner          String?
+  status         String @default("PENDING")
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  event        Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, eventId, category])
+}
+
+model EventDocument {
+  id             String @id @default(uuid())
+  organizationId String
+  eventId        String
+  name           String
+  description    String?
+  storageKey     String
+  storageProvider String
+  mimeType       String
+  sizeBytes      Int
+  visibility     EventDocumentVisibility @default(INTERNAL)
+  uploadedBy     String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  event        Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, eventId, visibility])
+}
+
+model EventCertificate {
+  id             String @id @default(uuid())
+  organizationId String
+  eventId        String
+  memberId       String
+  certificateCode String @unique
+  recipientName  String
+  issuedAt       DateTime @default(now())
+  revokedAt      DateTime?
+  revokedReason  String?
+  issuedBy       String
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  event        Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  member       Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, memberId])
+  @@index([organizationId, eventId])
+  @@index([certificateCode, revokedAt])
 }
 
 model Position {
