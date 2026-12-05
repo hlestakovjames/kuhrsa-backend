@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { EventsService } from './events.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -18,6 +18,27 @@ describe('EventsService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     service = new EventsService(prisma as unknown as PrismaService);
+  });
+
+
+  it('fails closed when the private malware scanner is not configured', async () => {
+    const previousUrl = process.env.EVENT_DOCUMENT_SCANNER_URL;
+    const previousKey = process.env.EVENT_DOCUMENT_SCANNER_API_KEY;
+    delete process.env.EVENT_DOCUMENT_SCANNER_URL;
+    delete process.env.EVENT_DOCUMENT_SCANNER_API_KEY;
+    try {
+      await expect(service.createDocumentUploadUrl('org-123', 'event-123', {
+        fileName: 'programme.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 1024,
+      })).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(prisma.event.findFirst).not.toHaveBeenCalled();
+    } finally {
+      if (previousUrl === undefined) delete process.env.EVENT_DOCUMENT_SCANNER_URL;
+      else process.env.EVENT_DOCUMENT_SCANNER_URL = previousUrl;
+      if (previousKey === undefined) delete process.env.EVENT_DOCUMENT_SCANNER_API_KEY;
+      else process.env.EVENT_DOCUMENT_SCANNER_API_KEY = previousKey;
+    }
   });
 
   it('scopes event queries to the authenticated organization', async () => {
