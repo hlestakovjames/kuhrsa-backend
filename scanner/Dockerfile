@@ -6,7 +6,8 @@ RUN apt-get update \
     && sed -i 's/^Example/#Example/' /etc/clamav/clamd.conf \
     && sed -i 's/^#TCPSocket 3310/TCPSocket 3310/' /etc/clamav/clamd.conf \
     && sed -i 's/^#TCPAddr 127.0.0.1/TCPAddr 127.0.0.1/' /etc/clamav/clamd.conf \
-    && sed -i 's/^#Foreground yes/Foreground yes/' /etc/clamav/clamd.conf
+    && sed -i 's/^#Foreground yes/Foreground yes/' /etc/clamav/clamd.conf \
+    && sed -i 's|^#NotifyClamd .*|NotifyClamd /etc/clamav/clamd.conf|' /etc/clamav/freshclam.conf
 
 WORKDIR /app
 COPY scanner.py /app/scanner.py
