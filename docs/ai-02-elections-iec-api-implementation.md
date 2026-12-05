@@ -156,6 +156,10 @@ The system does not silently infer ballot methods, tie remedies, appointment aut
 - The term and assignment dates are explicitly supplied by the authorized governance actor. The backend checks that dates fit inside the selected term; it does not invent term dates or appointment authority.
 - The handoff creates PENDING PositionAssignment records only. Existing governance.assignments.activate and active-term/date checks remain a separate authorization and workflow. No role is auto-granted as a side effect.
 - Every created assignment stores sourceElectionApplicationId and an audit record with the election cycle, resolution and assumption evidence references.
-- GET /governance/election-handoffs and GET /governance/election-handoffs/:cycleId/tally provide a minimal governance-scoped read model protected by governance.assignments.create. This avoids requiring governance users to receive the broader elections.elections.view permission simply to prepare a handoff.
+- GET /governance/election-handoffs and GET /governance/election-handoffs/:cycleId/tally provide a minimal governance-scoped read model protected by the dedicated governance.election-handoffs.view permission; creating the assignments remains protected by governance.assignments.create. This avoids requiring governance users to receive the broader elections.elections.view permission simply to prepare a handoff.
 - IEC closure changes the Commission status only; the ElectionCycle remains ASSUMED, preserving the evidence gate for governance handoff even after Commission closure.
 - This is a controlled transition into the existing Governance assignment register, not an automatic appointment or role activation.
+
+
+### AI-01 permission integration
+- Register `governance.election-handoffs.view` in the shared permission catalogue and assign it only to authorized governance actors who need to prepare election handoffs. Keep `governance.assignments.create` separate for the actual pending-assignment creation action.
