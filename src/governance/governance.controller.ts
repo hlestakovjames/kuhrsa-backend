@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   Request,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
@@ -173,6 +174,13 @@ export class GovernanceController {
 
 
   // APPOINTED OFFICER APPOINTMENT WORKFLOW
+  @Get('appointments/member-lookup')
+  @UseGuards(PermissionsGuard)
+  @Permissions('governance.appointments.recommend')
+  lookupAppointmentMember(@Query('memberNumber') memberNumber: string, @Request() req: AuthenticatedRequest) {
+    return this.governanceService.lookupAppointmentMember(req.user.organizationId, memberNumber ?? '');
+  }
+
   @Get('appointments')
   @UseGuards(PermissionsGuard)
   @Permissions('governance.appointments.view')
