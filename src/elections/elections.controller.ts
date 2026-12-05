@@ -229,4 +229,9 @@ export class ElectionsController {
     return this.elections.recordAssumption(req.user.organizationId, req.user.id, id, body.evidenceReference);
   }
 
+  @Get('member/petition-cycles')
+  listMemberPetitionCycles(@Request() req: AuthenticatedRequest) {
+    return this.elections.listMemberPetitionCycles(req.user.organizationId, req.user.id);
+  }
+
 }
