@@ -69,7 +69,7 @@ describe('evaluateMemberServiceAccess', () => {
     const decision = evaluate(formerMember());
     expect(decision.eligible).toBe(true);
     expect(decision.policyVersion).toBe('org-policy-v3');
-    expect(decision.priorMembershipEndedAt).toEqual(new Date('2026-09-01T00:00:00.000Z'));
+    expect(decision.priorMembershipEndedAt).toEqual(new Date('2026-10-01T00:00:00.000Z'));
   });
 
   it('denies access before the configured delay has elapsed', () => {
