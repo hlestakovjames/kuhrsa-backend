@@ -149,11 +149,15 @@ The target design must avoid a single all-or-nothing switch. Each catalogue serv
 
 The catalogue rule must be stored/configured per service, not inferred from the service title or UI. A limited former-member entitlement must not restore voting, elective candidacy, member-only benefits or any other current-membership privilege.
 
-**Lapse-duration rule:** the system should calculate the elapsed time from the authoritative membership-period end instant using the institutional calendar/time standard. The Project Owner must approve the point at which restrictions begin, the length of any limited-access window, whether the window is configurable, and what happens when that window ends. Until then, no grace duration or automatic cutoff is assumed.
+**Lapse-duration rule — Project Owner decision:** the limited-access period is **administrator-configurable**, not a fixed hard-coded duration. Authorized administrators must be able to configure (a) how long after the authoritative membership-period end the limited-access rules begin, (b) how long the limited-access window lasts, and (c) which individual catalogue services are available during that window. The system calculates elapsed time from the authoritative membership-period end instant using the institutional calendar/time standard.
+
+Configuration must be restricted to an explicit AI-01 permission, scoped to the organization, validated (non-negative start delay and a defined finite or explicitly unlimited window), versioned and audited with actor, timestamp, old/new values and effective time. Ordinary service operators must not be able to change entitlement policy. Each eligibility decision records the policy/configuration version used. Changes apply from their approved effective time; historical decisions are not rewritten. The system must clearly handle existing lapsed members when a new configuration becomes effective and re-evaluate access at the next protected action.
+
+If the configured limited-access window ends, the member loses access to services classified `LIMITED_FORMER_MEMBER`, but retains public access and account/renewal support unless an approved policy explicitly changes those classifications. No grace duration is hard-coded.
 
 **Safe default:** if a service has no approved access classification, deny the restricted action with a review-required outcome; do not silently treat it as public or current-member-only. Existing requests should remain visible to their requester according to privacy policy even if membership later expires, while new requests and fulfilment actions are re-evaluated under the service's approved rule. Renewal/account-support routes must remain discoverable to members with lapsed membership.
 
-The exact service catalogue, permitted former-member services, alumni/lecturer eligibility, lapse-age window, and any service-specific limits require Project Owner approval. Staff case handling remains separately permission-controlled.
+The exact service catalogue, permitted former-member services, alumni/lecturer eligibility, default lapse-age values and any service-specific limits require Project Owner approval. The configurability of the lapse threshold, window duration and per-service access classification is approved by the Project Owner. Staff case handling remains separately permission-controlled.
 
 ### 6.6 Secretariat
 
