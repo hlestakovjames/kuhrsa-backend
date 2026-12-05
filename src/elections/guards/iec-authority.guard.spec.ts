@@ -27,6 +27,13 @@ describe('IecAuthorityGuard', () => {
     }))).toThrow(ForbiddenException);
   });
 
+  it('rejects ordinary Administrator', () => {
+    expect(() => guard.canActivate(contextFor({
+      id: 'admin', isSystemOwner: false,
+      userRoles: [{ role: { code: 'ADMINISTRATOR' } }],
+    }))).toThrow(ForbiddenException);
+  });
+
   it('allows ordinary authenticated principals to proceed to permission and Commissioner checks', () => {
     expect(guard.canActivate(contextFor({
       id: 'commissioner', isSystemOwner: false,
