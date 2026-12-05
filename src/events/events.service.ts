@@ -144,7 +144,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       },
       include: {
         venue: true,
-        _count: { select: { registrations: true, attendances: true } },
+        _count: { select: { registrations: { where: { status: EventRegistrationStatus.REGISTERED } }, attendances: true } },
       },
       orderBy: [{ startsAt: 'desc' }, { createdAt: 'desc' }],
     });
