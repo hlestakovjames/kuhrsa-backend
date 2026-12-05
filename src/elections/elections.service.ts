@@ -1042,7 +1042,8 @@ export class ElectionsService {
   }
 
   async listPetitions(organizationId: string, cycleId: string, actorUserId: string) {
-    await this.assertActiveCommissioner(organizationId, actorUserId, cycleId);
+    const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId }, select: { id: true } });
+    if (!cycle) throw new NotFoundException('Election cycle not found.');
     return this.prisma.electionPetition.findMany({
       where: { organizationId, electionCycleId: cycleId },
       include: { conflicts: { select: { commissionerId: true, declaration: true, reason: true, declaredAt: true } } },
@@ -1145,6 +1146,45 @@ export class ElectionsService {
       await tx.auditLog.create({ data: {
         organizationId, actorUserId, action: 'APPROVE', entityType: 'ElectionCycle', entityId: cycleId,
         oldValue: { status: cycle.status }, newValue: { status: updated.status, resolutionReference: resolutionReference.trim() },
+      }});
+      return updated;
+    });
+  }
+
+
+  async recordOathCompletion(organizationId: string, actorUserId: string, cycleId: string, evidenceReference: string) {
+    const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId } });
+    if (!cycle) throw new NotFoundException('Election cycle not found.');
+    if (cycle.status !== 'FINAL_RESULTS') throw new ConflictException({ code: 'FINAL_RESULTS_REQUIRED_BEFORE_OATH' });
+    if (!evidenceReference?.trim()) throw new ConflictException({ code: 'OATH_EVIDENCE_REFERENCE_REQUIRED' });
+    await this.assertActiveCommissioner(organizationId, actorUserId, cycleId);
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.electionCycle.update({ where: { id: cycleId }, data: {
+        status: 'OATH_PENDING', oathCompletedAt: new Date(), oathEvidenceReference: evidenceReference.trim(),
+      }});
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'APPROVE', entityType: 'ElectionCycle', entityId: cycleId,
+        oldValue: { status: cycle.status }, newValue: { status: updated.status, oathEvidenceReference: updated.oathEvidenceReference, oathCompletedAt: updated.oathCompletedAt?.toISOString() },
+      }});
+      return updated;
+    });
+  }
+
+  async recordAssumption(organizationId: string, actorUserId: string, cycleId: string, evidenceReference: string) {
+    const cycle = await this.prisma.electionCycle.findFirst({ where: { id: cycleId, organizationId } });
+    if (!cycle) throw new NotFoundException('Election cycle not found.');
+    if (cycle.status !== 'OATH_PENDING' || !cycle.oathCompletedAt || !cycle.oathEvidenceReference) {
+      throw new ConflictException({ code: 'OATH_COMPLETION_REQUIRED_BEFORE_ASSUMPTION' });
+    }
+    if (!evidenceReference?.trim()) throw new ConflictException({ code: 'ASSUMPTION_EVIDENCE_REFERENCE_REQUIRED' });
+    await this.assertActiveCommissioner(organizationId, actorUserId, cycleId);
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.electionCycle.update({ where: { id: cycleId }, data: {
+        status: 'ASSUMED', assumedAt: new Date(), assumptionEvidenceReference: evidenceReference.trim(),
+      }});
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'APPROVE', entityType: 'ElectionCycle', entityId: cycleId,
+        oldValue: { status: cycle.status }, newValue: { status: updated.status, assumptionEvidenceReference: updated.assumptionEvidenceReference, assumedAt: updated.assumedAt?.toISOString() },
       }});
       return updated;
     });
