@@ -133,3 +133,15 @@ These are not silently inferred from the portal mock. They require the remaining
 ### Required permission catalogue additions for AI-01
 - elections.petitions.view — view petitions and conflict declarations.
 - Existing elections.iec.commissioner — tally declaration, conflict declaration, determination recording and final-results transition. Must remain assigned only to approved Commissioners, not general Super Administrators by virtue of visibility.
+
+
+## Oath, assumption and IEC closure
+- After FINAL_RESULTS, an approved Commissioner records completion of the prescribed oath with an evidence reference. This advances the cycle to OATH_PENDING.
+- A separate assumption-of-office record requires the oath evidence and advances the cycle to ASSUMED. It stores the assumption evidence reference and timestamp.
+- Existing IEC closure remains gated on ASSUMED and a final report reference to the General Assembly. Closure proceeds through CLOSURE_PENDING to CLOSED.
+- These endpoints record constitutional evidence and state transitions; they do not create office-bearer assignments or infer term dates. The governance assignment workflow must consume the confirmed assumption record through its own approved process.
+
+## Member petition filing
+- GET /elections/member/petition-cycles lists only cycles whose 48-hour petition window is currently open.
+- POST /elections/cycles/:id/petitions files a petition. Backend checks the authenticated member against the frozen voter roll and approved candidate applications; the client cannot assert candidate/voter status.
+- Read-only petition access (elections.petitions.view) is deliberately separate from IEC decision authority. Super Administrator oversight does not grant conflict declaration, petition determination or final-results powers.
