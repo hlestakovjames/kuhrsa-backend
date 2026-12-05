@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   ConflictException,
   ForbiddenException,
@@ -7,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ElectoralCommissionStatus, ElectoralCommissionerOffice, ElectoralCommissionerStatus } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { hashVoterRoll } from './election-voter-roll';
 
 function parseInstitutionalDate(value: string): Date {
   const trimmed = value?.trim();
@@ -585,9 +585,12 @@ export class ElectionsService {
     }).eligible);
     const eligibleIds = eligible.map((member) => member.id).sort();
     if (eligibleIds.length === 0) throw new ConflictException({ code: 'VOTER_ROLL_HAS_NO_ELIGIBLE_STUDENTS' });
-    const snapshotHash = createHash('sha256')
-      .update([cycleId, cutoffAt.toISOString(), 'KUHRSA-MEMBERSHIP-ELIGIBILITY-1', ...eligibleIds].join('|'))
-      .digest('hex');
+    const snapshotHash = hashVoterRoll({
+      electionCycleId: cycleId,
+      cutoffAt,
+      policyVersion: 'KUHRSA-MEMBERSHIP-ELIGIBILITY-1',
+      eligibleMemberIds: eligibleIds,
+    });
 
     return this.prisma.$transaction(async (tx) => {
       const snapshot = await tx.electionVoterRollSnapshot.create({
