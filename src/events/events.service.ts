@@ -889,13 +889,25 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async deactivateVenue(organizationId: string, actorUserId: string, venueId: string) {
-    const venue = await this.prisma.eventVenue.findFirst({ where: { id: venueId, organizationId, isActive: true } });
-    if (!venue) throw new NotFoundException('Active event venue not found.');
-    const upcoming = await this.prisma.event.count({ where: { organizationId, venueId, status: EventStatus.PUBLISHED, endsAt: { gte: new Date() } } });
-    if (upcoming > 0) throw new BadRequestException('Reassign or cancel upcoming published events before deactivating this venue.');
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "EventVenue" WHERE "id" = ${venueId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+      const venue = await tx.eventVenue.findFirst({ where: { id: venueId, organizationId, isActive: true } });
+      if (!venue) throw new NotFoundException('Active event venue not found.');
+      const upcoming = await tx.event.count({ where: { organizationId, venueId, status: EventStatus.PUBLISHED, endsAt: { gte: new Date() } } });
+      if (upcoming > 0) throw new BadRequestException('Reassign or cancel upcoming published events before deactivating this venue.');
       const updated = await tx.eventVenue.update({ where: { id: venueId }, data: { isActive: false } });
       await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'EventVenue', entityId: venueId, oldValue: { isActive: true }, newValue: { isActive: false }, reason: 'Venue deactivated by administrator.' } });
+      return updated;
+    }, { isolationLevel: 'Serializable' });
+  }
+
+  async reactivateVenue(organizationId: string, actorUserId: string, venueId: string) {
+    const venue = await this.prisma.eventVenue.findFirst({ where: { id: venueId, organizationId } });
+    if (!venue) throw new NotFoundException('Event venue not found.');
+    if (venue.isActive) return venue;
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.eventVenue.update({ where: { id: venueId }, data: { isActive: true } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'EventVenue', entityId: venueId, oldValue: { isActive: false }, newValue: { isActive: true }, reason: 'Venue reactivated by administrator.' } });
       return updated;
     });
   }
