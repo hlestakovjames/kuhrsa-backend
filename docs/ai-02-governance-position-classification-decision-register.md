@@ -35,7 +35,7 @@ These four offices must not appear as election vacancies or candidate-applicatio
 
 The previous working list treated Academic and Research Director, Sports, Culture and Talent Director, and Organizing Secretary as elective. The Project Owner's latest confirmation supersedes that working classification: those positions are not part of the confirmed eleven-office list and must not be offered as election vacancies.
 
-Academic and Research Director, Sports, Culture and Talent Director, and Organizing Secretary are removed from the active position catalogue. Their position records are retained with status INACTIVE so historical assignments and references remain intact. They are not selectable, assignable to new terms or offered as election vacancies. ICT Manager remains a separate NON_ELECTIVE operational position.
+Academic and Research Director, Sports, Culture and Talent Director, and Organizing Secretary are removed from the active position catalogue. Their position records are retained with status INACTIVE so historical assignments and references remain intact. They are not selectable, assignable to new terms or offered as election vacancies. ICT Manager is classified as an APPOINTED office alongside the four Legal Representative offices. It is not an elective vacancy; the appointment authority and procedure must be established by an approved governance decision.
 
 Existing position codes TREASURER, PUBLICITY_SECRETARY and LEGAL_AFFAIRS_OFFICER are retained for compatibility with historical assignments and are displayed using the newly confirmed titles Finance Director, Public Relations Officer and Legal Affairs Secretary. Do not create duplicate positions merely to change a display title.
 
@@ -57,7 +57,7 @@ The IEC remains an independent constitutional organ, constituted for an electora
 
 - Only the seven offices in the Elective table may be offered by the Elections module.
 - The Chairperson/Vice Chairperson ticket remains joint.
-- The four Legal Representative offices are APPOINTED and must not be election vacancies.
+- The four Legal Representative offices and ICT Manager are APPOINTED and must not be election vacancies.
 - PositionSelectionMethod distinguishes ELECTIVE, APPOINTED, NON_ELECTIVE and UNCLASSIFIED.
 - isExecutive remains separate from selection method.
 - No appointment authority, eligibility, approval route or term is inferred for the four appointed positions.
