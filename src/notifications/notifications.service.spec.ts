@@ -444,7 +444,7 @@ describe('NotificationsService member access', () => {
         templateKey: 'member-welcome',
         subject: 'Welcome to KUHRSA — Activate Your Account',
         metadata: expect.objectContaining({
-          text: expect.stringContaining('/activate-membership?member=KUHRSA-REG-001'),
+          text: expect.stringContaining('/login?mode=activate'),
         }),
       }),
     });
