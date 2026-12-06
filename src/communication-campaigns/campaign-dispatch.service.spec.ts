@@ -21,6 +21,7 @@ describe('CampaignDispatchService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.attachment.findMany.mockResolvedValue([]);
     prisma.$transaction.mockImplementation(async (callback: (tx: typeof prisma) => unknown) => callback(prisma));
     service = new CampaignDispatchService(
       prisma as unknown as PrismaService,
