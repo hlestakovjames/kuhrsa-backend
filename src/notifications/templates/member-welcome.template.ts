@@ -155,16 +155,18 @@ export function buildMemberWelcomeTemplate(
           </a>
         </div>
 
-        <p
-          style="
-            margin:0 0 14px;
-            line-height:1.7;
-            font-size:14px;
-            color:#475569;
-          "
-        >
-          You will be asked to verify your membership details before
-          creating your password.
+        <p style="margin:0 0 12px;line-height:1.7;font-size:14px;color:#475569;">
+          Follow these steps to activate your account:
+        </p>
+        <ol style="margin:0 0 20px;padding-left:22px;line-height:1.8;font-size:14px;color:#475569;">
+          <li>Open the activation page using the button above.</li>
+          <li>Enter your membership or registration number, the email address registered with KUHRSA, and your phone number.</li>
+          <li>Confirm your first and last names and provide your admission number if the portal requests it.</li>
+          <li>Review the payment step. If the portal says no payment is required, continue. If a payment step is shown, follow the instructions displayed there.</li>
+          <li>Create and confirm a password of at least 8 characters, accept the terms, and select <strong>Create Account</strong>.</li>
+        </ol>
+        <p style="margin:0 0 14px;line-height:1.7;font-size:13px;color:#64748b;">
+          If your account is already active, return to the login option instead. Selecting a payment method in the current activation screen is not, by itself, proof that a payment has been received.
         </p>
 
         <p
@@ -240,7 +242,14 @@ Activate your account and create your password here:
 
 ${input.activationUrl}
 
-You will be asked to verify your membership details before creating your password.
+How to activate your KUHRSA account:
+1. Open the activation page using the link above.
+2. Enter your membership or registration number, the email address registered with KUHRSA, and your phone number.
+3. Confirm your first and last names and provide your admission number if the portal requests it.
+4. Review the payment step. If the portal says no payment is required, continue. If a payment step is shown, follow the instructions displayed there.
+5. Create and confirm a password of at least 8 characters, accept the terms, and select Create Account.
+
+If your account is already active, return to the login option instead. Selecting a payment method in the current activation screen is not, by itself, proof that a payment has been received.
 
 For your security, do not share your activation details with another person.
 
