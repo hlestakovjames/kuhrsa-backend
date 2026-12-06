@@ -120,8 +120,8 @@ const governancePositions = [
   {
     code: 'ORGANIZING_SECRETARY',
     name: 'Organizing Secretary',
-    selectionMethod: 'UNCLASSIFIED',
-    operationallyEnabled: false,
+    selectionMethod: 'ELECTIVE',
+    operationallyEnabled: true,
     description: 'Coordinates KUHRSA events, programs, and organizational activities.',
   },
   {
