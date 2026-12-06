@@ -293,6 +293,8 @@ model Organization {
   financialPeriods      FinancialPeriod[]
   electionCycles         ElectionCycle[]
   electionPublications   ElectionPublication[]
+  electoralCommissions   ElectoralCommission[]
+  electoralCommissioners ElectoralCommissioner[]
 
   @@index([name])
 }
@@ -384,6 +386,7 @@ model Member {
   memberCharges       MemberCharge[]
   payments            Payment[]
   receipts            Receipt[]
+  electoralCommissioners ElectoralCommissioner[]
 
   @@index([organizationId])
   @@index([status])
@@ -1143,6 +1146,20 @@ enum ElectionPublicationStatus {
   WITHDRAWN
 }
 
+enum ElectoralCommissionStatus {
+  SETUP
+  AWAITING_GA_APPROVAL
+  ACTIVE
+}
+
+enum ElectoralCommissionerStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  REMOVED
+}
+
 enum ElectionCycleStatus {
   DRAFT
   ANNOUNCED
@@ -1182,6 +1199,7 @@ model ElectionCycle {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   publication  ElectionPublication?
+  commission   ElectoralCommission?
 
   @@unique([organizationId, code])
   @@index([organizationId, status])
@@ -1217,4 +1235,52 @@ model ElectionPublication {
 
   @@index([organizationId, status, visibleFrom])
   @@index([electionCycleId, status])
+}
+
+
+model ElectoralCommission {
+  id                  String                   @id @default(uuid())
+  organizationId      String
+  electionCycleId     String                   @unique
+  status              ElectoralCommissionStatus @default(SETUP)
+  invitationReference String
+  invitationDate      DateTime
+  gaApprovalReference String?
+  gaApprovalDate      DateTime?
+  approvedAt          DateTime?
+  createdBy           String
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+
+  organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  electionCycle ElectionCycle @relation(fields: [electionCycleId], references: [id], onDelete: Cascade)
+  commissioners ElectoralCommissioner[]
+
+  @@index([organizationId, status])
+}
+
+model ElectoralCommissioner {
+  id                   String                       @id @default(uuid())
+  commissionId         String
+  organizationId       String
+  memberId             String
+  fullName             String
+  memberNumber         String
+  status               ElectoralCommissionerStatus  @default(PROPOSED)
+  gaDecisionReference  String?
+  gaDecisionDate       DateTime?
+  gaDecisionReason     String?
+  gaDecidedAt          DateTime?
+  gaDecidedBy          String?
+  createdAt            DateTime                     @default(now())
+  updatedAt            DateTime                     @updatedAt
+
+  commission   ElectoralCommission @relation(fields: [commissionId], references: [id], onDelete: Cascade)
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  member       Member              @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([commissionId, memberId])
+  @@index([organizationId, status])
+  @@index([commissionId, status])
+  @@index([memberId])
 }
