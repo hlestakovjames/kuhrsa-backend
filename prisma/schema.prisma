@@ -141,6 +141,30 @@ enum ConversationStatus {
   CLOSED
 }
 
+enum SupportCaseCategory {
+  MEMBERSHIP
+  PAYMENTS
+  ACCOUNT_ACCESS
+  TECHNICAL
+  EVENTS
+  OTHER
+}
+
+enum SupportCasePriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum SupportCaseStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_ON_MEMBER
+  RESOLVED
+  CLOSED
+}
+
 enum PositionStatus {
   ACTIVE
   INACTIVE
@@ -235,6 +259,7 @@ model Organization {
   migrationBatches      MigrationBatch[]
   notifications         Notification[]
   conversations         Conversation[]
+  supportCases          SupportCase[]
   positions             Position[]
   terms                 Term[]
   positionAssignments   PositionAssignment[]
@@ -274,6 +299,7 @@ model User {
   auditLogs     AuditLog[]     @relation("AuditActor")
   notifications Notification[]
   sentMessages  Message[]
+  assignedSupportCases SupportCase[] @relation("SupportCaseAssignee")
 
   @@index([organizationId])
   @@index([status])
@@ -329,6 +355,7 @@ model Member {
   activation          MemberActivation?
   notifications       Notification[]
   conversations       Conversation[]
+  supportCases        SupportCase[]
   positionAssignments PositionAssignment[]
   memberCharges       MemberCharge[]
   payments            Payment[]
@@ -616,6 +643,7 @@ model Conversation {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
   messages     Message[]
+  supportCase  SupportCase?
 
   @@index([organizationId, status, lastMessageAt])
   @@index([memberId, lastMessageAt])
@@ -634,6 +662,34 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@index([senderUserId, readAt])
+}
+
+
+model SupportCase {
+  id             String @id @default(uuid())
+  organizationId String
+  memberId       String
+  conversationId String @unique
+  reference      String @unique
+  subject        String
+  description    String @db.Text
+  category       SupportCaseCategory
+  priority       SupportCasePriority @default(NORMAL)
+  status         SupportCaseStatus @default(OPEN)
+  assignedToUserId String?
+  resolvedAt     DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  member       Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  assignedTo   User? @relation("SupportCaseAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status, updatedAt])
+  @@index([organizationId, category, createdAt])
+  @@index([memberId, createdAt])
+  @@index([assignedToUserId, status])
 }
 
 model Position {

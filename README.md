@@ -151,3 +151,12 @@ Event lifecycle notifications use a persisted deduplication key to prevent dupli
 The Messages module provides authenticated member conversations with the KUHRSA team. Conversations and messages are persisted in PostgreSQL; member queries are constrained to the authenticated user's linked member record and organization. Administrative inbox operations require the existing `communication.messages.view` or `communication.messages.manage` permissions and are organization-scoped.
 
 Staff replies are persisted before the central NotificationsService is asked to create the member's in-app notification and email counterpart. A notification failure does not roll back or erase the message. The messaging schema change is delivered as the additive migration `20261206120000_add_member_messaging`; it must be applied to each target database through the approved migration process before the new API is deployed there. Do not apply it to production without explicit project-owner approval.
+
+
+## Member Support Cases
+
+The Support module builds structured case management on the existing Conversation and Message records. Each member request receives a unique reference, category, priority and lifecycle status, while its replies remain in the linked private conversation thread.
+
+Member endpoints derive the user, organization and linked member identity from the authenticated request. Staff endpoints use the existing `communication.member_communications.view` and `communication.member_communications.manage` permissions and enforce organization scope. Staff replies are persisted before the central `NotificationsService.createMemberInAppNotification` path creates the member's in-app notification and email counterpart; notification delivery failure does not discard the support reply.
+
+The additive Prisma migration is `20261206160000_add_support_cases`. It creates the SupportCase table and category/priority/status enums, linked to the existing member, organization and conversation records. It does not modify existing conversations, messages, notification history, membership or finance records. Apply the migration to each target database through the approved deployment process; this code change does not apply it to production.
