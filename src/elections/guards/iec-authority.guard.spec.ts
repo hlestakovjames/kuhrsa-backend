@@ -82,7 +82,7 @@ describe('IecAuthorityGuard', () => {
     ).toBe(true);
   });
 
-  it('does not treat appointed-officer GA authority as IEC IEC approval authority', () => {
+  it('does not treat appointed-officer GA authority as IEC GA approval authority', () => {
     expect(() =>
       guardFor('elections.iec.approval.record').canActivate(
         contextFor({
