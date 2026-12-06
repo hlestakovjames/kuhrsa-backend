@@ -11,11 +11,19 @@ KUHRSA stores file bytes in a private Cloudflare R2 bucket and metadata in Postg
 Configure these values in the backend deployment environment only. Never commit credentials.
 
 ## Upload flow
-1. Authenticated staff request `POST /attachments/upload-intent`.
-2. The API validates file name, MIME type, context and size (maximum 10 MiB), creates a pending record and returns a five-minute signed PUT URL.
+1. An authenticated staff member requests `POST /attachments/upload-intent`.
+2. The API validates the filename, MIME type, context and size (maximum 10 MiB), creates a pending record and returns a five-minute signed PUT URL.
 3. The browser uploads directly to R2 with the returned Content-Type header.
 4. The browser calls `POST /attachments/:id/complete`; the API verifies object size and content type.
-5. The file remains `PENDING_SCAN` and cannot be downloaded until malware scanning marks it `AVAILABLE`.
+5. The API downloads the object from R2 and submits its bytes to the configured malware scanner.
+6. Only a scanner response of `{"status":"clean"}` promotes the file to `AVAILABLE`. A response of `{"status":"infected"}` rejects and removes the object. Missing or unavailable scanner configuration leaves the file quarantined as `PENDING_SCAN`.
+
+## Scanner contract
+Configure:
+- `ATTACHMENT_SCANNER_URL`: private HTTPS endpoint accepting a POST of raw file bytes.
+- `ATTACHMENT_SCANNER_TOKEN`: bearer token shared with the scanner.
+
+Requests include `Content-Type: application/octet-stream`, `X-Attachment-Name` (URL-encoded) and `X-Attachment-Content-Type`. The scanner must return JSON with exactly `status: "clean"` or `status: "infected"`. It must inspect the complete byte stream, not trust the supplied MIME type or filename, and fail closed on timeout or scanner errors. The endpoint should be a self-hosted ClamAV-backed service or another approved scanner; do not expose it publicly without authentication and network restrictions.
 
 ## Download and deletion
 - `GET /attachments/:id/download` returns a three-minute signed GET URL only for AVAILABLE records in the caller's organization.
@@ -23,4 +31,4 @@ Configure these values in the backend deployment environment only. Never commit 
 - Keep bucket public access disabled. Restrict bucket CORS to the KUHRSA portal origin, PUT and Content-Type.
 
 ## Current boundaries
-Campaign-draft and general contexts are supported by the initial API. Message, support-case and feedback contexts are reserved but rejected until their domain-specific authorization checks are implemented. Email-dispatch integration and portal attachment controls are follow-up work. Malware scanning is fail-closed: without a configured scanner, files remain quarantined. No production files are uploaded by CI.
+Campaign-draft and general contexts are supported by the initial API. Message, support-case and feedback contexts are reserved but rejected until their domain-specific authorization checks are implemented. Campaign dispatch/email attachment delivery and portal controls are follow-up work. No production migration or production files are uploaded by CI.
