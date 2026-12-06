@@ -20,6 +20,7 @@ import { GovernanceModule } from './governance/governance.module';
 import { FinanceModule } from './finance/finance.module';
 import { ElectionCyclesModule } from './elections/election-cycles.module';
 import { ElectionPublicationsModule } from './elections/election-publications.module';
+import { IecEstablishmentModule } from './elections/iec/iec-establishment.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { ElectionPublicationsModule } from './elections/election-publications.mo
     FinanceModule,
     ElectionCyclesModule,
     ElectionPublicationsModule,
+    IecEstablishmentModule,
   ],
 
   providers: [
