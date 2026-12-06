@@ -1173,6 +1173,97 @@ export class NotificationsService {
     };
   }
 
+  /**
+   * Retries every currently failed external delivery in the authenticated
+   * organization's scope. Rows are claimed atomically and processed
+   * sequentially to avoid a burst of provider requests. In-app records are
+   * intentionally excluded because they are not externally deliverable.
+   */
+  async retryAllFailed(organizationId: string) {
+    const eligible = await this.prisma.notification.findMany({
+      where: {
+        organizationId,
+        status: NotificationStatus.FAILED,
+        channel: { in: [NotificationChannel.EMAIL, NotificationChannel.SMS] },
+      },
+      select: { id: true, channel: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    let claimed = 0;
+    let sent = 0;
+    let failed = 0;
+    let skipped = 0;
+
+    for (const notification of eligible) {
+      // The conditional update is the per-record claim. A concurrent bulk
+      // request or individual retry can win, but cannot also claim this row.
+      const claim = await this.prisma.notification.updateMany({
+        where: {
+          id: notification.id,
+          organizationId,
+          status: NotificationStatus.FAILED,
+          channel: notification.channel,
+        },
+        data: {
+          status: NotificationStatus.PENDING,
+          failedAt: null,
+          errorMessage: null,
+        },
+      });
+
+      if (claim.count !== 1) {
+        skipped += 1;
+        continue;
+      }
+
+      claimed += 1;
+
+      try {
+        const result =
+          notification.channel === NotificationChannel.EMAIL
+            ? await this.sendNotification(notification.id)
+            : await this.sendSmsNotification(notification.id);
+
+        if (result.status === NotificationStatus.SENT) {
+          sent += 1;
+        } else {
+          failed += 1;
+        }
+      } catch (error) {
+        // A malformed stored payload or validation error must not abort the
+        // rest of the batch or leave this claimed record stuck as PENDING.
+        const errorMessage =
+          error instanceof Error ? error.message : 'Unknown retry error.';
+
+        await this.prisma.notification.updateMany({
+          where: {
+            id: notification.id,
+            organizationId,
+            status: NotificationStatus.PENDING,
+          },
+          data: {
+            status: NotificationStatus.FAILED,
+            failedAt: new Date(),
+            errorMessage,
+          },
+        });
+        failed += 1;
+        this.logger.error(
+          `Bulk retry for notification ${notification.id} failed: ${errorMessage}`,
+        );
+      }
+    }
+
+    return {
+      totalEligible: eligible.length,
+      claimed,
+      sent,
+      failed,
+      skipped,
+    };
+  }
+
   async retry(notificationId: string, organizationId: string) {
     const notification = await this.prisma.notification.findFirst({
       where: {
