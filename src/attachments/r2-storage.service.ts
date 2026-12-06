@@ -23,7 +23,7 @@ export class R2StorageService {
   sign(method: 'PUT' | 'GET' | 'HEAD' | 'DELETE', objectKey: string, expiresSeconds = 300) {
     const { accountId, bucket, accessKey, secretKey } = this.config();
     const host = `${accountId}.r2.cloudflarestorage.com`;
-    const amzDate = new Date().toISOString().replace(/[:-]|\\.\\d{3}/g, '');
+    const amzDate = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
     const date = amzDate.slice(0, 8);
     const scope = `${date}/auto/s3/aws4_request`;
     const path = `/${this.encodePath(bucket)}/${this.encodePath(objectKey)}`;
