@@ -87,8 +87,22 @@ export class IecEstablishmentService {
   }
 
   async listMyActiveCommissions(organizationId: string, actorUserId: string) {
+    const now = new Date();
     const member = await this.prisma.member.findFirst({
-      where: { organizationId, userId: actorUserId },
+      where: {
+        organizationId,
+        userId: actorUserId,
+        status: 'ACTIVE',
+        activationStatus: 'COMPLETED',
+        user: { is: { status: 'ACTIVE' } },
+        membershipPeriods: {
+          some: {
+            status: 'ACTIVE',
+            startsAt: { lte: now },
+            endsAt: { gte: now },
+          },
+        },
+      },
       select: { id: true },
     });
     if (!member) return [];
