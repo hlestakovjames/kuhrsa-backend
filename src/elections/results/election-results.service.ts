@@ -364,6 +364,18 @@ export class ElectionResultsService {
       throw new ConflictException({ code: 'PETITION_GROUNDS_AND_EVIDENCE_REQUIRED' });
     }
     return this.prisma.$transaction(async (tx) => {
+      const cycleLock = await tx.electionCycle.updateMany({
+        where: { id: cycleId, organizationId, status: 'PETITIONS' },
+        data: { updatedAt: new Date() },
+      });
+      if (cycleLock.count !== 1) throw new ConflictException({ code: 'ELECTION_PETITION_WINDOW_CLOSED' });
+      const currentTally = await tx.electionTally.findFirst({ where: { organizationId, electionCycleId: cycleId } });
+      if (!currentTally) throw new ConflictException({ code: 'RESULTS_NOT_DECLARED' });
+      const currentDeadline = currentTally.declaredAt.getTime() + PETITION_WINDOW_MS;
+      const filingTime = Date.now();
+      if (filingTime < currentTally.declaredAt.getTime() || filingTime > currentDeadline) {
+        throw new ConflictException({ code: 'ELECTION_PETITION_WINDOW_CLOSED', petitionDeadline: new Date(currentDeadline).toISOString() });
+      }
       const petition = await tx.electionPetition.create({
         data: {
           organizationId,
@@ -505,10 +517,6 @@ export class ElectionResultsService {
     if (!tally) throw new ConflictException({ code: 'DECLARED_TALLY_REQUIRED' });
     const petitionDeadline = new Date(tally.declaredAt.getTime() + PETITION_WINDOW_MS);
     if (new Date() < petitionDeadline) throw new ConflictException({ code: 'PETITION_WINDOW_NOT_EXPIRED', petitionDeadline: petitionDeadline.toISOString() });
-    const openPetitions = await this.prisma.electionPetition.count({
-      where: { organizationId, electionCycleId: cycleId, status: { not: 'DETERMINED' } },
-    });
-    if (openPetitions) throw new ConflictException({ code: 'UNRESOLVED_ELECTION_PETITIONS', count: openPetitions });
     if (!resolutionReference?.trim()) throw new ConflictException({ code: 'FINAL_RESULTS_RESOLUTION_REQUIRED' });
     await this.assertActiveCommissioner(organizationId, actorUserId, cycleId);
     return this.prisma.$transaction(async (tx) => {
@@ -522,6 +530,10 @@ export class ElectionResultsService {
         },
       });
       if (changed.count !== 1) throw new ConflictException({ code: 'ELECTION_FINALISATION_ALREADY_COMPLETED' });
+      const openPetitions = await tx.electionPetition.count({
+        where: { organizationId, electionCycleId: cycleId, status: { not: 'DETERMINED' } },
+      });
+      if (openPetitions) throw new ConflictException({ code: 'UNRESOLVED_ELECTION_PETITIONS', count: openPetitions });
       const updated = await tx.electionCycle.findFirstOrThrow({ where: { id: cycleId, organizationId } });
       await tx.auditLog.create({
         data: {
