@@ -108,8 +108,7 @@ CREATE TABLE "ElectionApplication" (
 CREATE UNIQUE INDEX "ElectionApplication_electionCycleId_memberId_positionId_key"
   ON "ElectionApplication"("electionCycleId", "memberId", "positionId");
 CREATE UNIQUE INDEX "ElectionApplication_electionCycleId_runningMateMemberId_key"
-  ON "ElectionApplication"("electionCycleId", "runningMateMemberId")
-  WHERE "runningMateMemberId" IS NOT NULL;
+  ON "ElectionApplication"("electionCycleId", "runningMateMemberId");
 CREATE INDEX "ElectionApplication_organizationId_electionCycleId_status_idx"
   ON "ElectionApplication"("organizationId", "electionCycleId", "status");
 CREATE INDEX "ElectionApplication_memberId_idx"
