@@ -61,7 +61,7 @@ export class IecAuthorityGuard implements CanActivate {
       (requiresCommissionerAuthority && !hasCommissionerAuthority)
     ) {
       throw new ForbiddenException({
-      code: 'IEC_EXPLICIT_AUTHORITY_ASSIGNMENT_REQUIRED',
+        code: 'IEC_EXPLICIT_AUTHORITY_ASSIGNMENT_REQUIRED',
         message:
           'Platform roles and System Owner status do not confer General Assembly or IEC Commissioner authority.',
       });
