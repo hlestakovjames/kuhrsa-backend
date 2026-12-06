@@ -130,7 +130,7 @@ ALTER TABLE "ElectionApplication"
   ON DELETE CASCADE ON UPDATE CASCADE,
   ADD CONSTRAINT "ElectionApplication_runningMateMemberId_fkey"
   FOREIGN KEY ("runningMateMemberId") REFERENCES "Member"("id")
-  ON DELETE SET NULL ON UPDATE CASCADE,
+  ON DELETE RESTRICT ON UPDATE CASCADE,
   ADD CONSTRAINT "ElectionApplication_positionId_fkey"
   FOREIGN KEY ("positionId") REFERENCES "Position"("id")
   ON DELETE RESTRICT ON UPDATE CASCADE;
