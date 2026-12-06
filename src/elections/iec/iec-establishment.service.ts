@@ -19,6 +19,29 @@ function parseInstitutionalDate(value: string): Date {
 export class IecEstablishmentService {
   constructor(private readonly prisma: PrismaService) {}
 
+  listCyclesForSetup(organizationId: string) {
+    return this.prisma.electionCycle.findMany({
+      where: { organizationId },
+      include: {
+        commission: {
+          select: {
+            id: true, status: true, invitationReference: true, invitationDate: true,
+            gaApprovalReference: true, gaApprovalDate: true, approvedAt: true,
+            commissioners: {
+              select: {
+                id: true, memberId: true, memberNumber: true, fullName: true, status: true,
+                gaDecisionReference: true, gaDecisionDate: true, gaDecisionReason: true,
+                gaDecidedAt: true, gaDecidedBy: true,
+              },
+              orderBy: { createdAt: 'asc' },
+            },
+          },
+        },
+      },
+      orderBy: [{ createdAt: 'desc' }, { code: 'asc' }],
+    });
+  }
+
   async listForCycle(organizationId: string, cycleId: string) {
     const cycle = await this.prisma.electionCycle.findFirst({
       where: { id: cycleId, organizationId },
