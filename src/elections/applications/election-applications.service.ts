@@ -9,8 +9,8 @@ import {
   ElectoralCommissionStatus,
   ElectoralCommissionerStatus,
   PositionSelectionMethod,
-} from '../../generated/prisma/client';
-import { evaluateMembershipEligibility, EligibilityDecision } from '../members/membership-eligibility';
+} from '../../../generated/prisma/client';
+import { evaluateMembershipEligibility, EligibilityDecision } from '../../members/membership-eligibility';
 import { PrismaService } from '../prisma/prisma.service';
 
 type ReviewStatus =
