@@ -32,6 +32,7 @@ describe('NotificationsService member access', () => {
   };
 
   beforeEach(() => {
+    process.env.PORTAL_URL = 'https://portal.example.test';
     prisma = {
       memberNotificationPreference: {
         findUnique: jest.fn().mockResolvedValue(null),
@@ -509,7 +510,7 @@ describe('NotificationsService member access', () => {
         templateKey: 'member-welcome',
         subject: 'Welcome to KUHRSA — Activate Your Account',
         metadata: expect.objectContaining({
-          text: expect.stringContaining('/login?mode=activate'),
+          text: expect.stringContaining('https://portal.example.test/login?mode=activate'),
         }),
       }),
     });
