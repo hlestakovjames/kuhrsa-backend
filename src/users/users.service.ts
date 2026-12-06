@@ -64,6 +64,21 @@ export class UsersService {
         organization: true,
         member: {
           include: {
+            commissionerNominations: {
+              where: {
+                status: 'APPROVED',
+                commission: { status: { in: ['ACTIVE', 'CLOSURE_PENDING'] } },
+              },
+              select: {
+                id: true,
+                memberId: true,
+                status: true,
+                updatedAt: true,
+                commission: {
+                  select: { id: true, status: true, approvedAt: true },
+                },
+              },
+            },
             positionAssignments: {
               where: {
                 status: 'ACTIVE',
@@ -139,6 +154,21 @@ export class UsersService {
         organization: true,
         member: {
           include: {
+            commissionerNominations: {
+              where: {
+                status: 'APPROVED',
+                commission: { status: { in: ['ACTIVE', 'CLOSURE_PENDING'] } },
+              },
+              select: {
+                id: true,
+                memberId: true,
+                status: true,
+                updatedAt: true,
+                commission: {
+                  select: { id: true, status: true, approvedAt: true },
+                },
+              },
+            },
             positionAssignments: {
               where: {
                 status: 'ACTIVE',
@@ -212,6 +242,21 @@ export class UsersService {
         organization: true,
         member: {
           include: {
+            commissionerNominations: {
+              where: {
+                status: 'APPROVED',
+                commission: { status: { in: ['ACTIVE', 'CLOSURE_PENDING'] } },
+              },
+              select: {
+                id: true,
+                memberId: true,
+                status: true,
+                updatedAt: true,
+                commission: {
+                  select: { id: true, status: true, approvedAt: true },
+                },
+              },
+            },
             positionAssignments: {
               where: {
                 status: 'ACTIVE',
@@ -727,6 +772,13 @@ export class UsersService {
       ? (user as any).member.positionAssignments
       : [];
 
+    const linkedMember = (user as any).member;
+    const commissionerNominations = Array.isArray(
+      linkedMember?.commissionerNominations,
+    )
+      ? linkedMember.commissionerNominations
+      : [];
+
     const reservedBuiltInRoleCodes = new Set([
       'SYSTEM_OWNER',
       'SUPER_ADMINISTRATOR',
@@ -845,6 +897,66 @@ export class UsersService {
           });
         }
       }
+    }
+
+    // Commissioner permissions are derived from the authoritative approved
+    // IEC roster and the Member.userId foreign-key relationship. This is
+    // intentionally computed on every JWT validation: a proposed/unlinked,
+    // suspended, withdrawn, removed, or closed-commission entry cannot leave
+    // a persistent permission grant behind. Linking an approved member later
+    // makes the authority effective without relying on names or email values.
+    const isActiveLinkedMember =
+      (user as any).status === 'ACTIVE' &&
+      linkedMember?.userId === (user as any).id &&
+      linkedMember?.status === 'ACTIVE';
+
+    const activeCommissionerNominations = isActiveLinkedMember
+      ? commissionerNominations.filter(
+          (nomination: any) =>
+            nomination.memberId === linkedMember.id &&
+            nomination.status === 'APPROVED' &&
+            ['ACTIVE', 'CLOSURE_PENDING'].includes(nomination.commission?.status),
+        )
+      : [];
+
+    if (activeCommissionerNominations.length > 0) {
+      const hasActiveCommission = activeCommissionerNominations.some(
+        (nomination: any) => nomination.commission?.status === 'ACTIVE',
+      );
+      const permissionCodes = new Set<string>(['elections.iec.close']);
+
+      if (hasActiveCommission) {
+        permissionCodes.add('elections.iec.commissioner');
+        permissionCodes.add('elections.voters.roll.freeze');
+        permissionCodes.add('elections.candidates.review');
+      }
+
+      const authorityStart =
+        activeCommissionerNominations
+          .map((nomination: any) => nomination.commission?.approvedAt ?? nomination.updatedAt)
+          .filter((date: any) => date instanceof Date)
+          .sort((a: Date, b: Date) => a.getTime() - b.getTime())[0] ??
+        new Date();
+
+      effectiveRoles.push({
+        id: `dynamic-iec-commissioner:${(user as any).id}`,
+        userId: (user as any).id,
+        roleId: 'dynamic-iec-commissioner',
+        assignedAt: authorityStart,
+        assignedBy: null,
+        startsAt: authorityStart,
+        endsAt: null,
+        revokedAt: null,
+        role: {
+          id: 'dynamic-iec-commissioner',
+          name: 'Approved IEC Commissioner',
+          code: 'IEC_COMMISSIONER',
+          isSystemRole: true,
+          rolePermissions: [...permissionCodes].map((code) => ({
+            permission: { code },
+          })),
+        },
+      });
     }
 
     return {
