@@ -14,6 +14,7 @@ import { AuthenticatedRequest } from '../../auth/types/authenticated-request';
 import { CommissionerGaDecisionDto } from './dto/commissioner-ga-decision.dto';
 import { CreateIecDto } from './dto/create-iec.dto';
 import { NominateCommissionersDto } from './dto/nominate-commissioners.dto';
+import { ReplaceRejectedCommissionerDto } from './dto/replace-rejected-commissioner.dto';
 import { GaDecisionAuthorityGuard } from './ga-decision-authority.guard';
 import { IecEstablishmentService } from './iec-establishment.service';
 
@@ -49,6 +50,20 @@ export class IecEstablishmentController {
     @Request() req: AuthenticatedRequest,
   ) {
     return this.iec.replaceCommissioners(req.user.organizationId, req.user.id, commissionId, body);
+  }
+
+  @Post('commissions/:commissionId/commissioners/:commissionerId/replace')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.setup')
+  replaceRejectedNominee(
+    @Param('commissionId') commissionId: string,
+    @Param('commissionerId') commissionerId: string,
+    @Body() body: ReplaceRejectedCommissionerDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.iec.replaceRejectedCommissioner(
+      req.user.organizationId, req.user.id, commissionId, commissionerId, body.memberNumber,
+    );
   }
 
   @Post('commissions/:commissionId/submit-for-ga-approval')
