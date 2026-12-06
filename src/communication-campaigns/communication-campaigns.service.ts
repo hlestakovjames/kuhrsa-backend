@@ -247,7 +247,7 @@ export class CommunicationCampaignsService {
       memberNumber: 'KUHRSA-MEMBER',
       category: categories[0] ?? 'STUDENT',
     };
-    const render = (value: string) => value.replace(/{{\\s*(firstName|lastName|memberNumber|category)\\s*}}/g, (_match, key: keyof typeof sample) => String(sample[key] ?? ''));
+    const render = (value: string) => value.replace(/{{\s*(firstName|lastName|memberNumber|category)\s*}}/g, (_match, key: keyof typeof sample) => String(sample[key] ?? ''));
     return {
       campaignId: campaign.id,
       status: campaign.status,
