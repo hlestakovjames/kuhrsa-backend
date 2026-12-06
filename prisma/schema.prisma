@@ -1106,7 +1106,6 @@ model FinancialPeriod {
   updatedAt DateTime @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  publication  ElectionPublication?
 
   @@unique([organizationId, code])
   @@index([organizationId])
