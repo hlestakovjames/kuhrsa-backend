@@ -341,7 +341,7 @@ describe('RolesService', () => {
         startsAt,
         endsAt,
       ),
-    ).resolves.toEqual(expect.objectContaining({ id: roleId }));
+    ).resolves.toEqual(expect.objectContaining({ roleId }));
 
     expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
     expect(tx.userRole.findUnique).toHaveBeenCalledWith({
