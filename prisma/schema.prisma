@@ -1235,6 +1235,7 @@ model ElectoralCommission {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   electionCycle ElectionCycle @relation(fields: [electionCycleId], references: [id], onDelete: Cascade)
   commissioners ElectoralCommissioner[]
+  internalOfficeElections IecOfficerElection[]
 
   @@index([organizationId, status])
 }
@@ -1255,10 +1256,35 @@ model ElectoralCommissioner {
 
   commission ElectoralCommission @relation(fields: [commissionId], references: [id], onDelete: Cascade)
   member Member? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  officeElectionRecords IecOfficerElection[]
 
   @@index([commissionId, status])
   @@index([organizationId])
   @@unique([commissionId, office])
+}
+
+
+model IecOfficerElection {
+  id String @id @default(uuid())
+  organizationId String
+  commissionId String
+  office ElectoralCommissionerOffice
+  selectedCommissionerId String
+  electionDate DateTime
+  resolutionReference String
+  votersPresent Int
+  votesFor Int
+  votesAgainst Int
+  abstentions Int
+  recordedBy String
+  createdAt DateTime @default(now())
+
+  commission ElectoralCommission @relation(fields: [commissionId], references: [id], onDelete: Cascade)
+  selectedCommissioner ElectoralCommissioner @relation(fields: [selectedCommissionerId], references: [id], onDelete: Cascade)
+
+  @@unique([commissionId, office])
+  @@unique([commissionId, selectedCommissionerId])
+  @@index([organizationId, electionDate])
 }
 
 model ElectionApplication {
