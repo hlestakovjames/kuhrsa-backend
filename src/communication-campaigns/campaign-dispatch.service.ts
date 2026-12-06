@@ -38,15 +38,18 @@ export class CampaignDispatchService {
     );
   }
 
+  private channels(audience: Prisma.JsonValue): ('IN_APP' | 'EMAIL')[] {
+    if (!audience || typeof audience !== 'object' || Array.isArray(audience)) return ['EMAIL'];
+    const values = (audience as Prisma.JsonObject).channels;
+    if (!Array.isArray(values)) return ['EMAIL'];
+    const selected = values.filter((value): value is 'IN_APP' | 'EMAIL' => value === 'IN_APP' || value === 'EMAIL');
+    return selected.length ? selected : ['EMAIL'];
+  }
+
   private audienceWhere(organizationId: string, categories: MemberCategory[]): Prisma.MemberWhereInput {
     return {
       organizationId,
       status: MemberStatus.ACTIVE,
-      email: { not: null },
-      OR: [
-        { notificationPreference: null },
-        { notificationPreference: { is: { emailEnabled: true, announcements: true } } },
-      ],
       ...(categories.length ? { category: { in: categories } } : {}),
     };
   }
@@ -135,7 +138,7 @@ export class CampaignDispatchService {
           organizationId, actorUserId: userId, action: AuditAction.UPDATE,
           entityType: 'CommunicationCampaign', entityId: campaign.id,
           oldValue: { status: CommunicationCampaignStatus.APPROVED },
-          newValue: { status: CommunicationCampaignStatus.DISPATCHING, recipientCount: members.length },
+          newValue: { status: CommunicationCampaignStatus.DISPATCHING, deliveryRecords: rows.length, channels: selectedChannels },
           reason: 'Approved communication campaign dispatch started by an authorized administrator.',
         },
       });
@@ -349,6 +352,7 @@ export class CampaignDispatchService {
       recipients: records.map((record) => ({
         id: record.id,
         memberId: record.memberId,
+        channel: record.channel,
         name: [record.member?.user?.firstName, record.member?.user?.lastName].filter(Boolean).join(' ') || 'Name not linked',
         memberNumber: record.member?.memberNumber ?? 'Member record unavailable',
         category: record.member?.category ?? null,
