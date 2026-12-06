@@ -99,8 +99,8 @@ export class IecEstablishmentService {
       select: { id: true, status: true },
     });
     if (!cycle) throw new NotFoundException('Election cycle not found.');
-    if (cycle.status === 'CANCELLED' || cycle.status === 'CLOSED') {
-      throw new ConflictException({ code: 'IEC_CANNOT_BE_CREATED_FOR_CLOSED_ELECTION' });
+    if (['FINAL_RESULTS', 'OATH_PENDING', 'ASSUMED', 'CLOSED', 'CANCELLED'].includes(cycle.status)) {
+      throw new ConflictException({ code: 'IEC_CANNOT_BE_CREATED_OUTSIDE_ELECTION_PERIOD' });
     }
 
     const invitationReference = input.invitationReference.trim();
