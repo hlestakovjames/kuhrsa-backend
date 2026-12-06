@@ -49,7 +49,7 @@ Status: implementation branch; review required. No migration is applied to a liv
 - `POST /elections/commissions/:id/commissioners` — requires `elections.iec.setup`; exactly seven entries.
 - `POST /elections/commissions/:id/submit-for-ga-approval` — requires `elections.iec.setup`.
 - `POST /elections/commissions/:id/ga-approval` — requires `elections.iec.approval.record` for ordinary users and a separate actor from the IEC setup creator. Ordinary Super Administrator/Administrator roles cannot use their platform role as decision authority. The protected System Owner retains the distinct owner-level guard/permission exception; this does not confer Commissioner status.
-- `POST /elections/commissions/:id/internal-leadership` — requires `elections.iec.commissioner`; approved Commissioner only.
+- `POST /elections/commissions/:id/internal-leadership` — requires `elections.iec.commissioner`; approved Commissioner only. Requires selected approved Commissioner, office, election date, resolution reference, attendees and votes-for/against/abstentions; vote counts must reconcile. The system records the certified collective decision without imposing an unapproved quorum or majority threshold.
 - `POST /elections/cycles/:id/open-nominations` — requires `elections.iec.commissioner`; approved Commissioner, University approval evidence and ordered nomination/campaign/voting windows required.
 - `GET /elections/cycles/:id/applications` — requires `elections.candidates.view`; active IEC required.
 - `POST /elections/applications/:id/review` — requires `elections.candidates.review`; approved Commissioner only.
@@ -102,7 +102,7 @@ AI-01 must assign GA approval permission only to the authorized GA actor(s), and
 - **Electronic ballot engine:** not implemented. Anonymous ballot storage, identity-choice separation, replay prevention, exactly-once vote recording, independent security review and University approval remain required before electronic voting can be enabled.
 - **Physical ballot casting:** administered outside the portal. The portal records approved timetable/status, external tally evidence and results; it does not issue or count physical ballots.
 - **Tie resolution:** the handoff rejects tied positions. The Constitution/approved IEC regulations must define the lawful resolution or rerun process before a tied result can proceed.
-- **Commissioner account association:** nominees without a linked KUHRSA member account cannot yet authenticate as Commissioners; an approved identity-linking workflow remains needed.
+- **Commissioner account association:** nominees without a linked KUHRSA member account cannot authenticate as Commissioners; an approved identity-linking workflow remains needed. Internal officer-election evidence is recorded as a collective result certified by an authenticated Commissioner; the platform does not independently verify the underlying meeting or ballot.
 - **Operational readiness:** permission catalogue registration/assignment by AI-01, automated tests, Prisma validation, migration rehearsal, CI on an integration base, and Project Owner approval remain outstanding.
 - **Production role grants, database migration execution, merge and deployment** remain outside this branch's authority and have not been performed.
 
