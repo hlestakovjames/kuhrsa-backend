@@ -203,7 +203,7 @@ export class SupportService {
 
   async replyOrganization(id: string, userId: string, organizationId: string, dto: CreateSupportMessageDto) {
     const supportCase = await this.findOrganizationOrThrow(id, organizationId);
-    if ([SupportCaseStatus.RESOLVED, SupportCaseStatus.CLOSED].includes(supportCase.status)) {
+    if (supportCase.status === SupportCaseStatus.RESOLVED || supportCase.status === SupportCaseStatus.CLOSED) {
       throw new BadRequestException('Reopen this support request before replying.');
     }
     const body = dto.body.trim();
