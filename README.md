@@ -119,7 +119,7 @@ This repository is private project software. No license grant is implied by this
 
 ## Centralized Resend sender routing
 
-All backend email delivery must pass through `NotificationsService`; domain services must not call Resend directly or hardcode a From address. The service maps every persisted `NotificationType` to an explicit sender category before dispatch:
+All backend email delivery must pass through `NotificationsService`; domain services must not call Resend directly or hardcode a From address. Workflows without a persisted `NotificationType` can use `sendEmailWithSender({ senderCategory, recipient, subject, html, text })`; the category is restricted to the five approved identities and sender resolution remains centralized. The service maps every persisted `NotificationType` to an explicit sender category before dispatch:
 
 | Notification type | Sender category |
 |---|---|
