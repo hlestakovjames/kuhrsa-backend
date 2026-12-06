@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import {
   NotificationChannel,
+  NotificationStatus,
   NotificationType,
 } from '../../generated/prisma/client';
 import { NotificationsService } from './notifications.service';
@@ -383,6 +384,60 @@ describe('NotificationsService member access', () => {
         },
       }),
     );
+  });
+
+  it('retries all failed external notifications sequentially within the organization', async () => {
+    prisma.notification.findMany.mockResolvedValue([
+      { id: 'failed-email', channel: NotificationChannel.EMAIL },
+      { id: 'failed-sms', channel: NotificationChannel.SMS },
+    ]);
+    prisma.notification.updateMany.mockResolvedValue({ count: 1 });
+    const emailRetry = jest.spyOn(service, 'sendNotification').mockResolvedValue({
+      notificationId: 'failed-email',
+      status: NotificationStatus.SENT,
+    } as any);
+    const smsRetry = jest.spyOn(service, 'sendSmsNotification').mockResolvedValue({
+      notificationId: 'failed-sms',
+      status: NotificationStatus.FAILED,
+    } as any);
+
+    await expect(service.retryAllFailed(organizationId)).resolves.toEqual({
+      totalEligible: 2,
+      claimed: 2,
+      sent: 1,
+      failed: 1,
+      skipped: 0,
+    });
+
+    expect(prisma.notification.findMany).toHaveBeenCalledWith({
+      where: {
+        organizationId,
+        status: NotificationStatus.FAILED,
+        channel: { in: [NotificationChannel.EMAIL, NotificationChannel.SMS] },
+      },
+      select: { id: true, channel: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(prisma.notification.updateMany).toHaveBeenCalledTimes(2);
+    expect(emailRetry).toHaveBeenCalledWith('failed-email');
+    expect(smsRetry).toHaveBeenCalledWith('failed-sms');
+  });
+
+  it('skips a failed notification that another retry has already claimed', async () => {
+    prisma.notification.findMany.mockResolvedValue([
+      { id: 'already-claimed', channel: NotificationChannel.EMAIL },
+    ]);
+    prisma.notification.updateMany.mockResolvedValue({ count: 0 });
+    const emailRetry = jest.spyOn(service, 'sendNotification');
+
+    await expect(service.retryAllFailed(organizationId)).resolves.toEqual({
+      totalEligible: 1,
+      claimed: 0,
+      sent: 0,
+      failed: 0,
+      skipped: 1,
+    });
+    expect(emailRetry).not.toHaveBeenCalled();
   });
 
   it('scopes notification retries to the authenticated organization', async () => {
