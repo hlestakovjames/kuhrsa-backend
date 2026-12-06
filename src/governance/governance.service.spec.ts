@@ -182,7 +182,7 @@ describe('GovernanceService appointed-officer constitutional safeguards', () => 
     prisma = {
       appointmentNomination: { findFirst: jest.fn(), update: jest.fn() },
       position: { update: jest.fn() },
-      positionAssignment: { findFirst: jest.fn(), update: jest.fn() },
+      positionAssignment: { findFirst: jest.fn(), update: jest.fn(), create: jest.fn() },
       auditLog: { create: jest.fn() },
       $transaction: jest.fn(async (callback: (tx: any) => Promise<unknown>) => callback(prisma)),
     };
@@ -247,22 +247,27 @@ describe('GovernanceService appointed-officer constitutional safeguards', () => 
     expect(prisma.position.update).not.toHaveBeenCalled();
   });
 
-  it('blocks administrative formalisation when office-establishment evidence is missing', async () => {
+  it('allows Admin to formalise a confirmed operational Legal Representative after GA approves the nominee, without a separate office-establishment resolution', async () => {
+    const termEnd = new Date(Date.now() + 60 * 60 * 60 * 1000);
     prisma.appointmentNomination.findFirst.mockResolvedValue({
       id: 'nomination-id', status: 'GA_APPROVED', gaResolutionReference: 'GA-MIN-2026-03',
       positionId: 'position-id', memberId: 'member-id', termId: 'term-id',
-      startsAt: new Date('2026-12-01T00:00:00.000Z'),
-      endsAt: new Date('2027-06-30T00:00:00.000Z'),
+      startsAt: new Date(), endsAt: termEnd,
       position: { id: 'position-id', code: 'LEGAL_REPRESENTATIVE_YEAR_1', constitutionalBasis: 'GA_ESTABLISHMENT_REQUIRED', establishmentResolutionReference: null, establishmentResolutionDate: null },
       member: { category: 'STUDENT', constitutionalCategory: 'ORDINARY', status: 'ACTIVE', goodStandingStatus: 'GOOD_STANDING', financialStatus: 'PAID', disciplinaryStatus: 'CLEAR', yearOfStudy: 1 },
-      term: { status: 'ACTIVE', endsAt: new Date('2027-06-30T00:00:00.000Z') },
+      term: { status: 'ACTIVE', endsAt: termEnd },
     });
+    prisma.positionAssignment.create.mockResolvedValue({ id: 'assignment-id', status: 'PENDING' });
+    prisma.appointmentNomination.update.mockResolvedValue({ id: 'nomination-id', status: 'APPOINTED' });
 
-    await expect(service.formalizeAppointment('nomination-id', 'org-id', 'admin-user', {
+    const result = await service.formalizeAppointment('nomination-id', 'org-id', 'admin-user', {
       appointmentLetterReference: 'APPT-01',
       constitutionalAuthorityReference: 'GA-MIN-2026-03',
-    } as any)).rejects.toThrow(ConflictException);
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    } as any);
+
+    expect(prisma.positionAssignment.create).toHaveBeenCalled();
+    expect(result.assignment.status).toBe('PENDING');
+    expect(prisma.$transaction).toHaveBeenCalled();
   });
 
   it('rejects an oath recorded after the Executive Board term has ended', async () => {
