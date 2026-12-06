@@ -336,6 +336,23 @@ export class RolesService {
           message: 'General Assembly Decision Authority may only be assigned to an active, verified KUHRSA member.',
         });
       }
+      const now = new Date();
+      const activePlatformRole = await this.prisma.userRole.findFirst({
+        where: {
+          userId: user.id,
+          revokedAt: null,
+          startsAt: { lte: now },
+          OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+          role: { is: { code: { in: ['ADMINISTRATOR', 'SUPER_ADMINISTRATOR'] } } },
+        },
+        select: { id: true },
+      });
+      if (activePlatformRole) {
+        throw new ForbiddenException({
+          code: 'PLATFORM_ADMIN_CANNOT_HOLD_GA_DECISION_AUTHORITY',
+          message: 'Platform Administrator appointments and General Assembly decision authority must remain separate.',
+        });
+      }
       const actor = await this.prisma.user.findFirst({
         where: { id: actorUserId, organizationId },
         select: { isSystemOwner: true },
