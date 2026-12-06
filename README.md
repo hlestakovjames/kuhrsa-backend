@@ -144,3 +144,10 @@ The service provides organization-scoped notification administration, member inb
 Public registration sends the existing activation welcome message after its registration transaction commits. Existing activation eligibility, identity checks and activation decisions remain unchanged. The existing membership resend action reports email delivery separately from regenerated activation credentials; migrated-member resend uses the verification email channel without sending SMS.
 
 Event lifecycle notifications use a persisted deduplication key to prevent duplicate deliveries during retries. The central service remains the single notification entry point for future KUHRSA modules.
+
+
+## Member messaging
+
+The Messages module provides authenticated member conversations with the KUHRSA team. Conversations and messages are persisted in PostgreSQL; member queries are constrained to the authenticated user's linked member record and organization. Administrative inbox operations require the existing `communication.messages.view` or `communication.messages.manage` permissions and are organization-scoped.
+
+Staff replies are persisted before the central NotificationsService is asked to create the member's in-app notification and email counterpart. A notification failure does not roll back or erase the message. The messaging schema change is delivered as the additive migration `20261206120000_add_member_messaging`; it must be applied to each target database through the approved migration process before the new API is deployed there. Do not apply it to production without explicit project-owner approval.
