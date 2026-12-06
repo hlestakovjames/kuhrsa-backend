@@ -292,7 +292,18 @@ export class RolesService {
       );
     }
 
-    if (['GENERAL_ASSEMBLY_DECISION_AUTHORITY', 'GA_IEC_APPROVAL_AUTHORITY'].includes(role.code)) {
+    // Do not enable GA IEC grants until AI-02 supplies the authoritative
+    // decision-recorder source and its effective-period/withdrawal contract.
+    // A free-text authority reference cannot validate constitutional status.
+    if (role.code === 'GA_IEC_APPROVAL_AUTHORITY') {
+      throw new ConflictException({
+        code: 'GA_IEC_AUTHORITY_SOURCE_NOT_CONFIGURED',
+        message:
+          'GA IEC approval authority assignment is unavailable until the authoritative GA decision-recorder source and validity/withdrawal rules are integrated.',
+      });
+    }
+
+    if (role.code === 'GENERAL_ASSEMBLY_DECISION_AUTHORITY') {
       if (role.isSystemRole !== true) {
         throw new ForbiddenException(
           'General Assembly decision authority must use its protected seeded system role.',
