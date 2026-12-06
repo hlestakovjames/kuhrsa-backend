@@ -280,6 +280,7 @@ export class CommunicationCampaignsService {
           status: CommunicationCampaignStatus.DRAFT,
           reviewedByUserId: null,
           reviewedAt: null,
+          submittedAt: null,
           reviewNote: null,
         },
       });
