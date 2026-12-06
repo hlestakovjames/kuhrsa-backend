@@ -253,6 +253,119 @@ export class IecEstablishmentService {
     });
   }
 
+  private async findVerifiedMember(organizationId: string, memberNumber: string) {
+    const normalized = memberNumber.trim().toUpperCase();
+    if (!normalized) throw new ConflictException({ code: 'IEC_REPLACEMENT_MEMBER_NUMBER_REQUIRED' });
+    const member = await this.prisma.member.findFirst({
+      where: {
+        organizationId,
+        memberNumber: normalized,
+        status: 'ACTIVE',
+        activationStatus: 'COMPLETED',
+        userId: { not: null },
+        user: { is: { status: 'ACTIVE' } },
+        membershipPeriods: {
+          some: {
+            status: 'ACTIVE',
+            startsAt: { lte: new Date() },
+            endsAt: { gte: new Date() },
+          },
+        },
+      },
+      select: {
+        id: true, memberNumber: true, firstName: true, middleName: true, lastName: true,
+        userId: true, user: { select: { id: true, status: true, isSystemOwner: true } },
+      },
+    });
+    if (!member || !member.userId || !member.user || member.user.status !== 'ACTIVE' || member.user.isSystemOwner) {
+      throw new ConflictException({ code: 'IEC_REPLACEMENT_MEMBER_ACCOUNT_NOT_VERIFIED' });
+    }
+    const fullName = [member.firstName, member.middleName, member.lastName]
+      .filter((part): part is string => Boolean(part?.trim()))
+      .join(' ')
+      .trim();
+    if (!fullName) throw new ConflictException({ code: 'IEC_REPLACEMENT_MEMBER_NAME_MISSING' });
+    return { ...member, fullName };
+  }
+
+  async replaceRejectedCommissioner(
+    organizationId: string,
+    actorUserId: string,
+    commissionId: string,
+    commissionerId: string,
+    memberNumber: string,
+  ) {
+    const commission = await this.getCommission(organizationId, commissionId);
+    if (commission.status !== ElectoralCommissionStatus.AWAITING_GA_APPROVAL) {
+      throw new ConflictException({ code: 'IEC_NOT_AWAITING_GA_APPROVAL' });
+    }
+    const rejected = commission.commissioners.find((item) => item.id === commissionerId);
+    if (!rejected) throw new NotFoundException('Commissioner nominee not found.');
+    if (rejected.status !== ElectoralCommissionerStatus.REJECTED) {
+      throw new ConflictException({ code: 'ONLY_GA_REJECTED_NOMINEES_CAN_BE_REPLACED' });
+    }
+
+    const replacement = await this.findVerifiedMember(organizationId, memberNumber);
+    if (commission.commissioners.some((item) =>
+      item.id !== commissionerId && item.memberId === replacement.id
+    )) {
+      throw new ConflictException({ code: 'IEC_DUPLICATE_MEMBER_NOMINEE' });
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const changed = await tx.electoralCommissioner.updateMany({
+        where: {
+          id: commissionerId,
+          commissionId,
+          organizationId,
+          status: ElectoralCommissionerStatus.REJECTED,
+        },
+        data: {
+          memberId: replacement.id,
+          memberNumber: replacement.memberNumber,
+          fullName: replacement.fullName,
+          status: ElectoralCommissionerStatus.PROPOSED,
+          gaDecisionReference: null,
+          gaDecisionDate: null,
+          gaDecisionReason: null,
+          gaDecidedAt: null,
+          gaDecidedBy: null,
+        },
+      });
+      if (changed.count !== 1) throw new ConflictException({ code: 'IEC_REJECTED_NOMINEE_CHANGED' });
+
+      const updated = await tx.electoralCommission.findFirstOrThrow({
+        where: { id: commissionId, organizationId },
+        include: { commissioners: { orderBy: { createdAt: 'asc' } } },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId,
+          action: 'UPDATE',
+          entityType: 'ElectoralCommissioner',
+          entityId: commissionerId,
+          oldValue: {
+            memberId: rejected.memberId,
+            memberNumber: rejected.memberNumber,
+            fullName: rejected.fullName,
+            status: rejected.status,
+            gaDecisionReference: rejected.gaDecisionReference,
+            gaDecisionReason: rejected.gaDecisionReason,
+          },
+          newValue: {
+            memberId: replacement.id,
+            memberNumber: replacement.memberNumber,
+            fullName: replacement.fullName,
+            status: ElectoralCommissionerStatus.PROPOSED,
+            replacesCommissionerRecord: commissionerId,
+          },
+        },
+      });
+      return updated;
+    });
+  }
+
   async submitForGaApproval(organizationId: string, actorUserId: string, commissionId: string) {
     const commission = await this.getCommission(organizationId, commissionId);
     if (commission.status !== ElectoralCommissionStatus.SETUP) {
