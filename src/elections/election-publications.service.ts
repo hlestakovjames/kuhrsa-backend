@@ -87,7 +87,7 @@ export class ElectionPublicationsService {
             electionCycleId: cycleId,
             headline: publication.headline,
             status: publication.status,
-            visibleFrom: publication.visibleFrom,
+            visibleFrom: publication.visibleFrom.toISOString(),
           },
         },
       });
@@ -127,8 +127,8 @@ export class ElectionPublicationsService {
           action: 'UPDATE',
           entityType: 'ElectionPublication',
           entityId: publicationId,
-          oldValue: { headline: current.headline, status: current.status, visibleFrom: current.visibleFrom },
-          newValue: { headline: updated.headline, status: updated.status, visibleFrom: updated.visibleFrom },
+          oldValue: { headline: current.headline, status: current.status, visibleFrom: current.visibleFrom.toISOString() },
+          newValue: { headline: updated.headline, status: updated.status, visibleFrom: updated.visibleFrom.toISOString() },
         },
       });
       return updated;
@@ -182,9 +182,9 @@ export class ElectionPublicationsService {
           newValue: {
             status: published.status,
             publicationApprovalReference: published.publicationApprovalReference,
-            publicationApprovedAt: published.publicationApprovedAt,
-            publishedAt: published.publishedAt,
-            visibleFrom: published.visibleFrom,
+            publicationApprovedAt: published.publicationApprovedAt?.toISOString() ?? null,
+            publishedAt: published.publishedAt?.toISOString() ?? null,
+            visibleFrom: published.visibleFrom.toISOString(),
           },
         },
       });
@@ -231,7 +231,7 @@ export class ElectionPublicationsService {
           entityType: 'ElectionPublication',
           entityId: publicationId,
           oldValue: { status: current.status },
-          newValue: { status: withdrawn.status, withdrawalReason: withdrawn.withdrawalReason, withdrawnAt: withdrawn.withdrawnAt },
+          newValue: { status: withdrawn.status, withdrawalReason: withdrawn.withdrawalReason, withdrawnAt: withdrawn.withdrawnAt?.toISOString() ?? null },
         },
       });
       return withdrawn;
