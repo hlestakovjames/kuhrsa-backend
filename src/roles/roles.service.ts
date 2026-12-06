@@ -308,6 +308,12 @@ export class RolesService {
     }
 
     if (role.code === GOVERNANCE_ROLE_CODES.GENERAL_ASSEMBLY_DECISION_AUTHORITY) {
+      if (user.status !== 'ACTIVE') {
+        throw new ForbiddenException({
+          code: 'GA_DECISION_AUTHORITY_REQUIRES_ACTIVE_USER',
+          message: 'Only an active user account may be granted General Assembly Decision Authority.',
+        });
+      }
       const actor = await this.prisma.user.findFirst({
         where: { id: actorUserId, organizationId },
         select: { isSystemOwner: true },
