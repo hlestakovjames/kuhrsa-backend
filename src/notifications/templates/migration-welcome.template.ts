@@ -236,18 +236,16 @@ export function buildMigrationWelcomeTemplate(
           </a>
         </div>
 
-        <p
-          style="
-            margin: 25px 0 0;
-            font-size: 13px;
-            line-height: 1.7;
-            color: #728188;
-          "
-        >
-          Migrated members do not need to pay the KUHRSA
-          registration fee again. Follow the activation
-          instructions provided through the KUHRSA system.
-        </p>
+        <div style="margin:25px 0 0;padding:20px;border-radius:14px;background:#f7fbfc;border:1px solid #e6f0f3;">
+          <p style="margin:0 0 10px;font-size:14px;font-weight:700;color:#335762;">How to activate your account</p>
+          <ol style="margin:0;padding-left:20px;font-size:13px;line-height:1.8;color:#53656d;">
+            <li>Open the activation page using the button above.</li>
+            <li>Enter your membership or registration number, the email address registered with KUHRSA, and your phone number.</li>
+            <li>Confirm your first and last names and provide your admission number if requested.</li>
+            <li>Continue through the verification and account steps. Migrated members do not need to pay the KUHRSA registration fee again.</li>
+            <li>Create and confirm a password of at least 8 characters, accept the terms, and select <strong>Create Account</strong>.</li>
+          </ol>
+        </div>
 
         <p
           style="
@@ -301,8 +299,12 @@ Your online KUHRSA account still needs to be activated.
 Activate your account:
 ${data.activationUrl}
 
-Migrated members do not need to pay the KUHRSA registration
-fee again.
+How to activate:
+1. Open the activation page using the link above.
+2. Enter your membership or registration number, the email address registered with KUHRSA, and your phone number.
+3. Confirm your first and last names and provide your admission number if requested.
+4. Continue through the verification and account steps. Migrated members do not need to pay the KUHRSA registration fee again.
+5. Create and confirm a password of at least 8 characters, accept the terms, and select Create Account.
 
 If you did not expect this notification, please contact the
 KUHRSA administration team.
