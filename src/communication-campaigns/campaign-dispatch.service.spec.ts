@@ -72,7 +72,7 @@ describe('CampaignDispatchService', () => {
         memberId: 'member-1',
         recipient: 'member@example.com',
         subject: 'Hello Amina',
-        deduplicationKey: 'campaign:campaign-1:member:member-1',
+        deduplicationKey: 'campaign:campaign-1:member:member-1:EMAIL',
         status: NotificationStatus.PENDING,
         metadata: expect.objectContaining({ text: 'Member KUHRSA-001' }),
       })],
