@@ -110,6 +110,56 @@ describe('NotificationsService email sender routing', () => {
     ).toThrow(/EMAIL_FROM_GENERAL/);
   });
 
+  it('makes all five configured sender identities available through the central category resolver', () => {
+    for (const [category, expected] of [
+      ['GENERAL', 'General <general@example.org>'],
+      ['VERIFICATION', 'Verification <verify@example.org>'],
+      ['NOTIFICATIONS', 'Notifications <notices@example.org>'],
+      ['SECURITY', 'Security <security@example.org>'],
+      ['SUPPORT', 'Support <support@example.org>'],
+    ] as const) {
+      expect((service as any).getEmailFromCategory(category)).toBe(expected);
+    }
+  });
+
+  it('sends verification mail through the central Resend integration without requiring a domain workflow', async () => {
+    const send = jest.fn().mockResolvedValue({ data: { id: 'email-verification-1' }, error: null });
+    (service as any).resend = { emails: { send } };
+
+    await service.sendEmailWithSender({
+      senderCategory: 'VERIFICATION',
+      recipient: 'member@example.org',
+      subject: 'Verify your email',
+      html: '<p>Verification link</p>',
+      text: 'Verification link',
+    });
+
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({
+      from: 'Verification <verify@example.org>',
+      to: 'member@example.org',
+      subject: 'Verify your email',
+    }));
+  });
+
+  it('sends support mail through the support identity and applies reply-to only when configured', async () => {
+    const send = jest.fn().mockResolvedValue({ data: { id: 'support-1' }, error: null });
+    (service as any).resend = { emails: { send } };
+    process.env.EMAIL_REPLY_TO_SUPPORT = 'helpdesk@example.org';
+
+    await service.sendEmailWithSender({
+      senderCategory: 'SUPPORT',
+      recipient: 'member@example.org',
+      subject: 'Support response',
+      html: '<p>Response</p>',
+      text: 'Response',
+    });
+
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({
+      from: 'Support <support@example.org>',
+      to: 'member@example.org',
+      replyTo: 'helpdesk@example.org',
+    }));
+  });
   it('keeps the support reply-to setting optional and does not invent a destination', () => {
     expect(process.env.EMAIL_REPLY_TO_SUPPORT).toBeUndefined();
   });
