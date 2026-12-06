@@ -20,7 +20,7 @@ jest.mock('bcrypt', () => ({
 describe('MembersService', () => {
   let service: MembersService;
   let prisma: {
-    member: { findFirst: jest.Mock };
+    member: { findFirst: jest.Mock; findMany: jest.Mock };
     user: { findUnique: jest.Mock };
     memberActivation: { findMany: jest.Mock; findUnique: jest.Mock };
     $transaction: jest.Mock;
@@ -31,6 +31,7 @@ describe('MembersService', () => {
     prisma = {
       member: {
         findFirst: jest.fn(),
+        findMany: jest.fn(),
       },
       user: {
         findUnique: jest.fn(),
@@ -606,6 +607,53 @@ describe('MembersService', () => {
       service.revokeActivation('member-revoke-2', 'organization-1', 'admin-1'),
     ).rejects.toThrow(ConflictException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('returns an empty organization-scoped bulk revoke result when no valid pending links exist', async () => {
+    prisma.member.findMany.mockResolvedValue([]);
+
+    const result = await service.bulkRevokeActivationLinks(
+      'organization-1',
+      'admin-1',
+    );
+
+    expect(prisma.member.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          organizationId: 'organization-1',
+          activationStatus: MemberActivationStatus.PENDING,
+        }),
+      }),
+    );
+    expect(result).toMatchObject({
+      totalEligible: 0,
+      processed: 0,
+      revoked: 0,
+      skipped: 0,
+      failed: 0,
+      results: [],
+    });
+  });
+
+  it('returns an empty organization-scoped bulk resend result when no eligible email accounts exist', async () => {
+    prisma.member.findMany.mockResolvedValue([]);
+
+    const result = await service.bulkResendActivationEmails(
+      'organization-1',
+      'admin-1',
+    );
+
+    expect(prisma.member.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          organizationId: 'organization-1',
+          email: { not: null },
+        }),
+      }),
+    );
+    expect(result.totalEligible).toBe(0);
+    expect(result.sent).toBe(0);
+    expect(result.results).toEqual([]);
   });
 
 });
