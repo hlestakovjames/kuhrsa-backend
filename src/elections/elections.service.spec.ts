@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import { ElectionsService } from './elections.service';
 
 describe('ElectionsService internal IEC officer election', () => {
