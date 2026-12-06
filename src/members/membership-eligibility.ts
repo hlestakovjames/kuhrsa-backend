@@ -209,6 +209,10 @@ export function evaluateMembershipEligibility(
       addReason(reasons, 'ALUMNI_GRADUATION_UNCONFIRMED');
     }
 
+    if (input.purpose === 'VOTE' && member.hasOutstandingMembershipBalance === true) {
+      addReason(reasons, 'MEMBERSHIP_BALANCE_OUTSTANDING');
+    }
+
     if (input.purpose === 'ELECTIVE_CANDIDACY') {
       if (member.hasOutstandingDebt === true) {
         addReason(reasons, 'OUTSTANDING_DEBT');
