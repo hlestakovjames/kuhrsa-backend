@@ -16,7 +16,7 @@ describe('MessagesService', () => {
       conversation: {
         findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn().mockResolvedValue({ id: 'conversation-1' }),
-        findFirst: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue({ id: 'conversation-1', status: ConversationStatus.OPEN, messages: [] }),
         update: jest.fn().mockResolvedValue({}),
       },
       message: {
