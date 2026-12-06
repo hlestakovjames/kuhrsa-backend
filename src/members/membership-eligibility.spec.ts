@@ -16,6 +16,7 @@ function validStudent(
     userStatus: 'ACTIVE',
     studentEntitlement: 'VERIFIED',
     graduationStatus: 'NOT_APPLICABLE',
+    disciplinaryStatus: 'CLEAR',
     membershipPeriods: [
       {
         status: 'ACTIVE',
@@ -135,6 +136,12 @@ describe('evaluateMembershipEligibility', () => {
       evaluate(member, 'ELECTIVE_CANDIDACY', { positionSelectionMethod: 'ELECTIVE' })
         .reasonCodes,
     ).toContain('STUDENT_DURATION_UNVERIFIED');
+  });
+
+  it('rejects elective candidates with a disciplinary case or sanction', () => {
+    expect(evaluate(validStudent({ disciplinaryStatus: 'UNDER_REVIEW' }), 'ELECTIVE_CANDIDACY', { positionSelectionMethod: 'ELECTIVE' }).reasonCodes).toContain('DISCIPLINARY_CASE_PRESENT');
+    expect(evaluate(validStudent({ disciplinaryStatus: 'SANCTIONED' }), 'ELECTIVE_CANDIDACY', { positionSelectionMethod: 'ELECTIVE' }).reasonCodes).toContain('DISCIPLINARY_CASE_PRESENT');
+    expect(evaluate(validStudent({ disciplinaryStatus: 'UNDER_REVIEW' }), 'VOTE').eligible).toBe(true);
   });
 
   it('rejects non-elective positions from elective candidacy', () => {
