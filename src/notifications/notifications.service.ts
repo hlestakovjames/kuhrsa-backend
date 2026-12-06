@@ -509,7 +509,11 @@ export class NotificationsService {
     return this.sendNotification(notification.id);
   }
 
-  async sendMigrationWelcome(memberId: string, organizationId?: string) {
+  async sendMigrationWelcome(
+    memberId: string,
+    organizationId?: string,
+    channels: { email?: boolean; sms?: boolean } = {},
+  ) {
     const member = await this.getMember(memberId, organizationId);
 
     if (
@@ -546,7 +550,7 @@ export class NotificationsService {
 
     const results: Array<unknown> = [];
 
-    if (member.email) {
+    if (channels.email !== false && member.email) {
       const notification = await this.createNotification({
         organizationId: member.organizationId,
         memberId: member.id,
@@ -565,7 +569,7 @@ export class NotificationsService {
       results.push(await this.sendNotification(notification.id));
     }
 
-    if (member.phone) {
+    if (channels.sms !== false && member.phone) {
       const smsText =
         `KUHRSA: Membership migrated. ` +
         `Member No: ${member.memberNumber}. ` +
