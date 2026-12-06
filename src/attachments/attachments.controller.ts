@@ -17,6 +17,12 @@ export class AttachmentsController {
     return this.attachments.createUploadIntent(req.user.organizationId, req.user.id, dto);
   }
 
+  @Get('campaign/:campaignId')
+  @Permissions('communication.notifications.view')
+  listCampaign(@Param('campaignId') campaignId: string, @Request() req: AuthenticatedRequest) {
+    return this.attachments.listCampaign(campaignId, req.user.organizationId);
+  }
+
   @Post(':id/complete')
   @Permissions('communication.notifications.manage')
   completeUpload(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
