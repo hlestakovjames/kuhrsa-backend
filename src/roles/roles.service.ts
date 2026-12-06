@@ -296,6 +296,11 @@ export class RolesService {
     // decision-recorder source and its effective-period/withdrawal contract.
     // A free-text authority reference cannot validate constitutional status.
     if (role.code === 'GA_IEC_APPROVAL_AUTHORITY') {
+      if (role.isSystemRole !== true) {
+        throw new ForbiddenException(
+          'GA IEC approval authority must use its protected seeded system role.',
+        );
+      }
       throw new ConflictException({
         code: 'GA_IEC_AUTHORITY_SOURCE_NOT_CONFIGURED',
         message:
