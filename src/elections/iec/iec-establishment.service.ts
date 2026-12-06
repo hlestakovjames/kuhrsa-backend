@@ -426,14 +426,7 @@ export class IecEstablishmentService {
             }
           }
         }
-      } else {
-        const reset = await tx.electoralCommission.updateMany({
-          where: { id: commissionId, organizationId, status: ElectoralCommissionStatus.AWAITING_GA_APPROVAL },
-          data: { status: ElectoralCommissionStatus.SETUP },
-        });
-        if (reset.count !== 1) throw new ConflictException({ code: 'IEC_REJECTION_STATE_CHANGED' });
       }
-
 
       await tx.auditLog.create({
         data: {
@@ -449,9 +442,9 @@ export class IecEstablishmentService {
             decisionDate: decisionDate.toISOString(),
             reason,
             approvedCount,
-            commissionStatus: input.decision === 'REJECTED'
-              ? ElectoralCommissionStatus.SETUP
-              : approvedCount === 7 ? ElectoralCommissionStatus.ACTIVE : ElectoralCommissionStatus.AWAITING_GA_APPROVAL,
+            commissionStatus: approvedCount === 7
+              ? ElectoralCommissionStatus.ACTIVE
+              : ElectoralCommissionStatus.AWAITING_GA_APPROVAL,
           },
         },
       });
