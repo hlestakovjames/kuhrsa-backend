@@ -529,4 +529,79 @@ describe('MembersService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+
+  it('revokes an active activation credential, expires its status and audits the action', async () => {
+    const expiresAt = new Date(Date.now() + 60_000);
+    const now = new Date();
+    prisma.member.findFirst.mockResolvedValue({
+      id: 'member-revoke-1',
+      organizationId: 'organization-1',
+      memberNumber: 'KUHRSA-STD-0100',
+      source: MemberSource.MANUAL_ENTRY,
+      activationStatus: MemberActivationStatus.PENDING,
+      user: { id: 'user-revoke-1', status: UserStatus.INACTIVE },
+    });
+    prisma.memberActivation.findUnique.mockResolvedValue({
+      id: 'activation-revoke-1',
+      memberId: 'member-revoke-1',
+      expiresAt,
+      usedAt: null,
+      revokedAt: null,
+    });
+    const tx = {
+      memberActivation: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      member: { update: jest.fn().mockResolvedValue({}) },
+      auditLog: { create: jest.fn().mockResolvedValue({}) },
+    };
+    prisma.$transaction.mockImplementation((callback) => callback(tx));
+
+    const result = await service.revokeActivation(
+      'member-revoke-1',
+      'organization-1',
+      'admin-1',
+    );
+
+    expect(tx.memberActivation.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'activation-revoke-1',
+          usedAt: null,
+          revokedAt: null,
+        }),
+        data: { revokedAt: expect.any(Date) },
+      }),
+    );
+    expect(tx.member.update).toHaveBeenCalledWith({
+      where: { id: 'member-revoke-1' },
+      data: { activationStatus: MemberActivationStatus.EXPIRED },
+    });
+    expect(tx.auditLog.create).toHaveBeenCalled();
+    expect(result.activationRevoked).toBe(true);
+    expect(result.revokedAt).toBeInstanceOf(Date);
+    expect(now).toBeInstanceOf(Date);
+  });
+
+  it('does not revoke an activation that is already revoked or expired', async () => {
+    prisma.member.findFirst.mockResolvedValue({
+      id: 'member-revoke-2',
+      organizationId: 'organization-1',
+      memberNumber: 'KUHRSA-STD-0101',
+      source: MemberSource.MANUAL_ENTRY,
+      activationStatus: MemberActivationStatus.EXPIRED,
+      user: { id: 'user-revoke-2', status: UserStatus.INACTIVE },
+    });
+    prisma.memberActivation.findUnique.mockResolvedValue({
+      id: 'activation-revoke-2',
+      memberId: 'member-revoke-2',
+      expiresAt: new Date(Date.now() + 60_000),
+      usedAt: null,
+      revokedAt: new Date(),
+    });
+
+    await expect(
+      service.revokeActivation('member-revoke-2', 'organization-1', 'admin-1'),
+    ).rejects.toThrow(ConflictException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
 });
