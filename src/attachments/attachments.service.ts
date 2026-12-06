@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { AttachmentContextType, AttachmentStatus, AuditAction } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAttachmentIntentDto } from './dto/create-attachment-intent.dto';
+import { AttachmentScannerService } from './attachment-scanner.service';
 import { R2StorageService } from './r2-storage.service';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -16,7 +17,11 @@ const ALLOWED_TYPES = new Set([
 
 @Injectable()
 export class AttachmentsService {
-  constructor(private readonly prisma: PrismaService, private readonly storage: R2StorageService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: R2StorageService,
+    private readonly scanner: AttachmentScannerService,
+  ) {}
 
   async createUploadIntent(organizationId: string, userId: string, dto: CreateAttachmentIntentDto) {
     const contentType = dto.contentType.split(';')[0].trim().toLowerCase();
@@ -52,11 +57,37 @@ export class AttachmentsService {
     });
     if (!attachment) throw new NotFoundException('Pending attachment not found.');
     await this.storage.verifyObject(attachment.objectKey, attachment.sizeBytes, attachment.contentType);
-    const updated = await this.prisma.attachment.update({
-      where: { id }, data: { status: AttachmentStatus.PENDING_SCAN, uploadedAt: new Date(), scanStatus: 'NOT_CONFIGURED' },
+    await this.prisma.attachment.update({
+      where: { id }, data: { status: AttachmentStatus.PENDING_SCAN, uploadedAt: new Date(), scanStatus: 'PENDING' },
     });
-    return { id: updated.id, fileName: updated.originalName, contentType: updated.contentType, sizeBytes: updated.sizeBytes,
-      status: updated.status, note: 'Upload verified. The file remains quarantined until malware scanning is configured and completed.' };
+
+    const scan = await this.scanner.scan(attachment.objectKey, attachment.originalName, attachment.contentType);
+    if (scan === 'UNAVAILABLE') {
+      return {
+        id: attachment.id, fileName: attachment.originalName, contentType: attachment.contentType,
+        sizeBytes: attachment.sizeBytes, status: AttachmentStatus.PENDING_SCAN,
+        note: 'Upload verified. The file remains quarantined until the malware scanner is configured.',
+      };
+    }
+    if (scan === 'INFECTED') {
+      await this.storage.deleteObject(attachment.objectKey);
+      await this.prisma.attachment.update({
+        where: { id }, data: { status: AttachmentStatus.REJECTED, scanStatus: 'INFECTED' },
+      });
+      return {
+        id: attachment.id, fileName: attachment.originalName, status: AttachmentStatus.REJECTED,
+        note: 'The file was rejected by malware scanning and removed from object storage.',
+      };
+    }
+
+    const updated = await this.prisma.attachment.update({
+      where: { id }, data: { status: AttachmentStatus.AVAILABLE, scanStatus: 'CLEAN', verifiedAt: new Date() },
+    });
+    return {
+      id: updated.id, fileName: updated.originalName, contentType: updated.contentType,
+      sizeBytes: updated.sizeBytes, status: updated.status,
+      note: 'Upload verified and malware scan passed.',
+    };
   }
 
   async createDownloadUrl(id: string, organizationId: string) {
