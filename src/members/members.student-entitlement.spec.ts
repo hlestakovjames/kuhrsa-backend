@@ -38,13 +38,17 @@ describe('MembersService student entitlement verification', () => {
     const verifiedAt = new Date();
     const tx = {
       member: {
-        update: jest.fn().mockImplementation(({ data }) => ({
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirstOrThrow: jest.fn().mockResolvedValue({
           id: 'student-1',
           memberNumber: 'KUHRSA-STD-0001',
           category: 'STUDENT',
-          ...data,
+          studentEntitlementStatus: 'VERIFIED',
+          studentEntitlementEvidenceReference: 'storage://student-records/record-1',
           studentEntitlementVerifiedAt: verifiedAt,
-        })),
+          studentEntitlementVerifiedBy: 'super-admin-1',
+          studentEntitlementVerificationNotes: 'Admission record checked.',
+        }),
       },
       auditLog: { create: jest.fn().mockResolvedValue({}) },
     };
@@ -60,8 +64,12 @@ describe('MembersService student entitlement verification', () => {
       },
     );
 
-    expect(tx.member.update).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: 'student-1' },
+    expect(tx.member.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        id: 'student-1',
+        organizationId: 'org-1',
+        category: 'STUDENT',
+      }),
       data: expect.objectContaining({
         studentEntitlementStatus: 'VERIFIED',
         studentEntitlementEvidenceReference: 'storage://student-records/record-1',
