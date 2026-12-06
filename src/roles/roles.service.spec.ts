@@ -341,7 +341,7 @@ describe('RolesService', () => {
         startsAt,
         endsAt,
       ),
-    ).resolves.toEqual(expect.objectContaining({ roleId }));
+    ).resolves.toEqual(expect.objectContaining({ id: roleId }));
 
     expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
     expect(tx.userRole.findUnique).toHaveBeenCalledWith({
@@ -439,7 +439,7 @@ describe('RolesService', () => {
 
     await expect(
       service.removeUser(roleId, userId, organizationId, actorUserId),
-    ).resolves.toEqual(expect.objectContaining({ id: roleId }));
+    ).resolves.toEqual(expect.objectContaining({ roleId }));
 
     expect(tx.userRole.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
