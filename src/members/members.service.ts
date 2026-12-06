@@ -1397,6 +1397,7 @@ export class MembersService {
             tokenHash,
             expiresAt,
             usedAt: null,
+            revokedAt: null,
           },
         });
 
@@ -1680,6 +1681,7 @@ export class MembersService {
     const activations = await this.prisma.memberActivation.findMany({
       where: {
         usedAt: null,
+        revokedAt: null,
         expiresAt: {
           gt: now,
         },
