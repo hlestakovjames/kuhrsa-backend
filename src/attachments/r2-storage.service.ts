@@ -53,6 +53,14 @@ export class R2StorageService {
     if (size !== expectedSize || type !== expectedType.toLowerCase()) throw new Error('Uploaded file metadata does not match the upload authorization.');
   }
 
+  async downloadObject(objectKey: string): Promise<Buffer> {
+    const response = await fetch(this.sign('GET', objectKey, 60));
+    if (!response.ok) throw new Error('Uploaded object could not be retrieved from R2 for scanning.');
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.byteLength > 10 * 1024 * 1024) throw new Error('Attachment exceeds the scanning size limit.');
+    return bytes;
+  }
+
   async deleteObject(objectKey: string) {
     const response = await fetch(this.sign('DELETE', objectKey, 60), { method: 'DELETE' });
     if (!response.ok && response.status !== 404) throw new Error('Unable to remove object from R2.');
