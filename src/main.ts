@@ -17,16 +17,15 @@ async function bootstrap() {
 
   const isProduction = process.env.NODE_ENV === 'production';
 
+  // Keep the three KUHRSA web applications independently configurable.
   const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
+  const portalUrl = process.env.PORTAL_URL;
   const electionPortalUrl = process.env.ELECTION_PORTAL_URL;
 
   const allowedOrigins = isProduction
-    ? [
-        frontendUrl,
-        'https://kuhrsa.vercel.app',
-        'https://kuhrsa-portal.vercel.app',
-        electionPortalUrl ?? 'https://kuhrsa-election-portal.vercel.app',
-      ]
+    ? [frontendUrl, portalUrl, electionPortalUrl].filter(
+        (origin): origin is string => Boolean(origin),
+      )
     : [
         'http://localhost:3000',
         'http://localhost:3001',
