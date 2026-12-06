@@ -408,13 +408,12 @@ export class ElectionApplicationsService {
     ) {
       throw new ForbiddenException({ code: 'IEC_COMMISSIONER_ONLY' });
     }
-    if (
-      ![
-        ElectionApplicationStatus.SUBMITTED,
-        ElectionApplicationStatus.UNDER_REVIEW,
-        ElectionApplicationStatus.CLARIFICATION_REQUIRED,
-      ].includes(application.status)
-    ) {
+    const reviewableStatuses = new Set<ElectionApplicationStatus>([
+      ElectionApplicationStatus.SUBMITTED,
+      ElectionApplicationStatus.UNDER_REVIEW,
+      ElectionApplicationStatus.CLARIFICATION_REQUIRED,
+    ]);
+    if (!reviewableStatuses.has(application.status)) {
       throw new ConflictException({ code: 'APPLICATION_NOT_REVIEWABLE' });
     }
     if (
