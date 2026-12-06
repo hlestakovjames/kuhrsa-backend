@@ -110,7 +110,7 @@ export class ElectionApplicationsService {
       },
     });
     if (!member) throw new NotFoundException('Member not found.');
-    return this.evaluateMember(organizationId, { ...member, hasOutstandingDebt: member.memberCharges.length > 0 });
+    return this.evaluateMember(organizationId, { ...member, hasOutstandingDebt: (member.memberCharges?.length ?? 0) > 0 });
   }
 
   async listOpenCycles(organizationId: string) {
