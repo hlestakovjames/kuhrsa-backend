@@ -1216,6 +1216,155 @@ export class MembersService {
     };
   }
 
+  async bulkRevokeActivationLinks(
+    organizationId: string,
+    actorUserId: string,
+  ) {
+    const now = new Date();
+    const eligibleMembers = await this.prisma.member.findMany({
+      where: {
+        organizationId,
+        source: {
+          in: [
+            MemberSource.MANUAL_ENTRY,
+            MemberSource.MIGRATION_IMPORT,
+            MemberSource.MIGRATION_MANUAL,
+          ],
+        },
+        activationStatus: MemberActivationStatus.PENDING,
+        user: { is: { status: { not: UserStatus.ACTIVE } } },
+        activation: {
+          is: {
+            usedAt: null,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
+        },
+      },
+      select: { id: true, memberNumber: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    let revoked = 0;
+    let skipped = 0;
+    let failed = 0;
+    const results: Array<{
+      memberNumber: string;
+      status: 'REVOKED' | 'SKIPPED' | 'FAILED';
+      message?: string;
+    }> = [];
+
+    for (const member of eligibleMembers) {
+      try {
+        await this.revokeActivation(member.id, organizationId, actorUserId);
+        revoked += 1;
+        results.push({ memberNumber: member.memberNumber, status: 'REVOKED' });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unknown revocation error.';
+        if (error instanceof ConflictException) {
+          skipped += 1;
+          results.push({ memberNumber: member.memberNumber, status: 'SKIPPED', message });
+        } else {
+          failed += 1;
+          results.push({ memberNumber: member.memberNumber, status: 'FAILED', message });
+        }
+      }
+    }
+
+    return {
+      message: 'Bulk activation-link revocation completed.',
+      totalEligible: eligibleMembers.length,
+      processed: revoked + skipped + failed,
+      revoked,
+      skipped,
+      failed,
+      results,
+    };
+  }
+
+  async bulkResendActivationEmails(
+    organizationId: string,
+    actorUserId: string,
+  ) {
+    const eligibleMembers = await this.prisma.member.findMany({
+      where: {
+        organizationId,
+        source: {
+          in: [
+            MemberSource.MANUAL_ENTRY,
+            MemberSource.MIGRATION_IMPORT,
+            MemberSource.MIGRATION_MANUAL,
+          ],
+        },
+        activationStatus: { not: MemberActivationStatus.COMPLETED },
+        email: { not: null },
+        user: { is: { status: { not: UserStatus.ACTIVE } } },
+      },
+      select: { id: true, memberNumber: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    let generated = 0;
+    let sent = 0;
+    let failed = 0;
+    let skipped = 0;
+    const results: Array<{
+      memberNumber: string;
+      status: 'SENT' | 'FAILED' | 'SKIPPED';
+      message?: string;
+    }> = [];
+
+    for (const member of eligibleMembers) {
+      try {
+        const result = await this.resendActivation(
+          member.id,
+          organizationId,
+          actorUserId,
+        );
+        generated += 1;
+        const deliveryStatus = result.notificationDelivery.email.status;
+        if (deliveryStatus === 'SENT') {
+          sent += 1;
+          results.push({ memberNumber: member.memberNumber, status: 'SENT' });
+        } else if (deliveryStatus === 'FAILED') {
+          failed += 1;
+          results.push({
+            memberNumber: member.memberNumber,
+            status: 'FAILED',
+            message: result.notificationDelivery.email.errorMessage,
+          });
+        } else {
+          skipped += 1;
+          results.push({
+            memberNumber: member.memberNumber,
+            status: 'SKIPPED',
+            message: 'Activation link generated, but email delivery was not confirmed.',
+          });
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unknown resend error.';
+        if (error instanceof ConflictException) {
+          skipped += 1;
+          results.push({ memberNumber: member.memberNumber, status: 'SKIPPED', message });
+        } else {
+          failed += 1;
+          results.push({ memberNumber: member.memberNumber, status: 'FAILED', message });
+        }
+      }
+    }
+
+    return {
+      message: 'Bulk activation email resend completed. SMS was not sent.',
+      totalEligible: eligibleMembers.length,
+      processed: generated + (failed + skipped - results.filter((item) => item.status === 'FAILED' && generated > 0).length),
+      generated,
+      sent,
+      failed,
+      skipped,
+      results,
+    };
+  }
+
   async revokeActivation(
     id: string,
     organizationId: string,
