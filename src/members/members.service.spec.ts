@@ -87,8 +87,11 @@ describe('MembersService', () => {
     expect(result.notificationDelivery.sms.status).toBe('SKIPPED');
   });
 
-  it('sends the migration verification email and reports channel outcomes', async () => {
-    prisma.member.findFirst.mockResolvedValue(member(MemberSource.MIGRATION_IMPORT));
+  it.each([
+    MemberSource.MIGRATION_IMPORT,
+    MemberSource.MIGRATION_MANUAL,
+  ])('sends the migration verification email and reports channel outcomes for %s members', async (source) => {
+    prisma.member.findFirst.mockResolvedValue(member(source));
     notifications.sendMigrationWelcome.mockResolvedValue([
       { status: 'SENT', recipient: 'member@example.org' },
       { status: 'FAILED', recipient: '+254700000000' },
