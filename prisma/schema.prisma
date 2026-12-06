@@ -275,6 +275,31 @@ enum FinancialPeriodStatus {
   LOCKED
 }
 
+
+enum AttendanceSourceType {
+  EVENT
+  ACTIVITY
+}
+
+enum AttendanceSessionStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+}
+
+enum AttendanceExcuseStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model Organization {
   id        String   @id @default(uuid())
   name      String
@@ -309,6 +334,8 @@ model Organization {
   electoralCommissions   ElectoralCommission[]
   electoralCommissioners ElectoralCommissioner[]
   electionApplications ElectionApplication[]
+  attendanceSessions AttendanceSession[]
+  attendanceRecords AttendanceRecord[]
 
   @@index([name])
 }
@@ -409,6 +436,7 @@ model Member {
   electoralCommissioners ElectoralCommissioner[]
   candidateApplications ElectionApplication[] @relation("ElectionCandidate")
   runningMateApplications ElectionApplication[] @relation("ElectionRunningMate")
+  attendanceRecords AttendanceRecord[]
 
   @@index([organizationId])
   @@index([status])
@@ -1373,4 +1401,51 @@ model ElectoralCommissioner {
   @@index([organizationId, status])
   @@index([commissionId, status])
   @@index([memberId])
+}
+
+model AttendanceSession {
+  id                   String                  @id @default(uuid())
+  organizationId       String
+  sourceType           AttendanceSourceType
+  sourceId             String
+  title                String
+  startsAt             DateTime
+  endsAt               DateTime
+  status               AttendanceSessionStatus @default(DRAFT)
+  requiredForCandidacy Boolean                 @default(true)
+  createdBy            String
+  closedAt             DateTime?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  records      AttendanceRecord[]
+
+  @@unique([organizationId, sourceType, sourceId])
+  @@index([organizationId, status, startsAt])
+  @@index([organizationId, requiredForCandidacy, startsAt])
+}
+
+model AttendanceRecord {
+  id                      String                 @id @default(uuid())
+  organizationId          String
+  sessionId               String
+  memberId                String
+  status                  AttendanceStatus
+  excuseStatus            AttendanceExcuseStatus @default(NOT_REQUIRED)
+  excuseReason            String?                @db.Text
+  excuseEvidenceReference String?
+  excuseReviewedBy        String?
+  excuseReviewedAt        DateTime?
+  recordedBy              String
+  recordedAt              DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  session      AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  member       Member            @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, memberId])
+  @@index([organizationId, memberId, recordedAt])
+  @@index([sessionId, status, excuseStatus])
 }
