@@ -77,7 +77,13 @@ export class AttachmentsService {
 
   async completeUpload(id: string, organizationId: string, userId: string) {
     const attachment = await this.prisma.attachment.findFirst({
-      where: { id, organizationId, uploadedByUserId: userId, status: { in: [AttachmentStatus.PENDING_UPLOAD, AttachmentStatus.PENDING_SCAN] } },
+      where: {
+        id, organizationId,
+        OR: [
+          { uploadedByUserId: userId, status: AttachmentStatus.PENDING_UPLOAD },
+          { status: AttachmentStatus.PENDING_SCAN },
+        ],
+      },
     });
     if (!attachment) throw new NotFoundException('Pending attachment not found.');
     await this.storage.verifyObject(attachment.objectKey, attachment.sizeBytes, attachment.contentType);
@@ -98,6 +104,12 @@ export class AttachmentsService {
       await this.prisma.attachment.update({
         where: { id }, data: { status: AttachmentStatus.REJECTED, scanStatus: 'INFECTED' },
       });
+      await this.prisma.auditLog.create({ data: {
+        organizationId, actorUserId: userId, action: AuditAction.UPDATE, entityType: 'Attachment', entityId: id,
+        oldValue: { status: AttachmentStatus.PENDING_SCAN },
+        newValue: { status: AttachmentStatus.REJECTED, scanStatus: 'INFECTED' },
+        reason: 'Attachment rejected by malware scanner and removed from private object storage.',
+      } });
       return {
         id: attachment.id, fileName: attachment.originalName, status: AttachmentStatus.REJECTED,
         note: 'The file was rejected by malware scanning and removed from object storage.',
