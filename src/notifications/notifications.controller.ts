@@ -140,6 +140,20 @@ export class NotificationsController {
     };
   }
 
+  @Post('retry-failed')
+  @Permissions('communication.notifications.manage')
+  async retryAllFailed(@Request() req: AuthenticatedRequest) {
+    const result = await this.notificationsService.retryAllFailed(
+      req.user.organizationId,
+    );
+
+    return {
+      message: 'Failed notification retry batch processed.',
+      ...result,
+      requestedBy: req.user.id,
+    };
+  }
+
   @Post(':id/retry')
   @Permissions('communication.notifications.manage')
   async retry(
