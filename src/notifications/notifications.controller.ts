@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Param,
@@ -15,12 +16,35 @@ import { Permissions } from '../auth/decorators/permissions/permissions.decorato
 import { AuthenticatedRequest } from '../auth/types/authenticated-request';
 
 import { NotificationQueryDto } from './dto/notification-query.dto';
+import { UpdateNotificationPreferencesDto } from './dto/update-notification-preferences.dto';
 import { NotificationsService } from './notifications.service';
 
 @Controller('notifications')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
+
+  @Get('me/preferences')
+  async getMyPreferences(@Request() req: AuthenticatedRequest) {
+    return this.notificationsService.getMyPreferences(
+      req.user.id,
+      req.user.organizationId,
+      req.user.member?.id,
+    );
+  }
+
+  @Patch('me/preferences')
+  async updateMyPreferences(
+    @Body() body: UpdateNotificationPreferencesDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.notificationsService.updateMyPreferences(
+      req.user.id,
+      req.user.organizationId,
+      req.user.member?.id,
+      body,
+    );
+  }
 
   @Get('me/unread-count')
   async getMyUnreadCount(@Request() req: AuthenticatedRequest) {
