@@ -66,6 +66,36 @@ describe('IecAuthorityGuard', () => {
     ).toBe(true);
   });
 
+  it('allows an Administrator only when separately assigned the IEC GA approval role', () => {
+    expect(
+      guardFor('elections.iec.approval.record').canActivate(
+        contextFor({
+          id: 'administrator',
+          isSystemOwner: false,
+          userRoles: [
+            { role: { code: 'ADMINISTRATOR' } },
+            { role: { code: 'GA_IEC_APPROVAL_AUTHORITY' } },
+          ],
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it('does not treat System Owner or appointed-officer GA authority as IEC GA approval authority', () => {
+    expect(() =>
+      guardFor('elections.iec.approval.record').canActivate(
+        contextFor({
+          id: 'owner',
+          isSystemOwner: true,
+          userRoles: [
+            { role: { code: 'SYSTEM_OWNER' } },
+            { role: { code: 'GENERAL_ASSEMBLY_DECISION_AUTHORITY' } },
+          ],
+        }),
+      ),
+    ).toThrow(ForbiddenException);
+  });
+
   it('does not treat GA decision authority as Commissioner appointment', () => {
     expect(() =>
       guardFor('elections.iec.commissioner').canActivate(
