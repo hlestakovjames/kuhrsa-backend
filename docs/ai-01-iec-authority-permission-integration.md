@@ -34,18 +34,15 @@ For non-System-Owner principals, the shared authorization guard reads the permis
 
 The new seeded `GA_IEC_APPROVAL_AUTHORITY` role is separate from `GENERAL_ASSEMBLY_DECISION_AUTHORITY`, which remains limited to appointed-officer GA decisions. Both role codes are reserved against custom-role spoofing.
 
-Its assignment is not available through ordinary Administrator/Super Administrator role management. The role assignment service now requires:
+Its assignment is not available through ordinary Administrator/Super Administrator role management. More importantly, **the GA IEC assignment API is currently disabled and fails closed**, including when a caller supplies a free-text authority reference. It returns `GA_IEC_AUTHORITY_SOURCE_NOT_CONFIGURED` until AI-02 identifies and integrates the authoritative decision-recorder source and its validity/withdrawal rules.
 
-1. The target account to be active.
-2. The assigning actor to be the protected System Owner acting as the platform's authority-assignment custodian, not as a GA decision-maker.
-3. A non-empty `authorityReference` identifying the GA resolution or approved governance instrument establishing the target user's authority.
-4. The assignment to be written through the existing time-bounded `UserRole` mechanism and audit log.
+The existing protected System Owner custodian path is not sufficient by itself: a custodian-supplied string is auditable but cannot prove that the target is constitutionally authorized. Once the authoritative governance contract is available, the assignment workflow must validate that source, require an active target account, record the validated authority reference, enforce its effective period, and audit assignment/revocation. The protected System Owner remains the platform assignment custodian, not a GA decision-maker merely by virtue of that role.
 
-The same protected custodian path is required to revoke the assignment. Revocation sets `revokedAt`; normal authentication role loading excludes revoked or expired assignments. The System Owner receives no GA authority merely by being the custodian.
+The revocation path remains protected: only the System Owner custodian may revoke an existing GA authority assignment, and revocation sets `revokedAt`; normal authentication role loading excludes revoked or expired assignments.
 
-**Evidence limitation:** `authorityReference` is an auditable reference supplied by the custodian; the current branch has no authoritative GA decision-recorder registry or resolution entity against which the backend can validate that reference or the person's constitutional eligibility. The service therefore does not claim to verify the GA source itself. AI-02 must identify the authoritative record/process before any real account is assigned.
+**Evidence limitation:** the current schema has no authoritative GA decision-recorder registry/resolution entity against which the backend can validate the person's constitutional eligibility or authority period. AI-02 must identify that source/process before assignment can be enabled.
 
-No person or account has been assigned by this implementation. AI-02 must confirm the authoritative GA decision-recorder source and how that authority expires or is withdrawn before any account is assigned.
+No person or account has been assigned by this implementation. Until the authoritative source and withdrawal/expiry process are integrated, the GA IEC role remains unassigned and the assignment API remains fail-closed.
 
 ## 4. Commissioner permission derivation and invalidation
 
@@ -98,6 +95,6 @@ AI-02 has been asked to confirm:
 2. Whether a GA-approved but unlinked Commissioner remains appointed with operational access withheld until account linkage, or whether GA approval must reject an unlinked entry.
 3. Whether `governance.election-handoffs.view` should be registered as a distinct read-only permission or the existing `governance.assignments.view` contract remains authoritative.
 
-Until those points are confirmed, no actual GA users are assigned. The IEC GA role and its permissions are seeded, but access remains unassigned and therefore fail-closed.
+Until those points are confirmed, no actual GA users are assigned. The IEC GA role and its permissions are seeded, but its assignment API is explicitly disabled and access remains fail-closed.
 
 This branch is stacked on AI-02's unmerged Elections branch. It has not been merged to `main`; no production database, migration, deployment or production role assignment has been changed.
