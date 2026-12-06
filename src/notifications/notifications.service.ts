@@ -70,7 +70,7 @@ export class NotificationsService {
       process.env.FRONTEND_URL?.trim() ||
       'http://localhost:3000';
 
-    return portalUrl.replace(/\\/+$/, '');
+    return portalUrl.replace(/\/+$/, '');
   }
 
   private getEmailSenderCategory(
