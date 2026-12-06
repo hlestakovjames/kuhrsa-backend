@@ -130,7 +130,7 @@ Public read endpoints are:
 
 The public API exposes only the fields intended for public presentation. Participant, attendance, document and internal operational records remain behind authenticated and authorized workflows. The public website filters records by `kind` to keep Events and Activities in separate public sections.
 
-The implementation is available on the draft [Events & Activities backend PR #19](https://github.com/hlestakovjames/kuhrsa-backend/pull/19). It has passed the current PR CI checks; end-to-end runtime verification is a separate project-owner testing step. The branch has not been merged or deployed, and its migration has not been applied to a shared database.
+The implementation is available on the draft [Events & Activities backend PR #19](https://github.com/hlestakovjames/kuhrsa-backend/pull/19). Backend CI passed on head `4b51e21355320f7c16a226c57f0033e4ff1c6557` ([run 47593602811](https://github.com/hlestakovjames/kuhrsa-backend/actions/runs/47593602811)); end-to-end runtime verification is a separate project-owner testing step. The branch has not been merged or deployed, and its migration has not been applied to a shared database.
 
 
 ### Events & Activities review controls
