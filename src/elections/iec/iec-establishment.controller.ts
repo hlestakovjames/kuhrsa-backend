@@ -12,10 +12,12 @@ import { Permissions } from '../../auth/decorators/permissions/permissions.decor
 import { PermissionsGuard } from '../../auth/guards/permissions/permissions.guard';
 import { AuthenticatedRequest } from '../../auth/types/authenticated-request';
 import { CommissionerGaDecisionDto } from './dto/commissioner-ga-decision.dto';
+import { ElectInternalOfficeDto } from './dto/elect-internal-office.dto';
 import { CreateIecDto } from './dto/create-iec.dto';
 import { NominateCommissionersDto } from './dto/nominate-commissioners.dto';
 import { ReplaceRejectedCommissionerDto } from './dto/replace-rejected-commissioner.dto';
 import { GaDecisionAuthorityGuard } from './ga-decision-authority.guard';
+import { IecCommissionerGuard } from './iec-commissioner.guard';
 import { IecEstablishmentService } from './iec-establishment.service';
 
 @Controller('elections')
@@ -109,6 +111,19 @@ export class IecEstablishmentController {
     @Request() req: AuthenticatedRequest,
   ) {
     return this.iec.getCommission(req.user.organizationId, commissionId);
+  }
+
+
+  @Post('commissions/:commissionId/internal-leadership')
+  @UseGuards(IecCommissionerGuard)
+  electInternalOffice(
+    @Param('commissionId') commissionId: string,
+    @Body() body: ElectInternalOfficeDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.iec.electInternalOffice(
+      req.user.organizationId, req.user.id, commissionId, body,
+    );
   }
 
   @Get('member/iec-commissions')
