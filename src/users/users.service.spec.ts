@@ -119,6 +119,20 @@ describe('UsersService', () => {
                     { permission: { code: 'membership.members.view' } },
                   ],
                 },
+              {
+                assignedAt: new Date('2026-01-01T00:00:00.000Z'),
+                assignedBy: 'actor-id',
+                role: {
+                  id: 'ga-iec-role-id',
+                  code: 'GA_IEC_APPROVAL_AUTHORITY',
+                  name: 'GA IEC Approval Authority',
+                  isSystemRole: true,
+                  rolePermissions: [
+                    { permission: { code: 'elections.iec.approval.record' } },
+                    { permission: { code: 'elections.elections.view' } },
+                  ],
+                },
+              },
               },
             ],
           },
