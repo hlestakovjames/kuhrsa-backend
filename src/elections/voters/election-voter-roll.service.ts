@@ -157,7 +157,12 @@ export class ElectionVoterRollService {
       reasonCodes: [...entry.reasonCodes].sort(),
     }));
     const snapshotHash = createHash('sha256')
-      .update(JSON.stringify(canonicalEntries))
+      .update(JSON.stringify({
+        electionCycleId: cycleId,
+        cutoffAt: cutoffAt.toISOString(),
+        policyVersion: POLICY_VERSION,
+        entries: canonicalEntries,
+      }))
       .digest('hex');
 
     try {
