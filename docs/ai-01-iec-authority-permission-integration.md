@@ -10,7 +10,7 @@
 Platform administration is not constitutional decision authority.
 
 - Administrator and Super Administrator may prepare the technical IEC workspace through `elections.iec.setup`.
-- GA approval requires a separate, explicit `GENERAL_ASSEMBLY_DECISION_AUTHORITY` assignment.
+- GA approval requires a separate, explicit `GA_IEC_APPROVAL_AUTHORITY` assignment.
 - IEC operational permissions are derived from the approved Commissioner roster and the authenticated member-account relationship.
 - System Owner status preserves the platform-owner exception in the shared permission layer. It does not automatically establish GA authority or Commissioner appointment.
 - A person who also holds a platform role may exercise a constitutional function only when the separate GA authority assignment or approved Commissioner relationship is present.
@@ -20,7 +20,7 @@ Platform administration is not constitutional decision authority.
 | Permission | Effective source | Boundary |
 | --- | --- | --- |
 | `elections.iec.setup` | Administrator and Super Administrator system-role grants; System Owner retains platform-owner bypass | Technical setup only. Protected from custom-role and position-derived inheritance. |
-| `elections.iec.approval.record` | `GENERAL_ASSEMBLY_DECISION_AUTHORITY` | Explicit GA authority required. The exact GA actor set and whether this role is shared with appointed-officer GA decisions remain subject to AI-02 confirmation before adding the permission to the role seed. |
+| `elections.iec.approval.record` | `GA_IEC_APPROVAL_AUTHORITY` | Explicit GA authority required. The role receives only the IEC GA approval permission and read-only `elections.elections.view`; no users are automatically assigned. |
 | `elections.iec.commissioner` | Dynamically derived `IEC_COMMISSIONER` effective role | Requires an approved Commissioner row, active Commission, active linked Member and authenticated active User. Never assigned from a name or email. |
 | `elections.iec.close` | Dynamically derived Commissioner authority | Remains available during `CLOSURE_PENDING`; disappears when the Commission is closed or the appointment is no longer approved. |
 | `elections.voters.roll.freeze` | Dynamically derived Commissioner authority | Active Commission and approved linked Commissioner required. |
@@ -32,7 +32,7 @@ The shared authorization guard reads the permission metadata on the route and re
 
 ## 3. GA authority assignment and revocation
 
-The existing seeded `GENERAL_ASSEMBLY_DECISION_AUTHORITY` role is reserved against custom-role spoofing.
+The new seeded `GA_IEC_APPROVAL_AUTHORITY` role is separate from `GENERAL_ASSEMBLY_DECISION_AUTHORITY`, which remains limited to appointed-officer GA decisions. Both role codes are reserved against custom-role spoofing.
 
 Its assignment is not available through ordinary Administrator/Super Administrator role management. The role assignment service now requires:
 
@@ -43,7 +43,7 @@ Its assignment is not available through ordinary Administrator/Super Administrat
 
 The same protected custodian path is required to revoke the assignment. Revocation sets `revokedAt`; normal authentication role loading excludes revoked or expired assignments. The System Owner receives no GA authority merely by being the custodian.
 
-No person or account has been assigned by this implementation. The authorized GA identity source and the role's exact scope must be confirmed by AI-02 before the IEC approval permission is added to the seed.
+No person or account has been assigned by this implementation. AI-02 must confirm the authoritative GA decision-recorder source and how that authority expires or is withdrawn before any account is assigned.
 
 ## 4. Commissioner permission derivation and invalidation
 
@@ -91,10 +91,10 @@ Technical setup remains available to Administrator and Super Administrator throu
 
 AI-02 has been asked to confirm:
 
-1. Whether `GENERAL_ASSEMBLY_DECISION_AUTHORITY` is the same authorized actor set for appointed-officer decisions and IEC GA approval, or whether IEC approval requires a distinct role.
+1. Whether `GA_IEC_APPROVAL_AUTHORITY` is the same authorized actor set for appointed-officer decisions and IEC GA approval, or whether IEC approval requires a distinct role.
 2. The authoritative governance record/process for identifying GA decision recorder(s), including expiry and withdrawal.
 3. Whether a GA-approved but unlinked Commissioner remains appointed with operational access withheld until account linkage, or whether GA approval must reject an unlinked roster entry.
 
-Until those points are confirmed, no actual GA users are assigned and `elections.iec.approval.record` is not added to the GA role seed.
+Until those points are confirmed, no actual GA users are assigned. The IEC GA role and its permissions are seeded, but access remains unassigned and therefore fail-closed.
 
 This branch is stacked on AI-02's unmerged Elections branch. It has not been merged to `main`; no production database, migration, deployment or production role assignment has been changed.
