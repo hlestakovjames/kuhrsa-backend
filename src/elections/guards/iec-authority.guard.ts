@@ -35,6 +35,12 @@ export class IecAuthorityGuard implements CanActivate {
       throw new ForbiddenException('User not authenticated.');
     }
 
+    // Preserve the pre-existing protected System Owner platform exception.
+    // This bypass does not create GA membership or a Commissioner appointment.
+    if (user.isSystemOwner) {
+      return true;
+    }
+
     const requiredPermissions =
       this.reflector.getAllAndOverride<string[]>(PERMISSIONS_KEY, [
         context.getHandler(),
@@ -63,7 +69,7 @@ export class IecAuthorityGuard implements CanActivate {
       throw new ForbiddenException({
         code: 'IEC_EXPLICIT_AUTHORITY_ASSIGNMENT_REQUIRED',
         message:
-          'Platform roles and System Owner status do not confer General Assembly or IEC Commissioner authority.',
+          'Platform roles do not confer General Assembly or IEC Commissioner authority.',
       });
     }
 
