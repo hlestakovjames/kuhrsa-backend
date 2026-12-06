@@ -208,11 +208,13 @@ export class IecEstablishmentService {
       select: {
         id: true,
         memberNumber: true,
-        firstName: true,
-        middleName: true,
-        lastName: true,
         userId: true,
-        user: { select: { id: true, status: true, isSystemOwner: true } },
+        user: {
+          select: {
+            id: true, firstName: true, middleName: true, lastName: true,
+            status: true, isSystemOwner: true,
+          },
+        },
       },
     });
 
@@ -227,7 +229,7 @@ export class IecEstablishmentService {
     }
 
     const mapped = members.map((member) => {
-      const fullName = [member.firstName, member.middleName, member.lastName]
+      const fullName = [member.user?.firstName, member.user?.middleName, member.user?.lastName]
         .filter((part): part is string => Boolean(part?.trim()))
         .join(' ')
         .trim();
@@ -310,14 +312,19 @@ export class IecEstablishmentService {
         },
       },
       select: {
-        id: true, memberNumber: true, firstName: true, middleName: true, lastName: true,
-        userId: true, user: { select: { id: true, status: true, isSystemOwner: true } },
+        id: true, memberNumber: true, userId: true,
+        user: {
+          select: {
+            id: true, firstName: true, middleName: true, lastName: true,
+            status: true, isSystemOwner: true,
+          },
+        },
       },
     });
     if (!member || !member.userId || !member.user || member.user.status !== 'ACTIVE' || member.user.isSystemOwner) {
       throw new ConflictException({ code: 'IEC_REPLACEMENT_MEMBER_ACCOUNT_NOT_VERIFIED' });
     }
-    const fullName = [member.firstName, member.middleName, member.lastName]
+    const fullName = [member.user.firstName, member.user.middleName, member.user.lastName]
       .filter((part): part is string => Boolean(part?.trim()))
       .join(' ')
       .trim();
