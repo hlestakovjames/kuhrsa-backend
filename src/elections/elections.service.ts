@@ -236,22 +236,72 @@ export class ElectionsService {
     });
   }
 
-  async electInternalOffice(
-    _organizationId: string,
-    _actorUserId: string,
-    _commissionId: string,
-    _commissionerId: string,
-    _office: ElectoralCommissionerOffice,
-    _electionReference: string,
-  ) {
-    // The Constitution requires the Commissioners to elect their own officers.
-    // The current contract stores only one actor's target selection and a free-
-    // text reference; it does not capture or verify the collective decision.
-    // Do not activate an office assignment until the approved collective
-    // decision/evidence model and its rules are established.
-    throw new ConflictException({
-      code: 'IEC_INTERNAL_ELECTION_EVIDENCE_CONTRACT_REQUIRED',
-      message: 'Internal IEC officer assignment is unavailable until collective election evidence can be recorded and verified.',
+  async electInternalOffice(organizationId: string, actorUserId: string, commissionId: string, input: {
+    commissionerId: string;
+    office: ElectoralCommissionerOffice;
+    electionDate: string;
+    resolutionReference: string;
+    votersPresent: number;
+    votesFor: number;
+    votesAgainst: number;
+    abstentions: number;
+  }) {
+    const commission = await this.getCommission(organizationId, commissionId);
+    if (commission.status !== ElectoralCommissionStatus.ACTIVE) {
+      throw new ConflictException({ code: 'IEC_NOT_ACTIVE' });
+    }
+    const approved = commission.commissioners.filter((item) => item.status === ElectoralCommissionerStatus.APPROVED);
+    if (approved.length !== 7) throw new ConflictException({ code: 'IEC_APPROVED_COMMISSIONER_ROSTER_INCOMPLETE' });
+
+    const actorMember = await this.prisma.member.findFirst({
+      where: { organizationId, userId: actorUserId }, select: { id: true },
+    });
+    if (!actorMember || !approved.some((item) => item.memberId === actorMember.id)) {
+      throw new ForbiddenException({ code: 'IEC_COMMISSIONER_ONLY' });
+    }
+    const winner = approved.find((item) => item.id === input.commissionerId);
+    if (!winner) throw new ConflictException({ code: 'IEC_INTERNAL_OFFICER_MUST_BE_APPROVED_COMMISSIONER' });
+
+    const counts = [input.votersPresent, input.votesFor, input.votesAgainst, input.abstentions];
+    if (counts.some((value) => !Number.isInteger(value) || value < 0) ||
+        input.votersPresent < 1 || input.votersPresent > 7 ||
+        input.votesFor + input.votesAgainst + input.abstentions !== input.votersPresent ||
+        input.votesFor < 1 || !input.resolutionReference?.trim() || !input.electionDate) {
+      throw new ConflictException({ code: 'IEC_INTERNAL_ELECTION_EVIDENCE_INVALID' });
+    }
+    const electionDate = parseInstitutionalDate(input.electionDate);
+    if (!Number.isFinite(electionDate.getTime()) || electionDate.getTime() > Date.now()) {
+      throw new ConflictException({ code: 'INVALID_IEC_INTERNAL_ELECTION_DATE' });
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.iecOfficerElection.findFirst({
+        where: { commissionId, OR: [{ office: input.office }, { selectedCommissionerId: winner.id }] },
+      });
+      if (existing) throw new ConflictException({ code: 'IEC_INTERNAL_OFFICE_OR_WINNER_ALREADY_RECORDED' });
+      const record = await tx.iecOfficerElection.create({ data: {
+        organizationId, commissionId, office: input.office,
+        selectedCommissionerId: winner.id, electionDate,
+        resolutionReference: input.resolutionReference.trim(),
+        votersPresent: input.votersPresent, votesFor: input.votesFor,
+        votesAgainst: input.votesAgainst, abstentions: input.abstentions,
+        recordedBy: actorUserId,
+      }});
+      const updatedWinner = await tx.electoralCommissioner.update({
+        where: { id: winner.id },
+        data: { office: input.office, officeElectedAt: electionDate, officeElectionReference: input.resolutionReference.trim() },
+      });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'APPROVE',
+        entityType: 'IecOfficerElection', entityId: record.id,
+        newValue: {
+          commissionId, office: input.office, commissionerId: winner.id,
+          electionDate: electionDate.toISOString(), resolutionReference: record.resolutionReference,
+          votersPresent: record.votersPresent, votesFor: record.votesFor,
+          votesAgainst: record.votesAgainst, abstentions: record.abstentions,
+        },
+      }});
+      return { election: record, commissioner: updatedWinner };
     });
   }
 
