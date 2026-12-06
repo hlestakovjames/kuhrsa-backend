@@ -793,12 +793,18 @@ export class NotificationsService {
     type: NotificationType,
     subject: string,
     message = subject,
+    preferenceCategory?:
+      | 'membershipReminders'
+      | 'eventReminders'
+      | 'financeNotifications'
+      | 'announcements'
+      | 'activityNotifications',
   ) {
     const member = await this.getMember(memberId, organizationId);
     const escapedMessage = message.replace(/[&<>"']/g, (character) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     })[character] || character);
-    const category = this.getOptionalPreferenceKey(type, 'member-in-app');
+    const category = preferenceCategory ?? this.getOptionalPreferenceKey(type, 'member-in-app');
     const preferences = category ? await this.getPreferenceValues(member.id) : null;
     const categoryEnabled = category ? preferences![category] : true;
     const allowPortal = categoryEnabled && (preferences?.portalEnabled ?? true);
@@ -890,7 +896,7 @@ export class NotificationsService {
 
     if (!allowEmail || !member.email) {
       return {
-        status: 'IN_APP_CREATED',
+        status: allowInApp ? 'IN_APP_CREATED' : 'EMAIL_ONLY',
         emailStatus: 'SKIPPED',
         reason: allowEmail ? 'MEMBER_EMAIL_UNAVAILABLE' : 'MEMBER_PREFERENCE_DISABLED',
       };
