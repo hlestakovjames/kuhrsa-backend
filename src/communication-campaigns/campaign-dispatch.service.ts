@@ -253,7 +253,7 @@ export class CampaignDispatchService {
 
   async cancel(id: string, organizationId: string, userId: string) {
     const campaign = await this.campaign(id, organizationId);
-    const cancellable = [
+    const cancellable: CommunicationCampaignStatus[] = [
       CommunicationCampaignStatus.APPROVED,
       CommunicationCampaignStatus.DISPATCHING,
       CommunicationCampaignStatus.PAUSED,
