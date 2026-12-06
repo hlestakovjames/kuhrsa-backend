@@ -8,8 +8,6 @@ import { randomBytes } from 'crypto';
 import {
   ConversationStatus,
   NotificationType,
-  Prisma,
-  SupportCasePriority,
   SupportCaseStatus,
 } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
