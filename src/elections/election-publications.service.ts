@@ -175,7 +175,7 @@ export class ElectionPublicationsService {
         data: {
           organizationId,
           actorUserId,
-          action: 'PUBLISH',
+          action: 'UPDATE',
           entityType: 'ElectionPublication',
           entityId: publicationId,
           oldValue: { status: current.status },
