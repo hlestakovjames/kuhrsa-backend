@@ -44,6 +44,7 @@ export class ElectionApplicationsService {
       studentEntitlementStatus: 'UNVERIFIED' | 'VERIFIED' | 'LIMIT_REACHED' | 'NOT_APPLICABLE';
       disciplinaryStatus: 'CLEAR' | 'UNDER_REVIEW' | 'SANCTIONED';
       user: { status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'LOCKED' } | null;
+      hasOutstandingDebt?: boolean;
       membershipPeriods: Array<{
         status: 'PENDING' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
         startsAt: Date;
@@ -67,6 +68,7 @@ export class ElectionApplicationsService {
             studentEntitlement: member.studentEntitlementStatus,
             graduationStatus: 'NOT_APPLICABLE',
             disciplinaryStatus: member.disciplinaryStatus,
+            hasOutstandingDebt: member.hasOutstandingDebt,
             membershipPeriods: member.membershipPeriods.map((period) => ({
               status: period.status,
               startsAt: period.startsAt,
@@ -83,9 +85,10 @@ export class ElectionApplicationsService {
       include: {
         user: { select: { status: true } },
         membershipPeriods: true,
+        memberCharges: { where: { balance: { gt: 0 }, status: { notIn: ['WAIVED', 'CANCELLED'] } }, select: { id: true } },
       },
     });
-    const decision = this.evaluateMember(organizationId, member);
+    const decision = this.evaluateMember(organizationId, member ? { ...member, hasOutstandingDebt: member.memberCharges.length > 0 } : null);
     if (!decision.eligible) {
       throw new ForbiddenException({
         code: 'ELECTION_CANDIDATE_INELIGIBLE',
@@ -103,10 +106,11 @@ export class ElectionApplicationsService {
       include: {
         user: { select: { status: true } },
         membershipPeriods: true,
+        memberCharges: { where: { balance: { gt: 0 }, status: { notIn: ['WAIVED', 'CANCELLED'] } }, select: { id: true } },
       },
     });
     if (!member) throw new NotFoundException('Member not found.');
-    return this.evaluateMember(organizationId, member);
+    return this.evaluateMember(organizationId, { ...member, hasOutstandingDebt: member.memberCharges.length > 0 });
   }
 
   async listOpenCycles(organizationId: string) {
@@ -154,13 +158,14 @@ export class ElectionApplicationsService {
       include: {
         user: { select: { firstName: true, lastName: true, status: true } },
         membershipPeriods: true,
+        memberCharges: { where: { balance: { gt: 0 }, status: { notIn: ['WAIVED', 'CANCELLED'] } }, select: { id: true } },
       },
     });
     if (!member) throw new NotFoundException('KUHRSA member number was not found.');
     if (member.id === actorMemberId) {
       throw new ConflictException({ code: 'CANDIDATE_CANNOT_BE_OWN_RUNNING_MATE' });
     }
-    const decision = this.evaluateMember(organizationId, member);
+    const decision = this.evaluateMember(organizationId, { ...member, hasOutstandingDebt: member.memberCharges.length > 0 });
     if (!decision.eligible) {
       throw new ForbiddenException({
         code: 'RUNNING_MATE_INELIGIBLE',
