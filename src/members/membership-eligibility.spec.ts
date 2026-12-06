@@ -180,9 +180,8 @@ describe('evaluateMembershipEligibility', () => {
     expect(evaluate(alumni).reasonCodes).toContain('ALUMNI_GRADUATION_UNCONFIRMED');
   });
 
-  it('does not use financial, good-standing or disciplinary labels as hidden gates', () => {
-    // Those dimensions are intentionally not accepted by this evaluator.
-    expect(evaluate(validStudent()).eligible).toBe(true);
+  it('keeps candidacy-only debt and disciplinary checks out of ordinary membership eligibility', () => {
+    expect(evaluate(validStudent({ hasOutstandingDebt: true, disciplinaryStatus: 'UNDER_REVIEW' }), 'ACTIVE_MEMBERSHIP').eligible).toBe(true);
   });
 
   it('rejects a member from another organization', () => {
