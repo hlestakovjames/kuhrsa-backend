@@ -137,7 +137,7 @@ The implementation is available on the draft [Events & Activities backend PR #19
 
 - Event notification delivery preserves a unique lifecycle deduplication key. A previously failed delivery can be atomically reclaimed for retry up to three total attempts; concurrent retries cannot both claim the same failed record. Pending records are not resent, and exhausted failures remain persisted for inspection.
 - Event document visibility is separated: the existing generic document-view route exposes INTERNAL documents only; PARTICIPANTS and PUBLIC records have distinct permission identifiers and endpoints.
-- **Document uploads and downloads are intentionally disabled** until an approved malware-scanning and quarantine integration is implemented. R2 metadata checks alone are not file-content security validation. This module must not be treated as production-ready for document handling until the scanning/quarantine release gate is cleared.
+- The private quarantine-and-scan code path is implemented using the ClamAV adapter in `scanner/`; upload registration and download URL issuance fail closed unless the scanner is configured and returns a clean verdict. The scanner has not been deployed or runtime-verified, so document handling is not yet production-enabled.
 - Document registration and certificate issue/revocation now commit their domain writes and audit records in one Prisma transaction. Document deletion commits its database/audit operation before R2 cleanup; a failed storage cleanup is reported as pending and cannot cause a database/audit failure to delete the object.
 - Certificate permission definitions are not role grants. The deployment role matrix must explicitly grant `events.certificates.view`, `events.certificates.issue`, and `events.certificates.revoke` only to the approved event administration roles; document visibility permissions are separately scoped.
 
@@ -155,19 +155,19 @@ The permission catalogue defines capabilities; it does not silently grant them. 
 Map these capability sets to the actual KUHRSA role records through the existing role administration process after confirming the organization's role names. Do not grant certificate permissions globally or to all staff by default. Document visibility follows the same least-privilege principle: INTERNAL, PARTICIPANTS and PUBLIC access are separately permissioned.
 
 - Document listing is scoped by visibility: `GET /events/:id/documents` is INTERNAL-only; `GET /events/:id/member-documents` requires the authenticated member's active registration and returns PARTICIPANTS documents; separately permissioned administrator routes list PARTICIPANTS and PUBLIC records. The public website can list PUBLIC documents through `GET /public/events/:slug/documents`.
-- Participant and public download routes also verify the matching visibility class and participant registration where applicable. They currently fail closed with HTTP 503 while malware scanning/quarantine is unavailable.
+- Participant and public download routes verify the matching visibility class and participant registration where applicable. They also pass through the same fail-closed malware-scanning gate; until the scanner is configured and operational, download URL issuance returns an error.
 
 
 ### Event document malware scanning
 
-Event documents use a private quarantine-and-scan workflow backed by the ClamAV adapter in `scanner/`. Deploy that Docker service on a private container platform, expose it only over HTTPS, and configure the same cryptographically random 32+ character secret in both services:
+Event documents use a private quarantine-and-scan workflow backed by the ClamAV adapter in `scanner/`. The adapter is implemented and included in backend CI, but no scanner hosting platform has been selected or deployed. Do not introduce Render or paid hosting without separate approval. If/when an approved no-cost runtime is available, expose the scanner only over HTTPS and configure the same cryptographically random 32+ character secret in both services:
 
 - `EVENT_DOCUMENT_SCANNER_URL`: scanner HTTPS base URL (the backend appends `/scan`).
 - `EVENT_DOCUMENT_SCANNER_API_KEY`: bearer credential shared with the scanner's `SCANNER_API_KEY`.
 
-The backend issues upload URLs only for private R2 quarantine keys. On registration it verifies the uploaded object's size/type, streams the bytes to ClamAV, and promotes only a clean result to a separate private approved-document key. Infected, unavailable or inconclusive scans are rejected; quarantine cleanup is attempted. Download URL issuance also re-scans the stored object, protecting legacy records and detecting out-of-band object changes. If scanner configuration or service availability is missing, uploads and downloads fail closed.
+The current draft storage adapter issues upload URLs only for private Cloudflare R2 quarantine keys. On registration it verifies the uploaded object's size/type, streams the bytes to ClamAV, and promotes only a clean result to a separate private approved-document key. Infected, unavailable or inconclusive scans are rejected; quarantine cleanup is attempted. Download URL issuance also re-scans the stored object, protecting legacy records and detecting out-of-band object changes. If scanner configuration or service availability is missing, uploads and downloads fail closed. **Storage decision:** Neon Object Storage is the approved target, but this branch has not yet been migrated from R2; do not configure Neon variables against this R2-specific implementation.
 
-See [scanner/README.md](scanner/README.md) for container deployment, health checks and operational safeguards. Scanner configuration and a healthy ClamAV engine are required before enabling document handling in production. Configure a private R2 lifecycle rule to expire only the `quarantine/` prefix after a short retention window (for example, 24 hours); do not apply that rule to approved `documents/` objects.
+See [scanner/README.md](scanner/README.md) for container build, health checks and operational safeguards. Scanner configuration and a healthy ClamAV engine are required before enabling document handling in production. For the current R2-backed draft only, configure a private R2 lifecycle rule to expire only the `quarantine/` prefix after a short retention window (for example, 24 hours); do not apply that rule to approved `documents/` objects. This R2 guidance is transitional and must be replaced when the approved Neon Object Storage adapter is implemented.
 
 ## Centralized Resend sender routing
 
