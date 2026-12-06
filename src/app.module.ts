@@ -22,6 +22,7 @@ import { ElectionCyclesModule } from './elections/election-cycles.module';
 import { ElectionPublicationsModule } from './elections/election-publications.module';
 import { IecEstablishmentModule } from './elections/iec/iec-establishment.module';
 import { ElectionApplicationsModule } from './elections/applications/election-applications.module';
+import { AttendanceModule } from './attendance/attendance.module';
 import { ElectionVoterRollModule } from './elections/voters/election-voter-roll.module';
 
 @Module({
@@ -53,6 +54,7 @@ import { ElectionVoterRollModule } from './elections/voters/election-voter-roll.
     ElectionPublicationsModule,
     IecEstablishmentModule,
     ElectionApplicationsModule,
+    AttendanceModule,
     ElectionVoterRollModule,
   ],
 
