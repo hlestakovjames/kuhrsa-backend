@@ -51,6 +51,20 @@ export class AttachmentsService {
     };
   }
 
+  async listCampaign(campaignId: string, organizationId: string) {
+    const campaign = await this.prisma.communicationCampaign.findFirst({
+      where: { id: campaignId, organizationId },
+      select: { id: true },
+    });
+    if (!campaign) throw new NotFoundException('Campaign not found.');
+    return this.prisma.attachment.findMany({
+      where: { organizationId, contextType: AttachmentContextType.CAMPAIGN, contextId: campaignId,
+        status: { not: AttachmentStatus.DELETED } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, originalName: true, contentType: true, sizeBytes: true, status: true, scanStatus: true, createdAt: true },
+    });
+  }
+
   async completeUpload(id: string, organizationId: string, userId: string) {
     const attachment = await this.prisma.attachment.findFirst({
       where: { id, organizationId, uploadedByUserId: userId, status: AttachmentStatus.PENDING_UPLOAD },
