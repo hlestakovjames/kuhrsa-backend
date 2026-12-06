@@ -352,7 +352,7 @@ describe('MembersService', () => {
     const tx = {
       user: { update: jest.fn().mockResolvedValue(activatedMember.user) },
       member: { update: jest.fn().mockResolvedValue(activatedMember) },
-      memberActivation: { update: jest.fn().mockResolvedValue({}) },
+      memberActivation: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       auditLog: { create: jest.fn().mockResolvedValue({}) },
     };
 
@@ -385,9 +385,13 @@ describe('MembersService', () => {
         data: { activationStatus: MemberActivationStatus.COMPLETED },
       }),
     );
-    expect(tx.memberActivation.update).toHaveBeenCalledWith(
+    expect(tx.memberActivation.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'activation-manual-1' },
+        where: expect.objectContaining({
+          id: 'activation-manual-1',
+          usedAt: null,
+          revokedAt: null,
+        }),
         data: expect.objectContaining({ usedAt: expect.any(Date) }),
       }),
     );
