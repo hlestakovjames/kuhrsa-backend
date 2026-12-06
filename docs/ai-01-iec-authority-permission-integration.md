@@ -49,7 +49,7 @@ No person or account has been assigned by this implementation. Until the authori
 The authenticated user's effective roles are recalculated from the database when the JWT strategy reloads the user. An effective `IEC_COMMISSIONER` role is added only when all of the following hold:
 
 - The authenticated User account is active.
-- The Member record is linked through the authoritative `Member.userId` foreign key to that User.
+- The Member record is linked through the authoritative `Member.userId` foreign key to that User, and the User, Member and Commissioner roster entry belong to the same KUHRSA organization.
 - The Member record is active and its activation status is `COMPLETED` or explicitly `NOT_REQUIRED`.
 - The Commissioner row references that exact Member record.
 - The Commissioner row status is `APPROVED`.
