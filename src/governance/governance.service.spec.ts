@@ -247,14 +247,21 @@ describe('GovernanceService appointed-officer constitutional safeguards', () => 
     expect(prisma.position.update).not.toHaveBeenCalled();
   });
 
-  it('allows Admin to formalise a confirmed operational Legal Representative after GA approves the nominee, without a separate office-establishment resolution', async () => {
+  it.each([
+    { positionCode: 'LEGAL_REPRESENTATIVE_YEAR_1', yearOfStudy: 1 },
+    { positionCode: 'LEGAL_REPRESENTATIVE_YEAR_2', yearOfStudy: 2 },
+    { positionCode: 'LEGAL_REPRESENTATIVE_YEAR_3', yearOfStudy: 3 },
+    { positionCode: 'LEGAL_REPRESENTATIVE_YEAR_4', yearOfStudy: 4 },
+    { positionCode: 'ICT_MANAGER', yearOfStudy: 2 },
+  ])('allows Admin to formalise confirmed operational office $positionCode after GA nominee approval without a separate office-establishment resolution', async ({ positionCode, yearOfStudy }) => {
     const termEnd = new Date(Date.now() + 60 * 60 * 60 * 1000);
     prisma.appointmentNomination.findFirst.mockResolvedValue({
       id: 'nomination-id', status: 'GA_APPROVED', gaResolutionReference: 'GA-MIN-2026-03',
       positionId: 'position-id', memberId: 'member-id', termId: 'term-id',
       startsAt: new Date(), endsAt: termEnd,
-      position: { id: 'position-id', code: 'LEGAL_REPRESENTATIVE_YEAR_1', constitutionalBasis: 'NOT_EXPRESSLY_LISTED', establishmentResolutionReference: null, establishmentResolutionDate: null },
-      member: { category: 'STUDENT', constitutionalCategory: 'ORDINARY', status: 'ACTIVE', goodStandingStatus: 'GOOD_STANDING', financialStatus: 'PAID', disciplinaryStatus: 'CLEAR', yearOfStudy: 1 },
+      competenceEvidenceReference: positionCode === 'ICT_MANAGER' ? 'ICT-COMP-01' : null,
+      position: { id: 'position-id', code: positionCode, constitutionalBasis: 'NOT_EXPRESSLY_LISTED', establishmentResolutionReference: null, establishmentResolutionDate: null },
+      member: { category: 'STUDENT', constitutionalCategory: 'ORDINARY', status: 'ACTIVE', goodStandingStatus: 'GOOD_STANDING', financialStatus: 'PAID', disciplinaryStatus: 'CLEAR', yearOfStudy },
       term: { status: 'ACTIVE', endsAt: termEnd },
     });
     prisma.positionAssignment.create.mockResolvedValue({ id: 'assignment-id', status: 'PENDING' });
