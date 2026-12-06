@@ -62,6 +62,18 @@ export class SupportController {
     return this.support.replyOrganization(id, req.user.id, req.user.organizationId, dto);
   }
 
+  @Post('cases/:id/assign-me')
+  @Permissions('communication.member_communications.manage')
+  assignToMe(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.support.assignOrganizationToSelf(id, req.user.id, req.user.organizationId);
+  }
+
+  @Post('cases/:id/unassign')
+  @Permissions('communication.member_communications.manage')
+  unassign(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.support.unassignOrganization(id, req.user.id, req.user.organizationId);
+  }
+
   @Patch('cases/:id')
   @Permissions('communication.member_communications.manage')
   updateOrganization(@Param('id') id: string, @Body() dto: UpdateSupportCaseDto, @Request() req: AuthenticatedRequest) {

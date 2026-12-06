@@ -13,6 +13,7 @@ describe('SupportService', () => {
   beforeEach(() => {
     prisma = {
       member: { findFirst: jest.fn().mockResolvedValue({ id: memberId }) },
+      user: { findFirst: jest.fn().mockResolvedValue({ id: "staff-user" }) },
       conversation: {
         create: jest.fn().mockResolvedValue({ id: 'conversation-1' }),
         update: jest.fn().mockResolvedValue({}),
@@ -98,6 +99,46 @@ describe('SupportService', () => {
     notifications.createMemberInAppNotification.mockRejectedValue(new Error('Email unavailable'));
     await expect(service.replyOrganization('case-1', 'staff-user', organizationId, { body: 'Response persisted' }))
       .resolves.toEqual(expect.objectContaining({ id: 'message-1' }));
+  });
+
+  it('assigns a support case to the authenticated staff member within the same organization and audits it', async () => {
+    await service.assignOrganizationToSelf('case-1', 'staff-user', organizationId);
+    expect(prisma.user.findFirst).toHaveBeenCalledWith({
+      where: { id: 'staff-user', organizationId },
+      select: { id: true },
+    });
+    expect(prisma.supportCase.update).toHaveBeenCalledWith({
+      where: { id: 'case-1' },
+      data: { assignedToUserId: 'staff-user' },
+    });
+    expect(prisma.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        entityType: 'SupportCase',
+        entityId: 'case-1',
+        newValue: { assignedToUserId: 'staff-user' },
+      }),
+    }));
+  });
+
+  it('rejects assigning a support case to a user outside the organization', async () => {
+    prisma.user.findFirst.mockResolvedValue(null);
+    await expect(service.assignOrganizationToSelf('case-1', 'foreign-user', organizationId))
+      .rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.supportCase.update).not.toHaveBeenCalled();
+  });
+
+  it('unassigns a support case and audits the change', async () => {
+    prisma.supportCase.findFirst.mockResolvedValue({
+      id: 'case-1', organizationId, memberId, conversationId: 'conversation-1',
+      assignedToUserId: 'previous-staff', status: SupportCaseStatus.OPEN,
+      member: { id: memberId, userId }, conversation: { messages: [] },
+    });
+    await service.unassignOrganization('case-1', 'staff-user', organizationId);
+    expect(prisma.supportCase.update).toHaveBeenCalledWith({
+      where: { id: 'case-1' },
+      data: { assignedToUserId: null },
+    });
+    expect(prisma.auditLog.create).toHaveBeenCalled();
   });
 
   it('closes the linked conversation when staff resolve a support case', async () => {
