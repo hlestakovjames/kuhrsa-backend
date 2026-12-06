@@ -229,6 +229,17 @@ describe('UsersService', () => {
             rolePermissions: [],
           },
         },
+        {
+          id: 'custom-ga-iec-assignment',
+          role: {
+            id: 'custom-ga-iec-role',
+            code: 'GA_IEC_APPROVAL_AUTHORITY',
+            isSystemRole: false,
+            rolePermissions: [
+              { permission: { code: 'elections.iec.approval.record' } },
+            ],
+          },
+        },
       ],
       member: { positionAssignments: [] },
     };
