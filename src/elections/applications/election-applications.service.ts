@@ -11,7 +11,7 @@ import {
   PositionSelectionMethod,
 } from '../../../generated/prisma/client';
 import { evaluateMembershipEligibility, EligibilityDecision } from '../../members/membership-eligibility';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../../prisma/prisma.service';
 
 type ReviewStatus =
   | 'UNDER_REVIEW'
