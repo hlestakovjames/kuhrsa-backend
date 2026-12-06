@@ -214,6 +214,139 @@ export class NotificationsService {
     });
   }
 
+  private getOptionalPreferenceKey(
+    type: NotificationType,
+    templateKey?: string | null,
+  ):
+    | 'membershipReminders'
+    | 'eventReminders'
+    | 'financeNotifications'
+    | 'announcements'
+    | 'activityNotifications'
+    | null {
+    // Activation, security, welcome and payment-confirmation messages are
+    // transactional and cannot be disabled through optional preferences.
+    if (
+      type === NotificationType.MEMBER_WELCOME ||
+      type === NotificationType.MIGRATION_WELCOME ||
+      type === NotificationType.ACCOUNT_ACTIVATED ||
+      type === NotificationType.PAYMENT_CONFIRMATION ||
+      type === NotificationType.PASSWORD_RESET
+    ) return null;
+
+    if (templateKey === 'event-lifecycle') return 'eventReminders';
+    if (templateKey === 'activity-notification') return 'activityNotifications';
+    if (templateKey === 'finance-notice') return 'financeNotifications';
+    if (type === NotificationType.MEMBERSHIP_RENEWAL) return 'membershipReminders';
+    if (type === NotificationType.GENERAL_NOTICE) return 'announcements';
+    return null;
+  }
+
+  private async getPreferenceValues(memberId: string) {
+    const preferences = await this.prisma.memberNotificationPreference.findUnique({
+      where: { memberId },
+      select: {
+        portalEnabled: true,
+        emailEnabled: true,
+        membershipReminders: true,
+        eventReminders: true,
+        financeNotifications: true,
+        announcements: true,
+        activityNotifications: true,
+      },
+    });
+
+    // No saved row means the member has never changed preferences. Preserve
+    // the pre-preferences delivery behaviour by enabling all optional paths.
+    return preferences ?? {
+      portalEnabled: true,
+      emailEnabled: true,
+      membershipReminders: true,
+      eventReminders: true,
+      financeNotifications: true,
+      announcements: true,
+      activityNotifications: true,
+    };
+  }
+
+  private async isOptionalNotificationEnabled(
+    memberId: string,
+    channel: NotificationChannel,
+    type: NotificationType,
+    templateKey?: string | null,
+  ) {
+    const category = this.getOptionalPreferenceKey(type, templateKey);
+    if (!category) return true;
+
+    const preferences = await this.getPreferenceValues(memberId);
+    const channelEnabled = channel === NotificationChannel.IN_APP
+      ? preferences.portalEnabled
+      : channel === NotificationChannel.EMAIL
+        ? preferences.emailEnabled
+        : true;
+
+    return channelEnabled && preferences[category];
+  }
+
+  async getMyPreferences(
+    userId: string,
+    organizationId: string,
+    memberId?: string | null,
+  ) {
+    if (!memberId) throw new NotFoundException('Member profile not found.');
+    const member = await this.getMember(memberId, organizationId);
+    if (member.user?.id !== userId) throw new NotFoundException('Member profile not found.');
+
+    return this.prisma.memberNotificationPreference.upsert({
+      where: { memberId },
+      create: { memberId, organizationId },
+      update: {},
+      select: {
+        portalEnabled: true,
+        emailEnabled: true,
+        membershipReminders: true,
+        eventReminders: true,
+        financeNotifications: true,
+        announcements: true,
+        activityNotifications: true,
+      },
+    });
+  }
+
+  async updateMyPreferences(
+    userId: string,
+    organizationId: string,
+    memberId: string | null | undefined,
+    updates: {
+      portalEnabled?: boolean;
+      emailEnabled?: boolean;
+      membershipReminders?: boolean;
+      eventReminders?: boolean;
+      financeNotifications?: boolean;
+      announcements?: boolean;
+      activityNotifications?: boolean;
+    },
+  ) {
+    if (!memberId) throw new NotFoundException('Member profile not found.');
+    const member = await this.getMember(memberId, organizationId);
+    if (member.user?.id !== userId) throw new NotFoundException('Member profile not found.');
+
+    return this.prisma.memberNotificationPreference.upsert({
+      where: { memberId },
+      create: { memberId, organizationId, ...updates },
+      update: updates,
+      select: {
+        portalEnabled: true,
+        emailEnabled: true,
+        membershipReminders: true,
+        eventReminders: true,
+        financeNotifications: true,
+        announcements: true,
+        activityNotifications: true,
+      },
+    });
+  }
+
   async sendNotification(notificationId: string) {
     const notification = await this.prisma.notification.findUnique({
       where: {
@@ -227,6 +360,30 @@ export class NotificationsService {
 
     if (notification.channel !== NotificationChannel.EMAIL) {
       throw new Error('This notification is not an email notification.');
+    }
+
+    if (
+      notification.memberId &&
+      !(await this.isOptionalNotificationEnabled(
+        notification.memberId,
+        NotificationChannel.EMAIL,
+        notification.type,
+        notification.templateKey,
+      ))
+    ) {
+      await this.prisma.notification.update({
+        where: { id: notification.id },
+        data: { status: NotificationStatus.CANCELLED, errorMessage: null },
+      });
+      return {
+        notificationId: notification.id,
+        status: NotificationStatus.CANCELLED,
+        providerMessageId: null,
+        recipient: notification.recipient,
+        errorMessage: null,
+        skipped: true,
+        reason: 'MEMBER_PREFERENCE_DISABLED',
+      };
     }
 
     await this.prisma.notification.update({
@@ -641,24 +798,30 @@ export class NotificationsService {
     const escapedMessage = message.replace(/[&<>"']/g, (character) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     })[character] || character);
+    const category = this.getOptionalPreferenceKey(type, 'member-in-app');
+    const preferences = category ? await this.getPreferenceValues(member.id) : null;
+    const categoryEnabled = category ? preferences![category] : true;
+    const allowPortal = categoryEnabled && (preferences?.portalEnabled ?? true);
+    const allowEmail = categoryEnabled && (preferences?.emailEnabled ?? true);
 
-    // Persist the portal notification first. Email delivery is a separate channel
-    // and must never prevent the in-app notification from being available.
-    const inAppNotification = await this.createNotification({
-      organizationId: member.organizationId,
-      memberId: member.id,
-      userId: member.user?.id,
-      type,
-      channel: NotificationChannel.IN_APP,
-      recipient: member.memberNumber,
-      subject,
-      templateKey: 'member-in-app',
-      metadata: { message },
-      status: NotificationStatus.SENT,
-      sentAt: new Date(),
-    });
+    let inAppNotification: Awaited<ReturnType<typeof this.createNotification>> | null = null;
+    if (allowPortal) {
+      inAppNotification = await this.createNotification({
+        organizationId: member.organizationId,
+        memberId: member.id,
+        userId: member.user?.id,
+        type,
+        channel: NotificationChannel.IN_APP,
+        recipient: member.memberNumber,
+        subject,
+        templateKey: 'member-in-app',
+        metadata: { message },
+        status: NotificationStatus.SENT,
+        sentAt: new Date(),
+      });
+    }
 
-    if (member.email) {
+    if (allowEmail && member.email) {
       try {
         const emailNotification = await this.createNotification({
           organizationId: member.organizationId,
@@ -671,20 +834,20 @@ export class NotificationsService {
           templateKey: 'member-notification-email',
           metadata: {
             text: message,
-            html: `<p>${escapedMessage.replace(/\n/g, '<br/>')}</p>`,
+            html: `<p>${escapedMessage.replace(/\\n/g, '<br/>')}</p>`,
           },
         });
-
-        // sendNotification records provider failures; this catch also protects
-        // the already-persisted portal notification from email-record failures.
         await this.sendNotification(emailNotification.id);
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'Unknown email notification error.';
-        this.logger.error(`Email counterpart for portal notification ${inAppNotification.id} could not be queued: ${errorMessage}`);
+        this.logger.error(`Email counterpart for portal notification ${inAppNotification?.id ?? 'skipped'} could not be queued: ${errorMessage}`);
       }
     }
 
-    return inAppNotification;
+    return inAppNotification ?? {
+      status: 'SKIPPED',
+      reason: 'MEMBER_PREFERENCE_DISABLED',
+    };
   }
 
   async notifyMemberEvent(
@@ -692,15 +855,19 @@ export class NotificationsService {
     subject: string, message: string,
   ) {
     const member = await this.getMember(memberId, organizationId);
+    const preferences = await this.getPreferenceValues(member.id);
+    const allowInApp = preferences.portalEnabled && preferences.eventReminders;
+    const allowEmail = preferences.emailEnabled && preferences.eventReminders;
+    if (!allowInApp && !allowEmail) return { status: 'SKIPPED', reason: 'MEMBER_PREFERENCE_DISABLED' };
     const deduplicationKey = `event:${eventId}:member:${memberId}:${eventVersion}`;
     const inAppDeduplicationKey = `in-app:${deduplicationKey}`;
 
     // Event lifecycle updates appear in the member portal even when the member
     // has no email address or the external email provider is unavailable.
-    const existingInApp = await this.prisma.notification.findUnique({
+    const existingInApp = allowInApp ? await this.prisma.notification.findUnique({
       where: { deduplicationKey: inAppDeduplicationKey },
-    });
-    if (!existingInApp) {
+    }) : null;
+    if (allowInApp && !existingInApp) {
       try {
         await this.createNotification({
           organizationId: member.organizationId,
@@ -721,11 +888,11 @@ export class NotificationsService {
       }
     }
 
-    if (!member.email) {
+    if (!allowEmail || !member.email) {
       return {
         status: 'IN_APP_CREATED',
         emailStatus: 'SKIPPED',
-        reason: 'MEMBER_EMAIL_UNAVAILABLE',
+        reason: allowEmail ? 'MEMBER_EMAIL_UNAVAILABLE' : 'MEMBER_PREFERENCE_DISABLED',
       };
     }
 
