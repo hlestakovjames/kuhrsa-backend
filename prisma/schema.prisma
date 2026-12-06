@@ -292,6 +292,7 @@ model Organization {
   receipts              Receipt[]
   financialPeriods      FinancialPeriod[]
   electionCycles         ElectionCycle[]
+  electionPublications   ElectionPublication[]
 
   @@index([name])
 }
@@ -1136,6 +1137,12 @@ model MemberNotificationPreference {
 }
 
 
+enum ElectionPublicationStatus {
+  DRAFT
+  PUBLISHED
+  WITHDRAWN
+}
+
 enum ElectionCycleStatus {
   DRAFT
   ANNOUNCED
@@ -1174,8 +1181,40 @@ model ElectionCycle {
   updatedAt                       DateTime           @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  publication  ElectionPublication?
 
   @@unique([organizationId, code])
   @@index([organizationId, status])
   @@index([nominationsOpenAt, nominationsCloseAt])
+}
+
+
+model ElectionPublication {
+  id                              String                    @id @default(uuid())
+  organizationId                  String
+  electionCycleId                 String                    @unique
+  status                          ElectionPublicationStatus @default(DRAFT)
+  headline                        String
+  summary                         String                    @db.Text
+  details                         String                    @db.Text
+  timetable                       String                    @db.Text
+  nominationGuidance              String                    @db.Text
+  candidateInformation            String                    @db.Text
+  helpContact                     String                    @db.Text
+  visibleFrom                     DateTime
+  publicationApprovalReference    String?
+  publicationApprovedAt           DateTime?
+  createdBy                       String
+  publishedBy                     String?
+  publishedAt                     DateTime?
+  withdrawnAt                     DateTime?
+  withdrawalReason                String?
+  createdAt                       DateTime                  @default(now())
+  updatedAt                       DateTime                  @updatedAt
+
+  organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  electionCycle ElectionCycle @relation(fields: [electionCycleId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status, visibleFrom])
+  @@index([electionCycleId, status])
 }

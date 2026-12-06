@@ -19,6 +19,7 @@ import { FeedbackModule } from './feedback/feedback.module';
 import { GovernanceModule } from './governance/governance.module';
 import { FinanceModule } from './finance/finance.module';
 import { ElectionCyclesModule } from './elections/election-cycles.module';
+import { ElectionPublicationsModule } from './elections/election-publications.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { ElectionCyclesModule } from './elections/election-cycles.module';
     GovernanceModule,
     FinanceModule,
     ElectionCyclesModule,
+    ElectionPublicationsModule,
   ],
 
   providers: [
