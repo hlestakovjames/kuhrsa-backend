@@ -338,7 +338,6 @@ model Organization {
   voterRollEntries VoterRollEntry[]
   attendanceSessions AttendanceSession[]
   attendanceRecords AttendanceRecord[]
-  voterRollEntries VoterRollEntry[]
 
   @@index([name])
 }
