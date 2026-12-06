@@ -7,6 +7,6 @@ import { IecCommissionerGuard } from './iec-commissioner.guard';
 @Module({
   controllers: [IecEstablishmentController],
   providers: [IecEstablishmentService, GaDecisionAuthorityGuard, IecCommissionerGuard],
-  exports: [IecEstablishmentService],
+  exports: [IecEstablishmentService, IecCommissionerGuard],
 })
 export class IecEstablishmentModule {}
