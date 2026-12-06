@@ -1017,6 +1017,7 @@ export class MembersService {
             tokenHash,
             expiresAt,
             usedAt: null,
+            revokedAt: null,
           },
         });
 
@@ -1215,6 +1216,122 @@ export class MembersService {
     };
   }
 
+  async revokeActivation(
+    id: string,
+    organizationId: string,
+    actorUserId: string,
+  ) {
+    const member = await this.prisma.member.findFirst({
+      where: { id, organizationId },
+      include: { user: true },
+    });
+
+    if (!member) {
+      throw new NotFoundException('Member not found.');
+    }
+
+    const activationEligibleSource =
+      member.source === MemberSource.MANUAL_ENTRY ||
+      member.source === MemberSource.MIGRATION_IMPORT ||
+      member.source === MemberSource.MIGRATION_MANUAL;
+
+    if (!activationEligibleSource) {
+      throw new ConflictException({
+        code: 'INVALID_MEMBER_SOURCE',
+        message: 'Activation revocation is only available for members that require administrator-issued activation.',
+      });
+    }
+
+    if (!member.user) {
+      throw new ConflictException({
+        code: 'MEMBER_ACCOUNT_NOT_LINKED',
+        message: 'This member does not have a linked user account.',
+      });
+    }
+
+    if (
+      member.activationStatus === MemberActivationStatus.COMPLETED ||
+      member.user.status === UserStatus.ACTIVE
+    ) {
+      throw new ConflictException({
+        code: 'ALREADY_ACTIVE',
+        message: 'This member account is already active. Its activation cannot be revoked.',
+      });
+    }
+
+    const now = new Date();
+    const activation = await this.prisma.memberActivation.findUnique({
+      where: { memberId: member.id },
+    });
+
+    if (
+      !activation ||
+      activation.usedAt ||
+      activation.revokedAt ||
+      activation.expiresAt <= now
+    ) {
+      throw new ConflictException({
+        code: 'NO_ACTIVE_ACTIVATION',
+        message: 'There is no active, unused activation link to revoke.',
+      });
+    }
+
+    await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const revoked = await tx.memberActivation.updateMany({
+        where: {
+          id: activation.id,
+          usedAt: null,
+          revokedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { revokedAt: now },
+      });
+
+      if (revoked.count !== 1) {
+        throw new ConflictException({
+          code: 'ACTIVATION_NO_LONGER_VALID',
+          message: 'The activation link has already been used, expired, or revoked.',
+        });
+      }
+
+      await tx.member.update({
+        where: { id: member.id },
+        data: { activationStatus: MemberActivationStatus.EXPIRED },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId,
+          action: 'UPDATE',
+          entityType: 'MemberActivation',
+          entityId: member.id,
+          oldValue: {
+            memberNumber: member.memberNumber,
+            activationStatus: member.activationStatus,
+            activationExpiresAt: activation.expiresAt,
+          },
+          newValue: {
+            memberNumber: member.memberNumber,
+            activationStatus: MemberActivationStatus.EXPIRED,
+            activationRevokedAt: now,
+          },
+        },
+      });
+    });
+
+    return {
+      message: 'The member activation link has been revoked.',
+      activationRevoked: true,
+      revokedAt: now,
+      member: {
+        id: member.id,
+        memberNumber: member.memberNumber,
+        activationStatus: MemberActivationStatus.EXPIRED,
+      },
+    };
+  }
+
   async resendActivation(
     id: string,
     organizationId: string,
@@ -1287,6 +1404,7 @@ export class MembersService {
             tokenHash,
             expiresAt,
             usedAt: null,
+            revokedAt: null,
           },
         });
 
@@ -1424,6 +1542,7 @@ export class MembersService {
     const activations = await this.prisma.memberActivation.findMany({
       where: {
         usedAt: null,
+        revokedAt: null,
         expiresAt: {
           gt: now,
         },
@@ -1569,6 +1688,7 @@ export class MembersService {
     const activations = await this.prisma.memberActivation.findMany({
       where: {
         usedAt: null,
+        revokedAt: null,
         expiresAt: {
           gt: now,
         },
@@ -1677,14 +1797,24 @@ export class MembersService {
           },
         });
 
-        await tx.memberActivation.update({
+        const consumedActivation = await tx.memberActivation.updateMany({
           where: {
             id: matchedActivation.id,
+            usedAt: null,
+            revokedAt: null,
+            expiresAt: { gt: now },
           },
           data: {
-            usedAt: new Date(),
+            usedAt: now,
           },
         });
+
+        if (consumedActivation.count !== 1) {
+          throw new ConflictException({
+            code: 'ACTIVATION_NO_LONGER_VALID',
+            message: 'This activation link has already been used, expired, or revoked.',
+          });
+        }
 
         await tx.auditLog.create({
           data: {
