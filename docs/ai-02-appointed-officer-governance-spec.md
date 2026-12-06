@@ -33,6 +33,8 @@ Chairperson and Vice Chairperson remain a joint electoral ticket. Vice Chairpers
 4. Legal Representative — Year 4
 5. ICT Manager
 
+All five are **Project Owner-confirmed operational positions**. Their constitutional classification is `NOT_EXPRESSLY_LISTED` where they are not individually named in the Constitution, while `operationallyEnabled` remains true. This is not an unconfirmed-office state and does not create a separate GA office-establishment gate. The GA still approves each nominee individually.
+
 Any constitutional office not currently enabled in the operational catalogue must remain represented in governance reference data with its constitutional identity and a separate non-operational system status. Historical position entries and assignments must be preserved. Operational status must never be presented as constitutional abolition or reclassification.
 
 ## 3. Appointment eligibility approved by the Project Owner
