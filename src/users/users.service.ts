@@ -823,6 +823,13 @@ export class UsersService {
       .filter((userRole: any) => {
         const role = userRole.role;
 
+        // IEC_COMMISSIONER is synthetic: its authority must always be derived
+        // from the approved roster and Member.userId link below. Even a
+        // persisted row pointing at a seeded role must never grant it.
+        if (role?.code === 'IEC_COMMISSIONER') {
+          return false;
+        }
+
         // A reserved code is trusted only when it belongs to a genuine
         // seeded system role. Never let a malformed custom role inherit the
         // built-in role's identity or bypass custom-role permission filtering.
