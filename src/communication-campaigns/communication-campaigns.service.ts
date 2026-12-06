@@ -217,8 +217,7 @@ export class CommunicationCampaignsService {
     const safeLimit = Number.isFinite(limit) ? Math.min(100, Math.max(1, Math.floor(limit))) : 25;
     const channels = this.channelsFromAudience(campaign.audience);
     const where = this.audienceWhere(organizationId, categories);
-    const [allEligible, allRecords] = await Promise.all([
-      this.prisma.member.findMany({
+    const allRecords = await this.prisma.member.findMany({
         where,
         orderBy: [{ memberNumber: 'asc' }],
         select: {
@@ -226,8 +225,7 @@ export class CommunicationCampaignsService {
           notificationPreference: { select: { portalEnabled: true, emailEnabled: true, announcements: true } },
           user: { select: { firstName: true, lastName: true } },
         },
-      }),
-    ]);
+      });
     const eligibleRecords = allRecords.filter((member) => {
       const pref = member.notificationPreference;
       const inAppEligible = channels.includes('IN_APP') && !!member.user &&
