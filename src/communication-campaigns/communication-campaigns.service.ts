@@ -266,7 +266,7 @@ export class CommunicationCampaignsService {
 
   async updateCampaign(id: string, organizationId: string, userId: string, dto: UpdateCommunicationCampaignDto) {
     const current = await this.getCampaign(id, organizationId);
-    if (![CommunicationCampaignStatus.DRAFT, CommunicationCampaignStatus.REJECTED].includes(current.status)) {
+    if (current.status !== CommunicationCampaignStatus.DRAFT && current.status !== CommunicationCampaignStatus.REJECTED) {
       throw new BadRequestException('Only draft or rejected campaigns can be edited.');
     }
     const categories = dto.categories ?? this.categoriesFromAudience(current.audience);
