@@ -84,6 +84,7 @@ describe('FeedbackService', () => {
     expect(notifications.createMemberInAppNotification).toHaveBeenCalledWith(
       memberId, organizationId, NotificationType.GENERAL_NOTICE,
       'Feedback update: FDB-2026-ABCD', 'Thank you. We will review this suggestion.',
+      'activityNotifications',
     );
     expect(prisma.auditLog.create).toHaveBeenCalled();
   });

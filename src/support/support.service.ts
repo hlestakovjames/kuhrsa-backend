@@ -223,6 +223,7 @@ export class SupportService {
           NotificationType.GENERAL_NOTICE,
           `Support update: ${supportCase.reference}`,
           body,
+          'activityNotifications',
         );
       } catch {
         // The support reply remains persisted if notification creation is unavailable.

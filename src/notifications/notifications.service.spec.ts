@@ -13,11 +13,16 @@ describe('NotificationsService member access', () => {
 
   let service: NotificationsService;
   let prisma: {
+    memberNotificationPreference: {
+      findUnique: jest.Mock;
+      upsert: jest.Mock;
+    };
     notification: {
       findUnique: jest.Mock;
       findMany: jest.Mock;
       count: jest.Mock;
       updateMany: jest.Mock;
+      update: jest.Mock;
       findFirst: jest.Mock;
       create: jest.Mock;
     };
@@ -28,11 +33,16 @@ describe('NotificationsService member access', () => {
 
   beforeEach(() => {
     prisma = {
+      memberNotificationPreference: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        upsert: jest.fn().mockImplementation(async ({ create, update }) => ({ ...create, ...update })),
+      },
       notification: {
         findUnique: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        update: jest.fn().mockResolvedValue({}),
         findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockImplementation(async ({ data }) => ({ id: 'notification-1', ...data })),
       },
@@ -504,6 +514,108 @@ describe('NotificationsService member access', () => {
       }),
     });
     expect(send).toHaveBeenCalledWith('notification-1');
+  });
+
+
+  it('cancels an optional email already queued before a member opts out', async () => {
+    prisma.notification.findUnique.mockResolvedValue({
+      id: 'queued-email',
+      memberId,
+      type: NotificationType.GENERAL_NOTICE,
+      channel: NotificationChannel.EMAIL,
+      templateKey: 'member-in-app',
+      recipient: 'member@example.com',
+    });
+    prisma.memberNotificationPreference.findUnique.mockResolvedValue({
+      portalEnabled: true,
+      emailEnabled: false,
+      membershipReminders: true,
+      eventReminders: true,
+      financeNotifications: true,
+      announcements: true,
+      activityNotifications: true,
+    });
+
+    await expect(service.sendNotification('queued-email')).resolves.toEqual(
+      expect.objectContaining({
+        status: NotificationStatus.CANCELLED,
+        skipped: true,
+        reason: 'MEMBER_PREFERENCE_DISABLED',
+      }),
+    );
+
+    expect(prisma.notification.update).toHaveBeenCalledWith({
+      where: { id: 'queued-email' },
+      data: { status: NotificationStatus.CANCELLED, errorMessage: null },
+    });
+  });
+
+
+  it('suppresses optional announcements when both member channels are disabled', async () => {
+    prisma.memberNotificationPreference.findUnique.mockResolvedValue({
+      portalEnabled: false, emailEnabled: false, membershipReminders: true,
+      eventReminders: true, financeNotifications: true, announcements: false,
+      activityNotifications: true,
+    });
+    await expect(service.createMemberInAppNotification(
+      memberId, organizationId, NotificationType.GENERAL_NOTICE, 'Optional announcement',
+    )).resolves.toEqual({ status: 'SKIPPED', reason: 'MEMBER_PREFERENCE_DISABLED' });
+    expect(prisma.notification.create).not.toHaveBeenCalled();
+  });
+
+  it('keeps payment confirmations mandatory when every optional preference is disabled', async () => {
+    prisma.memberNotificationPreference.findUnique.mockResolvedValue({
+      portalEnabled: false, emailEnabled: false, membershipReminders: false,
+      eventReminders: false, financeNotifications: false, announcements: false,
+      activityNotifications: false,
+    });
+    await service.notifyMemberPaymentConfirmed(memberId, organizationId, '250', 'KES');
+    expect(prisma.notification.create).toHaveBeenCalledTimes(2);
+    expect(prisma.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ type: NotificationType.PAYMENT_CONFIRMATION, channel: NotificationChannel.IN_APP }),
+    });
+    expect(prisma.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ type: NotificationType.PAYMENT_CONFIRMATION, channel: NotificationChannel.EMAIL }),
+    });
+  });
+
+  it('creates enabled defaults only for the authenticated member profile', async () => {
+    prisma.memberNotificationPreference.upsert.mockResolvedValue({
+      portalEnabled: true, emailEnabled: true, membershipReminders: true,
+      eventReminders: true, financeNotifications: true, announcements: true,
+      activityNotifications: true,
+    });
+    await service.getMyPreferences(userId, organizationId, memberId);
+    expect(prisma.memberNotificationPreference.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { memberId }, create: { memberId, organizationId } }),
+    );
+    await expect(service.getMyPreferences('other-user', organizationId, memberId))
+      .rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('suppresses event lifecycle notifications when event reminders are disabled', async () => {
+    prisma.memberNotificationPreference.findUnique.mockResolvedValue({
+      portalEnabled: false, emailEnabled: false, membershipReminders: true,
+      eventReminders: false, financeNotifications: true, announcements: true,
+      activityNotifications: true,
+    });
+    await expect(service.notifyMemberEvent(
+      memberId, organizationId, 'event-1', 'version-1', 'Event update', 'Details',
+    )).resolves.toEqual({ status: 'SKIPPED', reason: 'MEMBER_PREFERENCE_DISABLED' });
+    expect(prisma.notification.create).not.toHaveBeenCalled();
+  });
+
+  it('enforces explicit activity preferences on both delivery channels', async () => {
+    prisma.memberNotificationPreference.findUnique.mockResolvedValue({
+      portalEnabled: true, emailEnabled: true, membershipReminders: true,
+      eventReminders: true, financeNotifications: true, announcements: true,
+      activityNotifications: false,
+    });
+    await expect(service.createMemberInAppNotification(
+      memberId, organizationId, NotificationType.GENERAL_NOTICE, 'Activity update',
+      'An activity changed.', 'activityNotifications',
+    )).resolves.toEqual({ status: 'SKIPPED', reason: 'MEMBER_PREFERENCE_DISABLED' });
+    expect(prisma.notification.create).not.toHaveBeenCalled();
   });
 
 });
