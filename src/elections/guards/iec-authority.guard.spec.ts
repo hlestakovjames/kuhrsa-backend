@@ -58,7 +58,7 @@ describe('IecAuthorityGuard', () => {
           isSystemOwner: true,
           userRoles: [
             { role: { code: 'SUPER_ADMINISTRATOR' } },
-            { role: { code: 'GENERAL_ASSEMBLY_DECISION_AUTHORITY' } },
+            { role: { code: 'GA_IEC_APPROVAL_AUTHORITY' } },
           ],
         }),
       ),
