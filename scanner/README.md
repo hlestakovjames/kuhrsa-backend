@@ -11,14 +11,14 @@ Maximum file size is 20 MiB. The scanner API key must be at least 32 characters.
 
 ## Deploy
 
-Build this directory as a Docker image and deploy it to a container platform that supports long-running containers and outbound access to ClamAV signature mirrors. Set a cryptographically random `SCANNER_API_KEY` (32+ characters). Expose port 8080 over HTTPS. Ensure the platform permits enough memory and CPU for ClamAV and configure an appropriate health-check grace period for initial signature download.
+Build this directory as a Docker image. A production runtime must support long-running containers and outbound access to ClamAV signature mirrors. **No approved no-cost always-on runtime has been selected yet.** Do not deploy to Render, another paid container host or a paid scanning API without separate explicit Project Owner approval. Set a cryptographically random `SCANNER_API_KEY` (32+ characters), expose port 8080 over HTTPS, and ensure the runtime permits enough memory and CPU for ClamAV and an appropriate health-check grace period for initial signature download.
 
 Configure the KUHRSA backend with:
 
 - `EVENT_DOCUMENT_SCANNER_URL=https://<private-scanner-host>`
 - `EVENT_DOCUMENT_SCANNER_API_KEY=<same-secret>`
 
-The backend uploads first to a private R2 `quarantine/` key. It retrieves the object, sends the bytes to this service, and only after a clean verdict copies the bytes to a separate private `documents/` key and creates the database record. Infected, unavailable, or inconclusive scans are never published; quarantine objects are deleted where possible. Downloads remain gated when scanner configuration is absent.
+The current draft backend adapter uploads first to a private Cloudflare R2 `quarantine/` key. It retrieves the object, sends the bytes to this service, and only after a clean verdict copies the bytes to a separate private `documents/` key and creates the database record. **Neon Object Storage is the approved target provider, but this adapter has not yet been migrated from R2.** Infected, unavailable, or inconclusive scans are never published; quarantine objects are deleted where possible. Downloads remain gated when scanner configuration is absent.
 
 ## Operational safeguards
 
@@ -29,6 +29,6 @@ The backend uploads first to a private R2 `quarantine/` key. It retrieves the ob
 - This service scans file contents but does not sanitize macros, repair files, or guarantee detection of every novel threat. Continue enforcing file-type and size allowlists and access controls.
 
 
-## R2 quarantine retention
+## Transitional R2 quarantine retention
 
-Configure an R2 lifecycle rule to expire objects under the `quarantine/` prefix after a short retention window (for example, 24 hours). This is a backstop for interrupted requests or failed cleanup; it is not a substitute for scanning. Keep the approved `documents/` prefix outside that expiration rule. The bucket must remain private.
+This guidance applies only to the current R2-backed draft. Configure an R2 lifecycle rule to expire objects under the `quarantine/` prefix after a short retention window (for example, 24 hours). This is a backstop for interrupted requests or failed cleanup; it is not a substitute for scanning. Keep the approved `documents/` prefix outside that expiration rule. The bucket must remain private. Replace this section when the approved Neon Object Storage adapter is implemented and tested.
