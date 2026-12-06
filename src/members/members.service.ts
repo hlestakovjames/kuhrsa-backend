@@ -1242,9 +1242,16 @@ export class MembersService {
       });
     }
 
+    if (!member.user) {
+      throw new ConflictException({
+        code: 'MEMBER_ACCOUNT_NOT_LINKED',
+        message: 'This member does not have a linked user account.',
+      });
+    }
+
     if (
       member.activationStatus === MemberActivationStatus.COMPLETED ||
-      member.user?.status === UserStatus.ACTIVE
+      member.user.status === UserStatus.ACTIVE
     ) {
       throw new ConflictException({
         code: 'ALREADY_ACTIVE',
@@ -1790,14 +1797,24 @@ export class MembersService {
           },
         });
 
-        await tx.memberActivation.update({
+        const consumedActivation = await tx.memberActivation.updateMany({
           where: {
             id: matchedActivation.id,
+            usedAt: null,
+            revokedAt: null,
+            expiresAt: { gt: now },
           },
           data: {
-            usedAt: new Date(),
+            usedAt: now,
           },
         });
+
+        if (consumedActivation.count !== 1) {
+          throw new ConflictException({
+            code: 'ACTIVATION_NO_LONGER_VALID',
+            message: 'This activation link has already been used, expired, or revoked.',
+          });
+        }
 
         await tx.auditLog.create({
           data: {
