@@ -89,14 +89,15 @@ export class CampaignDispatchService {
       },
       select: { id: true, originalName: true, status: true },
     });
-    if (campaignAttachments.length) {
-      const unavailable = campaignAttachments.filter((attachment) => attachment.status !== 'AVAILABLE');
-      if (unavailable.length) {
-        throw new BadRequestException('This campaign has attachments that are still quarantined or rejected. Complete malware scanning or remove those files before dispatch.');
-      }
-      throw new BadRequestException('Campaign attachment delivery is not enabled yet. The campaign has been kept approved and no messages were sent. Remove attachments to dispatch without files.');
+    const unavailableAttachments = campaignAttachments.filter((attachment) => attachment.status !== 'AVAILABLE');
+    if (unavailableAttachments.length) {
+      throw new BadRequestException('This campaign has attachments that are still quarantined or rejected. Complete malware scanning or remove those files before dispatch.');
+    }
+    if (campaignAttachments.length > 5 || campaignAttachments.reduce((total, file) => total + file.sizeBytes, 0) > 20 * 1024 * 1024) {
+      throw new BadRequestException('Campaign attachments exceed the delivery limits (5 files / 20 MB total).');
     }
 
+    const attachmentReferences = campaignAttachments.map((file) => ({ id: file.id, fileName: file.originalName }));
     const selectedChannels = this.channels(campaign.audience);
     const members = await this.prisma.member.findMany({
       where: this.audienceWhere(organizationId, this.categories(campaign.audience)),
@@ -134,6 +135,7 @@ export class CampaignDispatchService {
         metadata: {
           title: campaign.title, campaignId: campaign.id, campaignTitle: campaign.title,
           text: body, html: `<p>${escapedBody.replace(/\\n/g, '<br/>')}</p>`,
+          attachments: attachmentReferences,
         } as Prisma.InputJsonValue,
       });
       if (emailEligible) rows.push({
@@ -146,6 +148,7 @@ export class CampaignDispatchService {
         metadata: {
           campaignId: campaign.id, campaignTitle: campaign.title,
           text: body, html: `<p>${escapedBody.replace(/\\n/g, '<br/>')}</p>`,
+          attachments: attachmentReferences,
         } as Prisma.InputJsonValue,
       });
     }
