@@ -53,32 +53,45 @@ export class NotificationsService {
     return process.env.FRONTEND_URL?.trim() || 'http://localhost:3000';
   }
 
-  private getEmailFrom(type: NotificationType): string {
-    const senderByType: Record<NotificationType, string> = {
-      [NotificationType.MIGRATION_WELCOME]:
-        process.env.EMAIL_FROM_GENERAL?.trim() ||
-        'KUHRSA Automated Services <kuhrsa.no-reply@nexushubgroup.co.ke>',
-      [NotificationType.MEMBER_WELCOME]:
-        process.env.EMAIL_FROM_GENERAL?.trim() ||
-        'KUHRSA Automated Services <kuhrsa.no-reply@nexushubgroup.co.ke>',
-      [NotificationType.ACCOUNT_ACTIVATED]:
-        process.env.EMAIL_FROM_NOTIFICATIONS?.trim() ||
-        'KUHRSA Notifications <kuhrsa.notifications@nexushubgroup.co.ke>',
-      [NotificationType.MEMBERSHIP_RENEWAL]:
-        process.env.EMAIL_FROM_NOTIFICATIONS?.trim() ||
-        'KUHRSA Notifications <kuhrsa.notifications@nexushubgroup.co.ke>',
-      [NotificationType.PAYMENT_CONFIRMATION]:
-        process.env.EMAIL_FROM_NOTIFICATIONS?.trim() ||
-        'KUHRSA Notifications <kuhrsa.notifications@nexushubgroup.co.ke>',
-      [NotificationType.PASSWORD_RESET]:
-        process.env.EMAIL_FROM_SECURITY?.trim() ||
-        'KUHRSA Security <kuhrsa.security@nexushubgroup.co.ke>',
-      [NotificationType.GENERAL_NOTICE]:
-        process.env.EMAIL_FROM_NOTIFICATIONS?.trim() ||
-        'KUHRSA Notifications <kuhrsa.notifications@nexushubgroup.co.ke>',
+  private getEmailSenderCategory(
+    type: NotificationType,
+  ): 'GENERAL' | 'NOTIFICATIONS' | 'SECURITY' {
+    const categoryByType: Record<
+      NotificationType,
+      'GENERAL' | 'NOTIFICATIONS' | 'SECURITY'
+    > = {
+      [NotificationType.MIGRATION_WELCOME]: 'GENERAL',
+      [NotificationType.MEMBER_WELCOME]: 'GENERAL',
+      [NotificationType.ACCOUNT_ACTIVATED]: 'NOTIFICATIONS',
+      [NotificationType.MEMBERSHIP_RENEWAL]: 'NOTIFICATIONS',
+      [NotificationType.PAYMENT_CONFIRMATION]: 'NOTIFICATIONS',
+      [NotificationType.PASSWORD_RESET]: 'SECURITY',
+      [NotificationType.GENERAL_NOTICE]: 'GENERAL',
     };
 
-    return senderByType[type];
+    const category = categoryByType[type];
+
+    if (!category) {
+      throw new Error(
+        `No approved email sender category is mapped for notification type: ${String(type)}.`,
+      );
+    }
+
+    return category;
+  }
+
+  private getEmailFrom(type: NotificationType): string {
+    const category = this.getEmailSenderCategory(type);
+    const environmentKey = `EMAIL_FROM_${category}`;
+    const sender = process.env[environmentKey]?.trim();
+
+    if (!sender) {
+      throw new Error(
+        `Required email sender configuration ${environmentKey} is missing.`,
+      );
+    }
+
+    return sender;
   }
 
   private async getMember(
