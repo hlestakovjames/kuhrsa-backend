@@ -1,4 +1,4 @@
-CREATE TYPE "ElectoralCommissionStatus" AS ENUM ('SETUP', 'AWAITING_GA_APPROVAL', 'ACTIVE');
+CREATE TYPE "ElectoralCommissionStatus" AS ENUM ('SETUP', 'AWAITING_GA_APPROVAL', 'ACTIVE', 'CLOSURE_PENDING', 'CLOSED');
 CREATE TYPE "ElectoralCommissionerStatus" AS ENUM ('PROPOSED', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'REMOVED');
 
 CREATE TABLE "ElectoralCommission" (
