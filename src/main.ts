@@ -18,12 +18,14 @@ async function bootstrap() {
   const isProduction = process.env.NODE_ENV === 'production';
 
   const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
+  const electionPortalUrl = process.env.ELECTION_PORTAL_URL;
 
   const allowedOrigins = isProduction
     ? [
         frontendUrl,
         'https://kuhrsa.vercel.app',
         'https://kuhrsa-portal.vercel.app',
+        electionPortalUrl ?? 'https://kuhrsa-election-portal.vercel.app',
       ]
     : [
         'http://localhost:3000',
