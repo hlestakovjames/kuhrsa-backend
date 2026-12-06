@@ -64,8 +64,9 @@ export class NotificationsService {
     this.resend = apiKey ? new Resend(apiKey) : null;
   }
 
-  private getApplicationUrl(): string {
-    return process.env.FRONTEND_URL?.trim() || 'http://localhost:3000';
+  private getPortalUrl(): string {
+    const portalUrl = process.env.PORTAL_URL?.trim() || 'http://localhost:3000';
+    return portalUrl.replace(/\/+$/, '');
   }
 
   private getEmailSenderCategory(
@@ -634,7 +635,7 @@ export class NotificationsService {
     const firstName = member.user?.firstName?.trim() || 'Member';
     const lastName = member.user?.lastName?.trim() || '';
 
-    const activationUrl = `${this.getApplicationUrl()}/login?mode=activate`;
+    const activationUrl = `${this.getPortalUrl()}/login?mode=activate`;
 
     const identifier =
       member.registrationNumber ||
@@ -688,7 +689,7 @@ export class NotificationsService {
 
     const lastName = member.user?.lastName?.trim() || '';
 
-    const activationUrl = `${this.getApplicationUrl()}/login?mode=activate`;
+    const activationUrl = `${this.getPortalUrl()}/login?mode=activate`;
 
     const identifier =
       member.registrationNumber ||
@@ -766,7 +767,7 @@ export class NotificationsService {
       throw new Error('Member does not have a phone number.');
     }
 
-    const activationUrl = `${this.getApplicationUrl()}/login?mode=activate`;
+    const activationUrl = `${this.getPortalUrl()}/login?mode=activate`;
 
     const smsText =
       `KUHRSA: Membership migrated. ` +
