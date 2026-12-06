@@ -74,7 +74,7 @@ The Elections service continues to verify the actor against the specific Commiss
 
 Protected election authority permissions are filtered from both custom roles and position-derived roles in effective-role resolution. The permission-management service also rejects assignment of protected IEC and decision permissions to ordinary custom roles.
 
-The synthetic `IEC_COMMISSIONER` role code is reserved and cannot be manually assigned. Both `GENERAL_ASSEMBLY_DECISION_AUTHORITY` and `GA_IEC_APPROVAL_AUTHORITY` are reserved and cannot be created as custom roles.
+The synthetic `IEC_COMMISSIONER` role code is reserved and cannot be manually assigned. Both `GENERAL_ASSEMBLY_DECISION_AUTHORITY` and `GA_IEC_APPROVAL_AUTHORITY` are reserved and cannot be created as custom roles or inherited through position assignments.
 
 Technical setup remains available to Administrator and Super Administrator through the dedicated setup permission; setup does not grant approval or operational Commissioner permissions.
 
