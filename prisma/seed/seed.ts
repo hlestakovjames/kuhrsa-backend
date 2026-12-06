@@ -696,6 +696,25 @@ async function main() {
     });
   }
 
+  const restrictedAdministratorPermissions = [
+    'elections.iec.approval.record',
+    'elections.iec.commissioner',
+    'elections.iec.close',
+    'elections.candidates.review',
+    'elections.candidates.approve',
+    'elections.eligibility.manage',
+    'elections.voters.manage',
+    'elections.voters.roll.freeze',
+    'elections.voting.manage',
+    'elections.results.finalize',
+  ];
+  await prisma.rolePermission.deleteMany({
+    where: {
+      roleId: administrator.id,
+      permission: { code: { in: restrictedAdministratorPermissions } },
+    },
+  });
+
   console.log(
     `Administrator permissions assigned: ${administratorPermissions.length}`,
   );
