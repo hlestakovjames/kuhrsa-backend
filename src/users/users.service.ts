@@ -67,7 +67,7 @@ export class UsersService {
             commissionerNominations: {
               where: {
                 status: 'APPROVED',
-                commission: { status: { in: ['ACTIVE', 'CLOSURE_PENDING'] } },
+                commission: { is: { status: { in: ['ACTIVE', 'CLOSURE_PENDING'] } } },
               },
               select: {
                 id: true,
@@ -157,7 +157,7 @@ export class UsersService {
             commissionerNominations: {
               where: {
                 status: 'APPROVED',
-                commission: { status: { in: ['ACTIVE', 'CLOSURE_PENDING'] } },
+                commission: { is: { status: { in: ['ACTIVE', 'CLOSURE_PENDING'] } } },
               },
               select: {
                 id: true,
@@ -245,7 +245,7 @@ export class UsersService {
             commissionerNominations: {
               where: {
                 status: 'APPROVED',
-                commission: { status: { in: ['ACTIVE', 'CLOSURE_PENDING'] } },
+                commission: { is: { status: { in: ['ACTIVE', 'CLOSURE_PENDING'] } } },
               },
               select: {
                 id: true,
