@@ -7,7 +7,7 @@ Status: implementation branch; review required. No migration is applied to a liv
 - AI-01 owns shared authentication, permission assignment conventions and platform identity/role foundations.
 - The General Assembly remains the constitutional authority to approve the seven proposed Commissioners.
 - The seven Commissioners elect their own internal Chairperson, Vice Chairperson and Secretary.
-- Super Administrator/System Owner access is not IEC decision authority.
+- Ordinary Super Administrator and Administrator roles do not confer IEC decision authority. The System Owner is a distinct protected platform authority and retains the existing owner-level guard and permission bypass; the System Owner must not be classified as an ordinary Administrator or Super Administrator. This exception does not create an approved Commissioner appointment or bypass service-level Commissioner/member-link checks.
 
 ## Time handling
 - Election invitation, approval and nomination-window date inputs without an explicit offset are interpreted in the institutional `Africa/Nairobi` timezone (UTC+03:00), then stored as UTC instants by the database.
@@ -25,7 +25,7 @@ Status: implementation branch; review required. No migration is applied to a liv
 2. Setup actor records the Executive Board invitation reference/date.
 3. Exactly seven proposed Commissioner names are recorded. Optional KUHRSA member numbers are resolved within the same organization.
 4. Setup actor submits the workspace for GA approval. IEC status becomes AWAITING_GA_APPROVAL.
-5. A different, explicitly authorized GA actor records resolution reference/date. Super Administrator and System Owner acting only in those capacities are rejected. IEC status becomes ACTIVE and the seven nominations become APPROVED.
+5. A different actor records the GA resolution reference/date. Ordinary Super Administrator and Administrator privileges do not confer GA/IEC authority. The distinct System Owner retains the protected owner-level exception in the platform guards; this is not an ordinary administrator grant and does not make the System Owner a Commissioner. The creator-separation check and recorded-resolution evidence checks still apply. IEC status becomes ACTIVE and the seven nominations become APPROVED.
 6. Approved Commissioners elect their own internal officers. The acting user must be linked to one of the approved Commissioner member records; each office requires a Commission meeting/resolution reference; one Commissioner cannot hold multiple internal offices.
 7. An approved Commissioner may open nominations only after all three internal offices are recorded, with University election-period approval evidence and a valid nomination window.
 
@@ -48,7 +48,7 @@ Status: implementation branch; review required. No migration is applied to a liv
 - `GET /elections/commissions/:id` — requires `elections.elections.view`.
 - `POST /elections/commissions/:id/commissioners` — requires `elections.iec.setup`; exactly seven entries.
 - `POST /elections/commissions/:id/submit-for-ga-approval` — requires `elections.iec.setup`.
-- `POST /elections/commissions/:id/ga-approval` — requires `elections.iec.approval.record`; separate actor; no Super Administrator/System Owner bypass.
+- `POST /elections/commissions/:id/ga-approval` — requires `elections.iec.approval.record` for ordinary users and a separate actor from the IEC setup creator. Ordinary Super Administrator/Administrator roles cannot use their platform role as decision authority. The protected System Owner retains the distinct owner-level guard/permission exception; this does not confer Commissioner status.
 - `POST /elections/commissions/:id/internal-leadership` — requires `elections.iec.commissioner`; approved Commissioner only.
 - `POST /elections/cycles/:id/open-nominations` — requires `elections.iec.commissioner`; approved Commissioner, University approval evidence and ordered nomination/campaign/voting windows required.
 - `GET /elections/cycles/:id/applications` — requires `elections.candidates.view`; active IEC required.
