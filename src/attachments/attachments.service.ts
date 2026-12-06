@@ -34,13 +34,14 @@ export class AttachmentsService {
     const id = randomUUID();
     const safeName = dto.fileName.normalize('NFKC').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) || 'attachment';
     const objectKey = `organizations/${organizationId}/attachments/${id}/${safeName}`;
+    const uploadUrl = this.storage.sign('PUT', objectKey, 300);
     const attachment = await this.prisma.attachment.create({
       data: { id, organizationId, uploadedByUserId: userId, contextType: dto.contextType, contextId: dto.contextId ?? null,
         objectKey, originalName: dto.fileName, contentType, sizeBytes: dto.sizeBytes, status: AttachmentStatus.PENDING_UPLOAD },
     });
     return {
       attachment: { id: attachment.id, fileName: attachment.originalName, contentType, sizeBytes: attachment.sizeBytes, status: attachment.status },
-      uploadUrl: this.storage.sign('PUT', objectKey, 300), method: 'PUT', expiresInSeconds: 300,
+      uploadUrl, method: 'PUT', expiresInSeconds: 300,
       requiredHeaders: { 'Content-Type': contentType },
     };
   }
