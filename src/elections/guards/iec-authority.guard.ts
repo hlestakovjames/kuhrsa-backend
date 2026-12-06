@@ -52,21 +52,21 @@ export class IecAuthorityGuard implements CanActivate {
       COMMISSIONER_PERMISSION_CODES.has(code),
     );
 
-    if (requiresGaAuthority && roleCodes.has('GA_IEC_APPROVAL_AUTHORITY')) {
-      return true;
-    }
+    const hasGaAuthority = roleCodes.has('GA_IEC_APPROVAL_AUTHORITY');
+    const hasCommissionerAuthority = roleCodes.has('IEC_COMMISSIONER');
 
     if (
-      requiresCommissionerAuthority &&
-      roleCodes.has('IEC_COMMISSIONER')
+      (!requiresGaAuthority && !requiresCommissionerAuthority) ||
+      (requiresGaAuthority && !hasGaAuthority) ||
+      (requiresCommissionerAuthority && !hasCommissionerAuthority)
     ) {
-      return true;
+      throw new ForbiddenException({
+      code: 'IEC_EXPLICIT_AUTHORITY_ASSIGNMENT_REQUIRED',
+        message:
+          'Platform roles and System Owner status do not confer General Assembly or IEC Commissioner authority.',
+      });
     }
 
-    throw new ForbiddenException({
-      code: 'IEC_EXPLICIT_AUTHORITY_ASSIGNMENT_REQUIRED',
-      message:
-        'Platform roles and System Owner status do not confer General Assembly or IEC Commissioner authority.',
-    });
+    return true;
   }
 }
