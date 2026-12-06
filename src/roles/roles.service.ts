@@ -139,7 +139,8 @@ export class RolesService {
 
     if (
       Object.values(GOVERNANCE_ROLE_CODES).includes(code as any) ||
-      code === 'GENERAL_ASSEMBLY_DECISION_AUTHORITY'
+      code === 'GENERAL_ASSEMBLY_DECISION_AUTHORITY' ||
+      code === 'IEC_COMMISSIONER'
     ) {
       throw new ForbiddenException(
         `${code} is a reserved built-in role code and cannot be created as a custom role.`,
@@ -284,6 +285,12 @@ export class RolesService {
       throw new NotFoundException('User not found.');
     }
 
+    if (role.code === 'IEC_COMMISSIONER') {
+      throw new ForbiddenException(
+        'IEC Commissioner authority is derived from an approved Commissioner roster and linked active member account; it cannot be assigned as a persistent role.',
+      );
+    }
+
     if (role.code === 'GENERAL_ASSEMBLY_DECISION_AUTHORITY') {
       if (role.isSystemRole !== true) {
         throw new ForbiddenException(
@@ -412,6 +419,12 @@ export class RolesService {
 
     if (!user) {
       throw new NotFoundException('User not found.');
+    }
+
+    if (role.code === 'IEC_COMMISSIONER') {
+      throw new ForbiddenException(
+        'IEC Commissioner authority is derived from the approved roster and linked account; revoke the appointment or member link instead.',
+      );
     }
 
     if (role.code === 'GENERAL_ASSEMBLY_DECISION_AUTHORITY') {
