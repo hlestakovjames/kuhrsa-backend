@@ -67,7 +67,7 @@ export class AttachmentsService {
 
   async completeUpload(id: string, organizationId: string, userId: string) {
     const attachment = await this.prisma.attachment.findFirst({
-      where: { id, organizationId, uploadedByUserId: userId, status: AttachmentStatus.PENDING_UPLOAD },
+      where: { id, organizationId, uploadedByUserId: userId, status: { in: [AttachmentStatus.PENDING_UPLOAD, AttachmentStatus.PENDING_SCAN] } },
     });
     if (!attachment) throw new NotFoundException('Pending attachment not found.');
     await this.storage.verifyObject(attachment.objectKey, attachment.sizeBytes, attachment.contentType);
