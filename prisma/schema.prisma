@@ -141,6 +141,24 @@ enum ConversationStatus {
   CLOSED
 }
 
+enum MemberFeedbackCategory {
+  GENERAL
+  MEMBERSHIP
+  EVENTS
+  FINANCE
+  COMMUNICATION
+  TECHNICAL
+  OTHER
+}
+
+enum MemberFeedbackStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  RESPONDED
+  RESOLVED
+  CLOSED
+}
+
 enum SupportCaseCategory {
   MEMBERSHIP
   PAYMENTS
@@ -260,6 +278,7 @@ model Organization {
   notifications         Notification[]
   conversations         Conversation[]
   supportCases          SupportCase[]
+  memberFeedback        MemberFeedback[]
   positions             Position[]
   terms                 Term[]
   positionAssignments   PositionAssignment[]
@@ -356,6 +375,7 @@ model Member {
   notifications       Notification[]
   conversations       Conversation[]
   supportCases        SupportCase[]
+  memberFeedback      MemberFeedback[]
   positionAssignments PositionAssignment[]
   memberCharges       MemberCharge[]
   payments            Payment[]
@@ -690,6 +710,28 @@ model SupportCase {
   @@index([organizationId, category, createdAt])
   @@index([memberId, createdAt])
   @@index([assignedToUserId, status])
+}
+
+model MemberFeedback {
+  id             String @id @default(uuid())
+  organizationId String
+  memberId       String
+  reference      String @unique
+  subject        String
+  message        String @db.Text
+  category       MemberFeedbackCategory
+  status         MemberFeedbackStatus @default(SUBMITTED)
+  staffResponse  String? @db.Text
+  respondedAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, category, createdAt])
+  @@index([memberId, createdAt])
 }
 
 model Position {
