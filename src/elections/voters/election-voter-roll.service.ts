@@ -138,6 +138,7 @@ export class ElectionVoterRollService {
           userStatus: member.user?.status ?? null,
           studentEntitlement: member.studentEntitlementStatus,
           graduationStatus: 'NOT_APPLICABLE',
+          hasOutstandingMembershipBalance: member.memberCharges.length > 0,
           membershipPeriods: member.membershipPeriods,
         },
       });
