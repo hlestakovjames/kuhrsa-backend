@@ -30,6 +30,9 @@ export type EligibilityReasonCode =
   | 'STUDENT_MEMBERSHIP_LIMIT_REACHED'
   | 'ALUMNI_GRADUATION_UNCONFIRMED'
   | 'POLICY_REVIEW_REQUIRED'
+  | 'DISCIPLINARY_CASE_PRESENT'
+  | 'OUTSTANDING_DEBT'
+  | 'MEMBERSHIP_BALANCE_OUTSTANDING'
   | 'SOURCE_DATA_INCONSISTENT';
 
 export interface EligibilityMembershipPeriod {
@@ -50,6 +53,9 @@ export interface EligibilityMemberSnapshot {
   studentEntitlement: 'VERIFIED' | 'UNVERIFIED' | 'LIMIT_REACHED' | 'NOT_APPLICABLE';
   /** Graduation confirmation, not merely a graduation year value. */
   graduationStatus: 'CONFIRMED' | 'UNCONFIRMED' | 'NOT_APPLICABLE';
+  disciplinaryStatus?: 'CLEAR' | 'UNDER_REVIEW' | 'SANCTIONED';
+  hasOutstandingDebt?: boolean;
+  hasOutstandingMembershipBalance?: boolean;
   membershipPeriods: EligibilityMembershipPeriod[];
 }
 
@@ -68,7 +74,7 @@ export interface EligibilityDecision {
   eligible: boolean;
   purpose: EligibilityPurpose;
   evaluatedAt: Date;
-  policyVersion: 'KUHRSA-MEMBERSHIP-ELIGIBILITY-1';
+  policyVersion: 'KUHRSA-MEMBERSHIP-ELIGIBILITY-2';
   reasonCodes: EligibilityReasonCode[];
 }
 
@@ -203,7 +209,17 @@ export function evaluateMembershipEligibility(
       addReason(reasons, 'ALUMNI_GRADUATION_UNCONFIRMED');
     }
 
+    if (input.purpose === 'VOTE' && member.hasOutstandingMembershipBalance === true) {
+      addReason(reasons, 'MEMBERSHIP_BALANCE_OUTSTANDING');
+    }
+
     if (input.purpose === 'ELECTIVE_CANDIDACY') {
+      if (member.hasOutstandingDebt === true) {
+        addReason(reasons, 'OUTSTANDING_DEBT');
+      }
+      if (member.disciplinaryStatus !== 'CLEAR') {
+        addReason(reasons, 'DISCIPLINARY_CASE_PRESENT');
+      }
       if (!input.positionSelectionMethod) {
         addReason(reasons, 'POSITION_SELECTION_METHOD_UNDEFINED');
       } else if (input.positionSelectionMethod !== 'ELECTIVE') {
@@ -224,7 +240,7 @@ export function evaluateMembershipEligibility(
     evaluatedAt: new Date(evaluatedAt instanceof Date && Number.isFinite(evaluatedAt.getTime())
       ? evaluatedAt.getTime()
       : 0),
-    policyVersion: 'KUHRSA-MEMBERSHIP-ELIGIBILITY-1',
+    policyVersion: 'KUHRSA-MEMBERSHIP-ELIGIBILITY-2',
     reasonCodes: reasons,
   };
 }
