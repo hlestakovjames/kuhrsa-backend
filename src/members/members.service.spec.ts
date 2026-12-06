@@ -22,7 +22,7 @@ describe('MembersService', () => {
   let prisma: {
     member: { findFirst: jest.Mock };
     user: { findUnique: jest.Mock };
-    memberActivation: { findMany: jest.Mock };
+    memberActivation: { findMany: jest.Mock; findUnique: jest.Mock };
     $transaction: jest.Mock;
   };
 
@@ -37,6 +37,7 @@ describe('MembersService', () => {
       },
       memberActivation: {
         findMany: jest.fn(),
+        findUnique: jest.fn(),
       },
       $transaction: jest.fn(),
     };
