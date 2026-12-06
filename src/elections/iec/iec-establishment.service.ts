@@ -4,11 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ElectoralCommissionStatus, ElectoralCommissionerStatus } from '../../../generated/prisma/client';
+import { ElectoralCommissionStatus, ElectoralCommissionerStatus, IecInternalOffice } from '../../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CommissionerGaDecisionDto } from './dto/commissioner-ga-decision.dto';
 import { CreateIecDto } from './dto/create-iec.dto';
 import { NominateCommissionersDto } from './dto/nominate-commissioners.dto';
+import { ElectInternalOfficeDto } from './dto/elect-internal-office.dto';
 
 function parseInstitutionalDate(value: string): Date {
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -452,6 +453,106 @@ export class IecEstablishmentService {
         },
       });
       return updated;
+    });
+  }
+
+
+  async electInternalOffice(
+    organizationId: string,
+    actorUserId: string,
+    commissionId: string,
+    input: ElectInternalOfficeDto,
+  ) {
+    const commission = await this.prisma.electoralCommission.findFirst({
+      where: { id: commissionId, organizationId },
+      include: { commissioners: { orderBy: { createdAt: 'asc' } } },
+    });
+    if (!commission) throw new NotFoundException('Electoral Commission not found.');
+    if (commission.status !== ElectoralCommissionStatus.ACTIVE) {
+      throw new ConflictException({ code: 'ACTIVE_IEC_REQUIRED_FOR_INTERNAL_LEADERSHIP_ELECTION' });
+    }
+    const approved = commission.commissioners.filter(
+      (item) => item.status === ElectoralCommissionerStatus.APPROVED,
+    );
+    if (approved.length !== 7) {
+      throw new ConflictException({ code: 'SEVEN_APPROVED_COMMISSIONERS_REQUIRED' });
+    }
+    const commissioner = approved.find((item) => item.id === input.commissionerId);
+    if (!commissioner) throw new NotFoundException('Approved Commissioner not found in this IEC.');
+    if (commissioner.office) {
+      throw new ConflictException({ code: 'COMMISSIONER_ALREADY_HOLDS_INTERNAL_OFFICE' });
+    }
+    if (approved.some((item) => item.office === input.office)) {
+      throw new ConflictException({ code: 'IEC_INTERNAL_OFFICE_ALREADY_FILLED' });
+    }
+
+    const electionDate = parseInstitutionalDate(input.electionDate);
+    const reference = input.resolutionReference.trim();
+    const present = input.votersPresent;
+    const yes = input.votesFor;
+    const no = input.votesAgainst;
+    const abstentions = input.abstentions;
+    if (!reference || !Number.isFinite(electionDate.getTime()) || electionDate.getTime() > Date.now()) {
+      throw new ConflictException({ code: 'VALID_IEC_INTERNAL_ELECTION_EVIDENCE_REQUIRED' });
+    }
+    if (
+      !Number.isInteger(present) || present < 1 || present > 7 ||
+      !Number.isInteger(yes) || yes < 1 ||
+      !Number.isInteger(no) || no < 0 ||
+      !Number.isInteger(abstentions) || abstentions < 0 ||
+      yes + no + abstentions !== present
+    ) {
+      throw new ConflictException({ code: 'IEC_INTERNAL_ELECTION_VOTE_TOTALS_INVALID' });
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const changed = await tx.electoralCommissioner.updateMany({
+        where: {
+          id: input.commissionerId,
+          commissionId,
+          organizationId,
+          status: ElectoralCommissionerStatus.APPROVED,
+          office: null,
+        },
+        data: {
+          office: input.office as IecInternalOffice,
+          officeElectedAt: electionDate,
+          officeElectionReference: reference,
+          officeVotersPresent: present,
+          officeVotesFor: yes,
+          officeVotesAgainst: no,
+          officeAbstentions: abstentions,
+        },
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException({ code: 'IEC_INTERNAL_LEADERSHIP_RECORD_CHANGED' });
+      }
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId,
+          action: 'UPDATE',
+          entityType: 'ElectoralCommissioner',
+          entityId: input.commissionerId,
+          oldValue: { office: null },
+          newValue: {
+            office: input.office,
+            electionDate: electionDate.toISOString(),
+            resolutionReference: reference,
+            votersPresent: present,
+            votesFor: yes,
+            votesAgainst: no,
+            abstentions,
+          },
+        },
+      });
+      return tx.electoralCommission.findFirstOrThrow({
+        where: { id: commissionId, organizationId },
+        include: {
+          electionCycle: { select: { id: true, code: true, title: true, status: true } },
+          commissioners: { orderBy: { createdAt: 'asc' } },
+        },
+      });
     });
   }
 
