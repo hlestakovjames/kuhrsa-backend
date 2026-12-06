@@ -291,6 +291,7 @@ model Organization {
   paymentConfigurations PaymentConfiguration[]
   receipts              Receipt[]
   financialPeriods      FinancialPeriod[]
+  electionCycles         ElectionCycle[]
 
   @@index([name])
 }
@@ -1132,4 +1133,49 @@ model MemberNotificationPreference {
   member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   @@index([organizationId])
+}
+
+
+enum ElectionCycleStatus {
+  DRAFT
+  ANNOUNCED
+  NOMINATIONS_OPEN
+  VETTING
+  CAMPAIGN
+  VOTING
+  TALLY_PENDING
+  PETITIONS
+  FINAL_RESULTS
+  OATH_PENDING
+  ASSUMED
+  CLOSED
+  CANCELLED
+}
+
+model ElectionCycle {
+  id                              String             @id @default(uuid())
+  organizationId                  String
+  code                            String
+  title                           String
+  description                     String?
+  status                          ElectionCycleStatus @default(DRAFT)
+  nominationsOpenAt               DateTime
+  nominationsCloseAt              DateTime
+  campaignStartsAt                DateTime
+  campaignEndsAt                  DateTime
+  votingStartsAt                  DateTime
+  votingEndsAt                    DateTime
+  organisationalApprovalReference String
+  organisationalDecisionAt        DateTime
+  universityApprovalReference     String
+  universityApprovalAt            DateTime
+  createdBy                       String
+  createdAt                       DateTime           @default(now())
+  updatedAt                       DateTime           @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+  @@index([nominationsOpenAt, nominationsCloseAt])
 }
