@@ -143,12 +143,12 @@ export class CreateMemberDto {
    * CONTACT INFORMATION
    * ------------------------------------------------------------
    *
-   * Legacy records may not have email or phone.
+   * Email is mandatory for every member. Phone remains optional.
    */
 
-  @IsOptional()
   @IsEmail()
-  email?: string;
+  @IsNotEmpty()
+  email!: string;
 
   @IsOptional()
   @IsString()
