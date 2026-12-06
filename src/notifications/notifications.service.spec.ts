@@ -22,6 +22,7 @@ describe('NotificationsService member access', () => {
       findMany: jest.Mock;
       count: jest.Mock;
       updateMany: jest.Mock;
+      update: jest.Mock;
       findFirst: jest.Mock;
       create: jest.Mock;
     };
@@ -41,6 +42,7 @@ describe('NotificationsService member access', () => {
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        update: jest.fn().mockResolvedValue({}),
         findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockImplementation(async ({ data }) => ({ id: 'notification-1', ...data })),
       },
