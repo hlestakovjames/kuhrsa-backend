@@ -113,6 +113,14 @@ export class ElectionVoterRollService {
       where: { organizationId, category: 'STUDENT' },
       include: {
         user: { select: { status: true } },
+        memberCharges: {
+          where: {
+            balance: { gt: 0 },
+            status: { notIn: ['WAIVED', 'CANCELLED'] },
+            feeSchedule: { feeDefinition: { type: { in: ['ADMISSION', 'ANNUAL_MEMBERSHIP'] } } },
+          },
+          select: { id: true },
+        },
         membershipPeriods: {
           select: { status: true, startsAt: true, endsAt: true },
         },
