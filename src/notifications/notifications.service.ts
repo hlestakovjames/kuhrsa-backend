@@ -804,7 +804,16 @@ export class NotificationsService {
     const escapedMessage = message.replace(/[&<>"']/g, (character) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     })[character] || character);
-    const category = preferenceCategory ?? this.getOptionalPreferenceKey(type, 'member-in-app');
+    const mandatory = [
+      NotificationType.MEMBER_WELCOME,
+      NotificationType.MIGRATION_WELCOME,
+      NotificationType.ACCOUNT_ACTIVATED,
+      NotificationType.PAYMENT_CONFIRMATION,
+      NotificationType.PASSWORD_RESET,
+    ].includes(type);
+    const category = mandatory
+      ? null
+      : preferenceCategory ?? this.getOptionalPreferenceKey(type, 'member-in-app');
     const preferences = category ? await this.getPreferenceValues(member.id) : null;
     const categoryEnabled = category ? preferences![category] : true;
     const allowPortal = categoryEnabled && (preferences?.portalEnabled ?? true);
@@ -847,7 +856,7 @@ export class NotificationsService {
           templateKey: notificationTemplateKey,
           metadata: {
             text: message,
-            html: `<p>${escapedMessage.replace(/\\n/g, '<br/>')}</p>`,
+            html: \`<p>\${escapedMessage.replace(/\n/g, '<br/>')}</p>\`,
           },
         });
         await this.sendNotification(emailNotification.id);
