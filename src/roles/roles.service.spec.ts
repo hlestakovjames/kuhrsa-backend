@@ -32,6 +32,7 @@ describe('RolesService', () => {
       id: userId,
       organizationId,
       isSystemOwner: false,
+      status: 'ACTIVE',
     };
 
     tx = {
