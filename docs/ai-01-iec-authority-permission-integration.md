@@ -93,7 +93,7 @@ AI-02 has been asked to confirm:
 
 1. The authoritative governance record/process for identifying GA IEC decision recorder(s), including expiry and withdrawal.
 2. Whether a GA-approved but unlinked Commissioner remains appointed with operational access withheld until account linkage, or whether GA approval must reject an unlinked entry.
-3. Whether a GA-approved but unlinked Commissioner remains appointed with operational access withheld until account linkage, or whether GA approval must reject an unlinked roster entry.
+3. Whether `governance.election-handoffs.view` should be registered as a distinct read-only permission or the existing `governance.assignments.view` contract remains authoritative.
 
 Until those points are confirmed, no actual GA users are assigned. The IEC GA role and its permissions are seeded, but access remains unassigned and therefore fail-closed.
 
