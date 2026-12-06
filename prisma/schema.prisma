@@ -136,6 +136,28 @@ enum NotificationStatus {
   CANCELLED
 }
 
+enum EventKind {
+  EVENT
+  ACTIVITY
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum EventRegistrationStatus {
+  REGISTERED
+  CANCELLED
+}
+
+enum AttendanceMethod {
+  MANUAL
+  QR
+}
+
 enum PositionStatus {
   ACTIVE
   INACTIVE
@@ -240,6 +262,14 @@ model Organization {
   paymentConfigurations PaymentConfiguration[]
   receipts              Receipt[]
   financialPeriods      FinancialPeriod[]
+  events                Event[]
+  eventVenues           EventVenue[]
+  eventRegistrations    EventRegistration[]
+  eventAttendances      EventAttendance[]
+  eventTasks            EventTask[]
+  eventLogisticsItems   EventLogisticsItem[]
+  eventDocuments        EventDocument[]
+  eventCertificates     EventCertificate[]
 
   @@index([name])
 }
@@ -325,6 +355,9 @@ model Member {
   memberCharges       MemberCharge[]
   payments            Payment[]
   receipts            Receipt[]
+  eventRegistrations  EventRegistration[]
+  eventAttendances    EventAttendance[]
+  eventCertificates   EventCertificate[]
 
   @@index([organizationId])
   @@index([status])
@@ -565,6 +598,7 @@ model Notification {
   recipient   String
   subject     String?
   templateKey String?
+  deduplicationKey String? @unique
 
   providerMessageId String?
 
@@ -592,6 +626,207 @@ model Notification {
   @@index([channel])
   @@index([status])
   @@index([createdAt])
+}
+
+
+model EventVenue {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  location       String?
+  capacity       Int?
+  notes          String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  events       Event[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, isActive])
+}
+
+model Event {
+  id             String     @id @default(uuid())
+  organizationId String
+  venueId        String?
+  title          String
+  description    String?
+  publicSlug     String?
+  publicSummary  String?
+  category       String?
+  coverImageUrl  String?
+  isFeatured     Boolean @default(false)
+  kind           EventKind  @default(EVENT)
+  status         EventStatus @default(DRAFT)
+  startsAt       DateTime
+  endsAt         DateTime
+  registrationOpensAt  DateTime?
+  registrationClosesAt DateTime?
+  capacity       Int?
+  publishedAt    DateTime?
+  cancelledAt    DateTime?
+  createdBy      String
+  updatedBy      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  venue        EventVenue?  @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  registrations EventRegistration[]
+  attendances   EventAttendance[]
+  tasks         EventTask[]
+  logistics     EventLogisticsItem[]
+  documents     EventDocument[]
+  certificates  EventCertificate[]
+
+  @@unique([organizationId, publicSlug])
+  @@index([organizationId, kind, status, startsAt])
+  @@index([venueId])
+}
+
+model EventRegistration {
+  id             String @id @default(uuid())
+  organizationId String
+  eventId        String
+  memberId       String
+  status         EventRegistrationStatus @default(REGISTERED)
+  registeredAt   DateTime @default(now())
+  cancelledAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  event        Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  attendance   EventAttendance?
+
+  @@index([organizationId, status, registeredAt])
+  @@unique([id, eventId, memberId])
+  @@index([eventId, memberId, status, registeredAt])
+  @@index([memberId, status, registeredAt])
+}
+
+model EventAttendance {
+  id             String @id @default(uuid())
+  organizationId String
+  eventId        String
+  memberId       String
+  registrationId String @unique
+  checkedInAt    DateTime @default(now())
+  method         AttendanceMethod @default(MANUAL)
+  checkedInBy    String?
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  event        Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  registration EventRegistration @relation(fields: [registrationId, eventId, memberId], references: [id, eventId, memberId], onDelete: Cascade)
+
+  @@unique([registrationId, eventId, memberId])
+  @@index([organizationId, checkedInAt])
+  @@index([eventId, memberId])
+}
+
+
+enum EventTaskStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+  CANCELLED
+}
+
+enum EventDocumentVisibility {
+  INTERNAL
+  PARTICIPANTS
+  PUBLIC
+}
+
+model EventTask {
+  id             String @id @default(uuid())
+  organizationId String
+  eventId        String
+  title          String
+  description    String?
+  assignedTo     String?
+  dueAt          DateTime?
+  status         EventTaskStatus @default(TODO)
+  createdBy      String
+  completedAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  event        Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, eventId, status])
+  @@index([assignedTo, status])
+  @@index([dueAt])
+}
+
+model EventLogisticsItem {
+  id             String @id @default(uuid())
+  organizationId String
+  eventId        String
+  category       String
+  title          String
+  description    String?
+  quantity       Int?
+  owner          String?
+  status         String @default("PENDING")
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  event        Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, eventId, category])
+}
+
+model EventDocument {
+  id             String @id @default(uuid())
+  organizationId String
+  eventId        String
+  name           String
+  description    String?
+  storageKey     String
+  storageProvider String
+  mimeType       String
+  sizeBytes      Int
+  visibility     EventDocumentVisibility @default(INTERNAL)
+  uploadedBy     String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  event        Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, eventId, visibility])
+}
+
+model EventCertificate {
+  id             String @id @default(uuid())
+  organizationId String
+  eventId        String
+  memberId       String
+  certificateCode String @unique
+  recipientName  String
+  issuedAt       DateTime @default(now())
+  revokedAt      DateTime?
+  revokedReason  String?
+  issuedBy       String
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  event        Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  member       Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, memberId])
+  @@index([organizationId, eventId])
+  @@index([certificateCode, revokedAt])
 }
 
 model Position {

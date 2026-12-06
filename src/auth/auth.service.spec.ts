@@ -4,6 +4,7 @@ import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MemberNumberService } from '../members/member-number.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -27,6 +28,10 @@ describe('AuthService', () => {
         {
           provide: MemberNumberService,
           useValue: {},
+        },
+        {
+          provide: NotificationsService,
+          useValue: { sendMemberWelcome: jest.fn() },
         },
       ],
     }).compile();

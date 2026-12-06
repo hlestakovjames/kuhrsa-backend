@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -10,16 +11,19 @@ import { MemberCategory } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MemberNumberService } from '../members/member-number.service';
 import { UsersService } from '../users/users.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 import { RegisterDto } from './dto/register.dto';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly memberNumberService: MemberNumberService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async login(email: string, password: string) {
@@ -439,6 +443,26 @@ export class AuthService {
       };
     });
 
+    // Registration is already committed at this point. Send the existing
+    // member welcome/activation instructions through the central VERIFICATION
+    // sender; delivery failure must not roll back or change the registration
+    // or its existing activation decision.
+    let registrationEmailStatus: 'SENT' | 'FAILED' | 'UNKNOWN' = 'UNKNOWN';
+    try {
+      const delivery = await this.notificationsService.sendMemberWelcome(
+        result.member.id,
+      );
+      registrationEmailStatus =
+        delivery.status === 'SENT' ? 'SENT' : 'FAILED';
+    } catch (error) {
+      registrationEmailStatus = 'FAILED';
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown registration email error.';
+      this.logger.error(
+        `Registration confirmation email for member ${result.member.id} could not be sent: ${errorMessage}`,
+      );
+    }
+
     /*
      * ------------------------------------------------------------
      * PAYMENT OBLIGATION
@@ -450,6 +474,9 @@ export class AuthService {
     return {
       message:
         'Registration submitted successfully. Your account is pending activation.',
+      notificationDelivery: {
+        email: { status: registrationEmailStatus },
+      },
 
       user: {
         id: result.user.id,
