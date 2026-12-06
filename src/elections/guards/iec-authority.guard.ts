@@ -52,7 +52,7 @@ export class IecAuthorityGuard implements CanActivate {
       COMMISSIONER_PERMISSION_CODES.has(code),
     );
 
-    if (requiresGaAuthority && roleCodes.has('GENERAL_ASSEMBLY_DECISION_AUTHORITY')) {
+    if (requiresGaAuthority && roleCodes.has('GA_IEC_APPROVAL_AUTHORITY')) {
       return true;
     }
 
