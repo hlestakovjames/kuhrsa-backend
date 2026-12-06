@@ -165,6 +165,36 @@ describe('GovernanceService election-to-governance handoff', () => {
     expect(tx.positionAssignment.create).not.toHaveBeenCalled();
   });
 
+
+  it('rejects an overlapping assignment for an executive position inside the transaction', async () => {
+    tx.positionAssignment.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'existing-position-assignment' });
+
+    await expect(
+      service.createElectionGovernanceHandoff(organizationId, actorUserId, dto as any),
+    ).rejects.toMatchObject({
+      response: { code: 'POSITION_ALREADY_ASSIGNED' },
+    });
+
+    expect(tx.positionAssignment.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a member already assigned to another executive office in the selected term', async () => {
+    tx.positionAssignment.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'existing-member-assignment' });
+
+    await expect(
+      service.createElectionGovernanceHandoff(organizationId, actorUserId, dto as any),
+    ).rejects.toMatchObject({
+      response: { code: 'MEMBER_ALREADY_ASSIGNED' },
+    });
+
+    expect(tx.positionAssignment.create).not.toHaveBeenCalled();
+  });
+
   it('uses a serializable transaction for handoff creation', async () => {
     await service.createElectionGovernanceHandoff(organizationId, actorUserId, dto as any);
 
