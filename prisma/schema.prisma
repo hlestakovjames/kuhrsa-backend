@@ -1281,6 +1281,7 @@ model ElectionApplication {
   position Position @relation("ElectionApplicationPosition", fields: [positionId], references: [id], onDelete: Restrict)
 
   @@unique([electionCycleId, memberId, positionId])
+  @@unique([electionCycleId, runningMateMemberId])
   @@index([organizationId, electionCycleId, status])
   @@index([memberId])
   @@index([positionId])
