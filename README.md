@@ -187,6 +187,15 @@ The selected sender variable must be configured and non-blank. Missing configura
 Keep the approved variable names unchanged. Production deployment values and live Resend delivery must be verified separately.
 
 
+### Public registration verification email
+
+After the existing `POST /auth/register` transaction commits a new registration, the AuthService invokes the shared member welcome notification. The existing activation instructions are delivered through `MEMBER_WELCOME`, which is centrally routed to `EMAIL_FROM_VERIFICATION`. The notification service accepts `REGISTRATION` as a valid source for this same existing template and delivery path.
+
+This is notification wiring only. The registration duplicate/identity checks, first-time-versus-existing-member decision, pending status, membership approval, activation eligibility and activation mechanism are unchanged. The email links to the existing `/activate-membership?member=...` entry point; it does not create a new token, verification endpoint or parallel activation workflow.
+
+Registration remains committed if email delivery fails. The API response reports `notificationDelivery.email.status` as `SENT`, `FAILED` or `UNKNOWN`; provider failures remain recorded against the notification when the notification record is created. No SMS is sent by this public registration email path.
+
+
 ## Member portal notifications and email delivery
 
 The centralized NotificationsService supports dual delivery for the implemented member-notification paths:
