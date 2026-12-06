@@ -45,6 +45,7 @@ describe('ElectionVoterRollService', () => {
         activationStatus: 'COMPLETED',
         studentEntitlementStatus: 'VERIFIED',
         user: null,
+        memberCharges: [],
         membershipPeriods: [{
           status: 'ACTIVE',
           startsAt: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000),
@@ -56,6 +57,7 @@ describe('ElectionVoterRollService', () => {
         memberNumber: 'KUHRSA002',
         organizationId: 'org-1',
         category: 'STUDENT',
+        memberCharges: [{ id: 'charge-1' }],
         status: 'SUSPENDED',
         activationStatus: 'COMPLETED',
         studentEntitlementStatus: 'VERIFIED',
