@@ -160,3 +160,10 @@ The Support module builds structured case management on the existing Conversatio
 Member endpoints derive the user, organization and linked member identity from the authenticated request. Staff endpoints use the existing `communication.member_communications.view` and `communication.member_communications.manage` permissions and enforce organization scope. Staff replies are persisted before the central `NotificationsService.createMemberInAppNotification` path creates the member's in-app notification and email counterpart; notification delivery failure does not discard the support reply.
 
 The additive Prisma migration is `20261206160000_add_support_cases`. It creates the SupportCase table and category/priority/status enums, linked to the existing member, organization and conversation records. It does not modify existing conversations, messages, notification history, membership or finance records. Apply the migration to each target database through the approved deployment process; this code change does not apply it to production.
+
+
+## Member Feedback
+
+The Feedback module provides a persisted member feedback workflow. Member requests are scoped to the authenticated linked member and organization. Administration reads and updates feedback using the existing `communication.member_communications.view` and `communication.member_communications.manage` permissions. Staff responses are saved before the central NotificationsService is invoked to notify the member; notification failure does not discard feedback or its response.
+
+The additive Prisma migration is `20261206180000_add_member_feedback`. It creates feedback category/status enums and the MemberFeedback table, linked to existing organization and member records. This source change does not apply the migration to any database.
