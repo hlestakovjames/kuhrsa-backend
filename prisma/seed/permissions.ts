@@ -257,6 +257,12 @@ export const canonicalPermissions: PermissionDefinition[] = [
   permission('elections', 'elections', 'update', 'Update election cycles.'),
   permission('elections', 'elections', 'manage', 'Manage election configuration.'),
 
+  permission('elections', 'publications', 'view', 'View election notice publication records.'),
+  permission('elections', 'publications', 'create', 'Prepare election notices for publication.'),
+  permission('elections', 'publications', 'update', 'Update unpublished election notice drafts.'),
+  permission('elections', 'publications', 'publish', 'Publish approved election notices to members.'),
+  permission('elections', 'publications', 'withdraw', 'Withdraw a published election notice with a recorded reason.'),
+
   permission('elections', 'positions', 'view', 'View election positions.'),
   permission('elections', 'positions', 'manage', 'Manage election positions.'),
 
