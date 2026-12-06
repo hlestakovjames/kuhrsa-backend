@@ -13,7 +13,7 @@ const COMMISSIONER_PERMISSION_CODES = new Set([
 /**
  * Constitutional IEC authority is checked independently from platform roles.
  *
- * GA approval requires the explicitly assigned GENERAL_ASSEMBLY_DECISION_AUTHORITY
+ * GA approval requires the explicitly assigned GA_IEC_APPROVAL_AUTHORITY
  * role. Operational IEC routes require the dynamically derived IEC_COMMISSIONER
  * role, which is present only when the authenticated user is linked through
  * Member.userId to an active member on an approved Commissioner roster.
