@@ -218,7 +218,7 @@ export class CommunicationCampaignsService {
     const safeLimit = Number.isFinite(limit) ? Math.min(100, Math.max(1, Math.floor(limit))) : 25;
     const where = this.audienceWhere(organizationId, categories);
     const [eligibleRecipients, records] = await Promise.all([
-      this.prisma.member.count({ where }),
+      this.countAudience(organizationId, categories),
       this.prisma.member.findMany({
         where,
         orderBy: [{ memberNumber: 'asc' }],
