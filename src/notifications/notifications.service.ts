@@ -460,9 +460,12 @@ export class NotificationsService {
   async sendMemberWelcome(memberId: string) {
     const member = await this.getMember(memberId);
 
-    if (member.source !== MemberSource.MANUAL_ENTRY) {
+    if (
+      member.source !== MemberSource.MANUAL_ENTRY &&
+      member.source !== MemberSource.REGISTRATION
+    ) {
       throw new Error(
-        'Member welcome notifications are only available for manually entered members.',
+        'Member welcome notifications are only available for manually entered or newly registered members.',
       );
     }
 
