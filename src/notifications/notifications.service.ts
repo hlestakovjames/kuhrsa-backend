@@ -809,6 +809,13 @@ export class NotificationsService {
     const categoryEnabled = category ? preferences![category] : true;
     const allowPortal = categoryEnabled && (preferences?.portalEnabled ?? true);
     const allowEmail = categoryEnabled && (preferences?.emailEnabled ?? true);
+    const notificationTemplateKey = preferenceCategory === 'activityNotifications'
+      ? 'activity-notification'
+      : preferenceCategory === 'financeNotifications'
+        ? 'finance-notice'
+        : preferenceCategory === 'eventReminders'
+          ? 'event-lifecycle'
+          : 'member-in-app';
 
     let inAppNotification: Awaited<ReturnType<typeof this.createNotification>> | null = null;
     if (allowPortal) {
@@ -820,7 +827,7 @@ export class NotificationsService {
         channel: NotificationChannel.IN_APP,
         recipient: member.memberNumber,
         subject,
-        templateKey: 'member-in-app',
+        templateKey: notificationTemplateKey,
         metadata: { message },
         status: NotificationStatus.SENT,
         sentAt: new Date(),
@@ -837,7 +844,7 @@ export class NotificationsService {
           channel: NotificationChannel.EMAIL,
           recipient: member.email,
           subject,
-          templateKey: 'member-notification-email',
+          templateKey: notificationTemplateKey,
           metadata: {
             text: message,
             html: `<p>${escapedMessage.replace(/\\n/g, '<br/>')}</p>`,
