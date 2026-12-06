@@ -88,6 +88,7 @@ export class UsersService {
               },
               select: {
                 id: true,
+                organizationId: true,
                 memberId: true,
                 status: true,
                 updatedAt: true,
@@ -178,6 +179,7 @@ export class UsersService {
               },
               select: {
                 id: true,
+                organizationId: true,
                 memberId: true,
                 status: true,
                 updatedAt: true,
@@ -266,6 +268,7 @@ export class UsersService {
               },
               select: {
                 id: true,
+                organizationId: true,
                 memberId: true,
                 status: true,
                 updatedAt: true,
@@ -940,6 +943,7 @@ export class UsersService {
     const isActiveLinkedMember =
       (user as any).status === 'ACTIVE' &&
       linkedMember?.userId === (user as any).id &&
+      linkedMember?.organizationId === (user as any).organizationId &&
       linkedMember?.status === 'ACTIVE' &&
       ['COMPLETED', 'NOT_REQUIRED'].includes(linkedMember?.activationStatus);
 
@@ -947,6 +951,7 @@ export class UsersService {
       ? commissionerNominations.filter(
           (nomination: any) =>
             nomination.memberId === linkedMember.id &&
+            nomination.organizationId === linkedMember.organizationId &&
             nomination.status === 'APPROVED' &&
             ['ACTIVE', 'CLOSURE_PENDING'].includes(nomination.commission?.status),
         )
