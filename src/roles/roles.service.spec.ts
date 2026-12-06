@@ -379,22 +379,14 @@ describe('RolesService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('does not assign GA decision authority without a recorded authority reference', async () => {
+  it('keeps GA IEC authority assignment fail-closed until its authoritative source is integrated', async () => {
     role.code = 'GA_IEC_APPROVAL_AUTHORITY';
-    role.name = 'General Assembly Decision Authority';
+    role.name = 'GA IEC Approval Authority';
     role.isSystemRole = true;
 
     await expect(
       service.assignUser(roleId, userId, organizationId, actorUserId),
     ).rejects.toBeInstanceOf(ConflictException);
-
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
-  it('assigns the distinct IEC GA authority through the protected owner path and audits its source reference', async () => {
-    role.code = 'GA_IEC_APPROVAL_AUTHORITY';
-    role.name = 'General Assembly Decision Authority';
-    role.isSystemRole = true;
 
     await expect(
       service.assignUser(
@@ -406,27 +398,14 @@ describe('RolesService', () => {
         undefined,
         'GA-RESOLUTION-2026-01',
       ),
-    ).resolves.toEqual(expect.objectContaining({ id: roleId }));
-
-    expect(tx.userRole.create).toHaveBeenCalledWith({
-      data: {
-        userId,
-        roleId,
-        assignedBy: actorUserId,
-        startsAt: expect.any(Date),
-        endsAt: null,
-      },
-    });
-    expect(tx.auditLog.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          entityType: 'UserRole',
-          newValue: expect.objectContaining({
-            authorityReference: 'GA-RESOLUTION-2026-01',
-          }),
-        }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'GA_IEC_AUTHORITY_SOURCE_NOT_CONFIGURED',
       }),
-    );
+    });
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.userRole.create).not.toHaveBeenCalled();
   });
 
   it('requires the System Owner to revoke GA decision authority', async () => {
