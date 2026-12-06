@@ -232,6 +232,62 @@ export class SupportService {
     return message;
   }
 
+  async assignOrganizationToSelf(id: string, userId: string, organizationId: string) {
+    const current = await this.findOrganizationOrThrow(id, organizationId);
+    const staff = await this.prisma.user.findFirst({
+      where: { id: userId, organizationId },
+      select: { id: true },
+    });
+    if (!staff) throw new ForbiddenException('The assignee must belong to this organization.');
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.supportCase.update({
+        where: { id },
+        data: { assignedToUserId: userId },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId: userId,
+          action: 'OTHER',
+          entityType: 'SupportCase',
+          entityId: id,
+          oldValue: { assignedToUserId: current.assignedToUserId ?? null },
+          newValue: { assignedToUserId: userId },
+          reason: 'Support case assigned to the authenticated staff member.',
+        },
+      });
+    });
+
+    return this.findOrganizationOrThrow(id, organizationId);
+  }
+
+  async unassignOrganization(id: string, userId: string, organizationId: string) {
+    const current = await this.findOrganizationOrThrow(id, organizationId);
+    if (!current.assignedToUserId) return current;
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.supportCase.update({
+        where: { id },
+        data: { assignedToUserId: null },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId: userId,
+          action: 'OTHER',
+          entityType: 'SupportCase',
+          entityId: id,
+          oldValue: { assignedToUserId: current.assignedToUserId },
+          newValue: { assignedToUserId: null },
+          reason: 'Support case assignment cleared by authorized staff.',
+        },
+      });
+    });
+
+    return this.findOrganizationOrThrow(id, organizationId);
+  }
+
   async updateOrganization(id: string, userId: string, organizationId: string, dto: UpdateSupportCaseDto) {
     const current = await this.findOrganizationOrThrow(id, organizationId);
     const status = dto.status;
