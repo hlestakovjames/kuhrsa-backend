@@ -396,6 +396,7 @@ describe('UsersService', () => {
         id: 'commissioner-member',
         userId: 'commissioner-user',
         status: 'ACTIVE',
+        activationStatus: 'COMPLETED',
         positionAssignments: [],
         commissionerNominations: [
           {
