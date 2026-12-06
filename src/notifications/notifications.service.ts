@@ -476,9 +476,7 @@ export class NotificationsService {
     const firstName = member.user?.firstName?.trim() || 'Member';
     const lastName = member.user?.lastName?.trim() || '';
 
-    const activationUrl = `${this.getApplicationUrl()}/activate-membership?member=${encodeURIComponent(
-      member.memberNumber,
-    )}`;
+    const activationUrl = `${this.getApplicationUrl()}/login?mode=activate`;
 
     const identifier =
       member.registrationNumber ||
@@ -532,9 +530,7 @@ export class NotificationsService {
 
     const lastName = member.user?.lastName?.trim() || '';
 
-    const activationUrl = `${this.getApplicationUrl()}/activate-membership?member=${encodeURIComponent(
-      member.memberNumber,
-    )}`;
+    const activationUrl = `${this.getApplicationUrl()}/login?mode=activate`;
 
     const identifier =
       member.registrationNumber ||
@@ -612,9 +608,7 @@ export class NotificationsService {
       throw new Error('Member does not have a phone number.');
     }
 
-    const activationUrl = `${this.getApplicationUrl()}/activate-membership?member=${encodeURIComponent(
-      member.memberNumber,
-    )}`;
+    const activationUrl = `${this.getApplicationUrl()}/login?mode=activate`;
 
     const smsText =
       `KUHRSA: Membership migrated. ` +
