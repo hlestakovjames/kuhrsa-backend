@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Param,
+  Get,
   Post,
   Request,
   UseGuards,
@@ -44,6 +45,35 @@ export class MemberActivationController {
   @Post()
   async activate(@Body() dto: ActivateMemberDto) {
     return this.membersService.activateByToken(dto.token, dto.password);
+  }
+
+  @Get('bulk-summary')
+  @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+  @Permissions('communication.notifications.manage')
+  async bulkSummary(@Request() req: AuthenticatedRequest) {
+    return this.membersService.getBulkActivationSummary(
+      req.user.organizationId,
+    );
+  }
+
+  @Post('bulk-revoke')
+  @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+  @Permissions('communication.notifications.manage')
+  async bulkRevoke(@Request() req: AuthenticatedRequest) {
+    return this.membersService.bulkRevokeActivationLinks(
+      req.user.organizationId,
+      req.user.id,
+    );
+  }
+
+  @Post('bulk-resend')
+  @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+  @Permissions('communication.notifications.manage')
+  async bulkResend(@Request() req: AuthenticatedRequest) {
+    return this.membersService.bulkResendActivationEmails(
+      req.user.organizationId,
+      req.user.id,
+    );
   }
 
   @Post(':id/revoke')

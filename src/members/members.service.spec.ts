@@ -20,7 +20,7 @@ jest.mock('bcrypt', () => ({
 describe('MembersService', () => {
   let service: MembersService;
   let prisma: {
-    member: { findFirst: jest.Mock };
+    member: { findFirst: jest.Mock; findMany: jest.Mock; count: jest.Mock };
     user: { findUnique: jest.Mock };
     memberActivation: { findMany: jest.Mock; findUnique: jest.Mock };
     $transaction: jest.Mock;
@@ -31,6 +31,8 @@ describe('MembersService', () => {
     prisma = {
       member: {
         findFirst: jest.fn(),
+        findMany: jest.fn(),
+        count: jest.fn(),
       },
       user: {
         findUnique: jest.fn(),
@@ -606,6 +608,77 @@ describe('MembersService', () => {
       service.revokeActivation('member-revoke-2', 'organization-1', 'admin-1'),
     ).rejects.toThrow(ConflictException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('returns organization-scoped counts for bulk activation actions', async () => {
+    prisma.member.count
+      .mockResolvedValueOnce(3)
+      .mockResolvedValueOnce(5);
+
+    await expect(
+      service.getBulkActivationSummary('organization-1'),
+    ).resolves.toEqual({
+      pendingRevocation: 3,
+      eligibleForResend: 5,
+    });
+
+    expect(prisma.member.count).toHaveBeenCalledTimes(2);
+    expect(prisma.member.count).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        where: expect.objectContaining({
+          organizationId: 'organization-1',
+          activationStatus: MemberActivationStatus.PENDING,
+        }),
+      }),
+    );
+  });
+
+  it('returns an empty organization-scoped bulk revoke result when no valid pending links exist', async () => {
+    prisma.member.findMany.mockResolvedValue([]);
+
+    const result = await service.bulkRevokeActivationLinks(
+      'organization-1',
+      'admin-1',
+    );
+
+    expect(prisma.member.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          organizationId: 'organization-1',
+          activationStatus: MemberActivationStatus.PENDING,
+        }),
+      }),
+    );
+    expect(result).toMatchObject({
+      totalEligible: 0,
+      processed: 0,
+      revoked: 0,
+      skipped: 0,
+      failed: 0,
+      results: [],
+    });
+  });
+
+  it('returns an empty organization-scoped bulk resend result when no eligible email accounts exist', async () => {
+    prisma.member.findMany.mockResolvedValue([]);
+
+    const result = await service.bulkResendActivationEmails(
+      'organization-1',
+      'admin-1',
+    );
+
+    expect(prisma.member.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          organizationId: 'organization-1',
+          email: { not: null },
+        }),
+      }),
+    );
+    expect(result.totalEligible).toBe(0);
+    expect(result.sent).toBe(0);
+    expect(result.results).toEqual([]);
   });
 
 });
