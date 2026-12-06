@@ -25,7 +25,7 @@ Platform administration is not constitutional decision authority.
 | `elections.iec.close` | Dynamically derived Commissioner authority | Remains available during `CLOSURE_PENDING`; disappears when the Commission is closed or the appointment is no longer approved. |
 | `elections.voters.roll.freeze` | Dynamically derived Commissioner authority | Active Commission and approved linked Commissioner required. |
 | `elections.candidates.review` | Dynamically derived Commissioner authority | Active Commission and approved linked Commissioner required. |
-| `elections.elections.view` | Read-only platform and explicitly authorized review-role grants | Read access does not confer GA approval or Commissioner decision authority. The GA review-role grant awaits AI-02 confirmation. |
+| `elections.elections.view` | Read-only platform access and `GA_IEC_APPROVAL_AUTHORITY` | GA IEC decision recorders can inspect pending submissions; read access does not confer approval or Commissioner authority. |
 | `governance.election-handoffs.view` | Separate governance read-only permission | Must remain distinct from IEC decision permissions. Its catalogue/controller contract is still an AI-02 coordination dependency; the current Elections branch uses `governance.assignments.view` for handoff reads. |
 
 The shared authorization guard reads the permission metadata on the route and requires the matching constitutional authority role. A GA authority role does not satisfy Commissioner routes, and a Commissioner appointment does not satisfy GA approval routes.
@@ -72,7 +72,7 @@ The Elections service continues to verify the actor against the specific Commiss
 
 Protected election authority permissions are filtered from both custom roles and position-derived roles in effective-role resolution. The permission-management service also rejects assignment of protected IEC and decision permissions to ordinary custom roles.
 
-The seeded `IEC_COMMISSIONER` role code is reserved and cannot be manually assigned. The GA authority role code is also reserved and cannot be created as a custom role.
+The synthetic `IEC_COMMISSIONER` role code is reserved and cannot be manually assigned. Both `GENERAL_ASSEMBLY_DECISION_AUTHORITY` and `GA_IEC_APPROVAL_AUTHORITY` are reserved and cannot be created as custom roles.
 
 Technical setup remains available to Administrator and Super Administrator through the dedicated setup permission; setup does not grant approval or operational Commissioner permissions.
 
@@ -91,8 +91,8 @@ Technical setup remains available to Administrator and Super Administrator throu
 
 AI-02 has been asked to confirm:
 
-1. Whether `GA_IEC_APPROVAL_AUTHORITY` is the same authorized actor set for appointed-officer decisions and IEC GA approval, or whether IEC approval requires a distinct role.
-2. The authoritative governance record/process for identifying GA decision recorder(s), including expiry and withdrawal.
+1. The authoritative governance record/process for identifying GA IEC decision recorder(s), including expiry and withdrawal.
+2. Whether a GA-approved but unlinked Commissioner remains appointed with operational access withheld until account linkage, or whether GA approval must reject an unlinked entry.
 3. Whether a GA-approved but unlinked Commissioner remains appointed with operational access withheld until account linkage, or whether GA approval must reject an unlinked roster entry.
 
 Until those points are confirmed, no actual GA users are assigned. The IEC GA role and its permissions are seeded, but access remains unassigned and therefore fail-closed.
