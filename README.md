@@ -167,3 +167,8 @@ The additive Prisma migration is `20261206160000_add_support_cases`. It creates 
 The Feedback module provides a persisted member feedback workflow. Member requests are scoped to the authenticated linked member and organization. Administration reads and updates feedback using the existing `communication.member_communications.view` and `communication.member_communications.manage` permissions. Staff responses are saved before the central NotificationsService is invoked to notify the member; notification failure does not discard feedback or its response.
 
 The additive Prisma migration is `20261206180000_add_member_feedback`. It creates feedback category/status enums and the MemberFeedback table, linked to existing organization and member records. This source change does not apply the migration to any database.
+
+
+## Secure file attachments
+
+The backend includes a private Cloudflare R2 attachment API. See [docs/attachments.md](docs/attachments.md) for configuration, upload flow, limits and current security boundaries.
