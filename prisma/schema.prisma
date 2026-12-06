@@ -565,6 +565,7 @@ model Notification {
   recipient   String
   subject     String?
   templateKey String?
+  deduplicationKey String? @unique
 
   providerMessageId String?
 
