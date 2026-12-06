@@ -13,6 +13,7 @@ import { HealthModule } from './health/health.module';
 import { MigrationsModule } from './migrations/migrations.module';
 import { ReportsModule } from './reports/reports.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { MessagesModule } from './messages/messages.module';
 import { GovernanceModule } from './governance/governance.module';
 import { FinanceModule } from './finance/finance.module';
 
@@ -36,6 +37,7 @@ import { FinanceModule } from './finance/finance.module';
     MigrationsModule,
     ReportsModule,
     NotificationsModule,
+    MessagesModule,
     GovernanceModule,
     FinanceModule,
   ],
