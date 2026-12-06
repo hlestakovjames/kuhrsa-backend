@@ -13,8 +13,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { Permissions } from '../auth/decorators/permissions/permissions.decorator';
 import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
 import { AuthenticatedRequest } from '../auth/types/authenticated-request';
-import { Roles } from '../auth/decorators/roles/roles.decorator';
-import { RolesGuard } from '../auth/guards/roles/roles.guard';
+import { SuperAdministratorGuard } from '../auth/guards/super-administrator.guard';
 
 import { MemberSource } from '../../generated/prisma/client';
 
@@ -94,8 +93,7 @@ export class MembersController {
   }
 
   @Post(':id/student-entitlement/verify')
-  @UseGuards(RolesGuard)
-  @Roles('SUPER_ADMINISTRATOR')
+  @UseGuards(SuperAdministratorGuard)
   async verifyStudentEntitlement(
     @Param('id') id: string,
     @Body() dto: VerifyStudentEntitlementDto,
