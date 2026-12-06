@@ -288,7 +288,7 @@ export class IecEstablishmentService {
     return { ...member, fullName };
   }
 
-  async replaceRejectedCommissioner(
+  async replaceUnapprovedCommissioner(
     organizationId: string,
     actorUserId: string,
     commissionId: string,
@@ -301,8 +301,11 @@ export class IecEstablishmentService {
     }
     const rejected = commission.commissioners.find((item) => item.id === commissionerId);
     if (!rejected) throw new NotFoundException('Commissioner nominee not found.');
-    if (rejected.status !== ElectoralCommissionerStatus.REJECTED) {
-      throw new ConflictException({ code: 'ONLY_GA_REJECTED_NOMINEES_CAN_BE_REPLACED' });
+    if (
+      rejected.status !== ElectoralCommissionerStatus.REJECTED &&
+      rejected.status !== ElectoralCommissionerStatus.PROPOSED
+    ) {
+      throw new ConflictException({ code: 'ONLY_UNAPPROVED_NOMINEES_CAN_BE_REPLACED' });
     }
 
     const replacement = await this.findVerifiedMember(organizationId, memberNumber);
@@ -318,7 +321,7 @@ export class IecEstablishmentService {
           id: commissionerId,
           commissionId,
           organizationId,
-          status: ElectoralCommissionerStatus.REJECTED,
+          status: { in: [ElectoralCommissionerStatus.REJECTED, ElectoralCommissionerStatus.PROPOSED] },
         },
         data: {
           memberId: replacement.id,
