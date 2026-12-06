@@ -72,8 +72,8 @@ export class NotificationsService {
     type: NotificationType,
   ): EmailSenderCategory {
     const categoryByType: Record<NotificationType, EmailSenderCategory> = {
-      [NotificationType.MIGRATION_WELCOME]: 'GENERAL',
-      [NotificationType.MEMBER_WELCOME]: 'GENERAL',
+      [NotificationType.MIGRATION_WELCOME]: 'VERIFICATION',
+      [NotificationType.MEMBER_WELCOME]: 'VERIFICATION',
       [NotificationType.ACCOUNT_ACTIVATED]: 'NOTIFICATIONS',
       [NotificationType.MEMBERSHIP_RENEWAL]: 'NOTIFICATIONS',
       [NotificationType.PAYMENT_CONFIRMATION]: 'NOTIFICATIONS',
