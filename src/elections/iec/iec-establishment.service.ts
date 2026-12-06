@@ -537,7 +537,8 @@ export class IecEstablishmentService {
             item.member.status !== 'ACTIVE' ||
             item.member.activationStatus !== 'COMPLETED' ||
             !item.member.userId ||
-            item.member.user?.status !== 'ACTIVE' ||
+            !item.member.user ||
+            item.member.user.status !== 'ACTIVE' ||
             item.member.user.isSystemOwner ||
             item.member.membershipPeriods.length === 0
           )) {
