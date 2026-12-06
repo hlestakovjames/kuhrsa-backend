@@ -4,7 +4,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  ValidateIf,
   Max,
   Min,
   MinLength,
@@ -82,9 +81,8 @@ export class UpdateMemberDto {
    * Account linking remains a separate operation.
    */
 
-  @ValidateIf((_dto, value) => value !== undefined)
+  @IsOptional()
   @IsEmail()
-  @IsNotEmpty()
   email?: string;
 
   @IsOptional()

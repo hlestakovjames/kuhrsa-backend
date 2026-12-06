@@ -16,6 +16,21 @@ import { SmsService } from './sms/sms.service';
 import { buildMemberWelcomeTemplate } from './templates/member-welcome.template';
 import { buildMigrationWelcomeTemplate } from './templates/migration-welcome.template';
 
+export type EmailSenderCategory =
+  | 'GENERAL'
+  | 'VERIFICATION'
+  | 'NOTIFICATIONS'
+  | 'SECURITY'
+  | 'SUPPORT';
+
+export interface CentralEmailMessage {
+  senderCategory: EmailSenderCategory;
+  recipient: string;
+  subject: string;
+  html: string;
+  text: string;
+}
+
 interface MemberNotificationRecord {
   id: string;
   memberNumber: string;
@@ -53,8 +68,81 @@ export class NotificationsService {
     return process.env.FRONTEND_URL?.trim() || 'http://localhost:3000';
   }
 
-  private getEmailFrom(): string {
-    return process.env.EMAIL_FROM?.trim() || 'KUHRSA <onboarding@resend.dev>';
+  private getEmailSenderCategory(
+    type: NotificationType,
+  ): EmailSenderCategory {
+    const categoryByType: Record<NotificationType, EmailSenderCategory> = {
+      [NotificationType.MIGRATION_WELCOME]: 'VERIFICATION',
+      [NotificationType.MEMBER_WELCOME]: 'VERIFICATION',
+      [NotificationType.ACCOUNT_ACTIVATED]: 'NOTIFICATIONS',
+      [NotificationType.MEMBERSHIP_RENEWAL]: 'NOTIFICATIONS',
+      [NotificationType.PAYMENT_CONFIRMATION]: 'NOTIFICATIONS',
+      [NotificationType.PASSWORD_RESET]: 'SECURITY',
+      [NotificationType.GENERAL_NOTICE]: 'GENERAL',
+    };
+
+    const category = categoryByType[type];
+
+    if (!category) {
+      throw new Error(
+        `No approved email sender category is mapped for notification type: ${String(type)}.`,
+      );
+    }
+
+    return category;
+  }
+
+  private getEmailFromCategory(category: EmailSenderCategory): string {
+    const environmentKey = `EMAIL_FROM_${category}`;
+    const sender = process.env[environmentKey]?.trim();
+
+    if (!sender) {
+      throw new Error(
+        `Required email sender configuration ${environmentKey} is missing.`,
+      );
+    }
+
+    return sender;
+  }
+
+  private getEmailFrom(type: NotificationType): string {
+    return this.getEmailFromCategory(this.getEmailSenderCategory(type));
+  }
+
+  /**
+   * Shared provider entry point for workflows that need a sender identity
+   * before their domain-specific notification type/workflow is introduced.
+   * Callers supply content and a category, never a From address or provider.
+   */
+  async sendEmailWithSender(message: CentralEmailMessage) {
+    if (!this.resend) {
+      throw new Error('RESEND_API_KEY is not configured.');
+    }
+
+    const from = this.getEmailFromCategory(message.senderCategory);
+    const replyTo =
+      message.senderCategory === 'SUPPORT'
+        ? process.env.EMAIL_REPLY_TO_SUPPORT?.trim()
+        : undefined;
+
+    const result = await this.resend.emails.send({
+      from,
+      to: message.recipient,
+      ...(replyTo ? { replyTo } : {}),
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+    });
+
+    if (result.error) {
+      throw new Error(result.error.message);
+    }
+
+    return {
+      providerMessageId: result.data?.id || null,
+      recipient: message.recipient,
+      senderCategory: message.senderCategory,
+    };
   }
 
   private async getMember(
@@ -103,6 +191,7 @@ export class NotificationsService {
     recipient: string;
     subject?: string;
     templateKey?: string;
+    deduplicationKey?: string;
     metadata?: Prisma.InputJsonValue;
     status?: NotificationStatus;
     sentAt?: Date;
@@ -119,6 +208,7 @@ export class NotificationsService {
         recipient: data.recipient,
         subject: data.subject,
         templateKey: data.templateKey,
+        deduplicationKey: data.deduplicationKey,
         metadata: data.metadata,
       },
     });
@@ -175,7 +265,7 @@ export class NotificationsService {
       const subject = notification.subject || 'KUHRSA Notification';
 
       const result = await this.resend.emails.send({
-        from: this.getEmailFrom(),
+        from: this.getEmailFrom(notification.type),
         to: notification.recipient,
         subject,
         html,
@@ -370,9 +460,12 @@ export class NotificationsService {
   async sendMemberWelcome(memberId: string) {
     const member = await this.getMember(memberId);
 
-    if (member.source !== MemberSource.MANUAL_ENTRY) {
+    if (
+      member.source !== MemberSource.MANUAL_ENTRY &&
+      member.source !== MemberSource.REGISTRATION
+    ) {
       throw new Error(
-        'Member welcome notifications are only available for manually entered members.',
+        'Member welcome notifications are only available for manually entered or newly registered members.',
       );
     }
 
@@ -383,9 +476,7 @@ export class NotificationsService {
     const firstName = member.user?.firstName?.trim() || 'Member';
     const lastName = member.user?.lastName?.trim() || '';
 
-    const activationUrl = `${this.getApplicationUrl()}/activate-membership?member=${encodeURIComponent(
-      member.memberNumber,
-    )}`;
+    const activationUrl = `${this.getApplicationUrl()}/login?mode=activate`;
 
     const identifier =
       member.registrationNumber ||
@@ -419,7 +510,11 @@ export class NotificationsService {
     return this.sendNotification(notification.id);
   }
 
-  async sendMigrationWelcome(memberId: string, organizationId?: string) {
+  async sendMigrationWelcome(
+    memberId: string,
+    organizationId?: string,
+    channels: { email?: boolean; sms?: boolean } = {},
+  ) {
     const member = await this.getMember(memberId, organizationId);
 
     if (
@@ -435,9 +530,7 @@ export class NotificationsService {
 
     const lastName = member.user?.lastName?.trim() || '';
 
-    const activationUrl = `${this.getApplicationUrl()}/activate-membership?member=${encodeURIComponent(
-      member.memberNumber,
-    )}`;
+    const activationUrl = `${this.getApplicationUrl()}/login?mode=activate`;
 
     const identifier =
       member.registrationNumber ||
@@ -456,7 +549,7 @@ export class NotificationsService {
 
     const results: Array<unknown> = [];
 
-    if (member.email) {
+    if (channels.email !== false && member.email) {
       const notification = await this.createNotification({
         organizationId: member.organizationId,
         memberId: member.id,
@@ -475,7 +568,7 @@ export class NotificationsService {
       results.push(await this.sendNotification(notification.id));
     }
 
-    if (member.phone) {
+    if (channels.sms !== false && member.phone) {
       const smsText =
         `KUHRSA: Membership migrated. ` +
         `Member No: ${member.memberNumber}. ` +
@@ -515,9 +608,7 @@ export class NotificationsService {
       throw new Error('Member does not have a phone number.');
     }
 
-    const activationUrl = `${this.getApplicationUrl()}/activate-membership?member=${encodeURIComponent(
-      member.memberNumber,
-    )}`;
+    const activationUrl = `${this.getApplicationUrl()}/login?mode=activate`;
 
     const smsText =
       `KUHRSA: Membership migrated. ` +
@@ -544,10 +635,16 @@ export class NotificationsService {
     organizationId: string,
     type: NotificationType,
     subject: string,
+    message = subject,
   ) {
     const member = await this.getMember(memberId, organizationId);
+    const escapedMessage = message.replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    })[character] || character);
 
-    return this.createNotification({
+    // Persist the portal notification first. Email delivery is a separate channel
+    // and must never prevent the in-app notification from being available.
+    const inAppNotification = await this.createNotification({
       organizationId: member.organizationId,
       memberId: member.id,
       userId: member.user?.id,
@@ -556,11 +653,136 @@ export class NotificationsService {
       recipient: member.memberNumber,
       subject,
       templateKey: 'member-in-app',
+      metadata: { message },
       status: NotificationStatus.SENT,
       sentAt: new Date(),
     });
+
+    if (member.email) {
+      try {
+        const emailNotification = await this.createNotification({
+          organizationId: member.organizationId,
+          memberId: member.id,
+          userId: member.user?.id,
+          type,
+          channel: NotificationChannel.EMAIL,
+          recipient: member.email,
+          subject,
+          templateKey: 'member-notification-email',
+          metadata: {
+            text: message,
+            html: `<p>${escapedMessage.replace(/\n/g, '<br/>')}</p>`,
+          },
+        });
+
+        // sendNotification records provider failures; this catch also protects
+        // the already-persisted portal notification from email-record failures.
+        await this.sendNotification(emailNotification.id);
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Unknown email notification error.';
+        this.logger.error(`Email counterpart for portal notification ${inAppNotification.id} could not be queued: ${errorMessage}`);
+      }
+    }
+
+    return inAppNotification;
   }
 
+  async notifyMemberEvent(
+    memberId: string, organizationId: string, eventId: string, eventVersion: string,
+    subject: string, message: string,
+  ) {
+    const member = await this.getMember(memberId, organizationId);
+    const deduplicationKey = `event:${eventId}:member:${memberId}:${eventVersion}`;
+    const inAppDeduplicationKey = `in-app:${deduplicationKey}`;
+
+    // Event lifecycle updates appear in the member portal even when the member
+    // has no email address or the external email provider is unavailable.
+    const existingInApp = await this.prisma.notification.findUnique({
+      where: { deduplicationKey: inAppDeduplicationKey },
+    });
+    if (!existingInApp) {
+      try {
+        await this.createNotification({
+          organizationId: member.organizationId,
+          memberId: member.id,
+          userId: member.user?.id,
+          type: NotificationType.GENERAL_NOTICE,
+          channel: NotificationChannel.IN_APP,
+          recipient: member.memberNumber,
+          subject,
+          templateKey: 'event-lifecycle',
+          deduplicationKey: inAppDeduplicationKey,
+          metadata: { message },
+          status: NotificationStatus.SENT,
+          sentAt: new Date(),
+        });
+      } catch (error) {
+        if ((error as { code?: string })?.code !== 'P2002') throw error;
+      }
+    }
+
+    if (!member.email) {
+      return {
+        status: 'IN_APP_CREATED',
+        emailStatus: 'SKIPPED',
+        reason: 'MEMBER_EMAIL_UNAVAILABLE',
+      };
+    }
+
+    const existing = await this.prisma.notification.findUnique({ where: { deduplicationKey } });
+    if (existing) {
+      // A FAILED delivery may be retried up to three total attempts. The conditional
+      // update is the atomic claim: concurrent callers cannot both reclaim it.
+      if (existing.status === NotificationStatus.FAILED && existing.attempts < 3) {
+        const claimed = await this.prisma.notification.updateMany({
+          where: {
+            id: existing.id,
+            status: NotificationStatus.FAILED,
+            attempts: { lt: 3 },
+          },
+          data: {
+            status: NotificationStatus.PENDING,
+            failedAt: null,
+            errorMessage: null,
+          },
+        });
+        if (claimed.count === 1) return this.sendNotification(existing.id);
+      }
+      // PENDING means another worker owns delivery (or an earlier worker stopped).
+      // SENT is terminal. FAILED after three attempts remains durable for review.
+      const latest = await this.prisma.notification.findUnique({ where: { id: existing.id } });
+      const retryExhausted = (latest?.attempts ?? existing.attempts) >= 3;
+      return {
+        notificationId: existing.id,
+        status: latest?.status ?? existing.status,
+        duplicate: true,
+        ...(retryExhausted ? { retryExhausted: true } : {}),
+      };
+    }
+    const escapedMessage = message.replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    })[character] || character);
+    let notification: { id: string };
+    try {
+      notification = await this.createNotification({
+        organizationId: member.organizationId, memberId: member.id, userId: member.user?.id,
+        type: NotificationType.GENERAL_NOTICE, channel: NotificationChannel.EMAIL,
+        recipient: member.email, subject, templateKey: 'event-lifecycle', deduplicationKey,
+        metadata: { text: message, html: `<p>${escapedMessage.replace(/\n/g, '<br/>')}</p>` },
+      });
+    } catch (error) {
+      if ((error as { code?: string })?.code === 'P2002') {
+        const duplicate = await this.prisma.notification.findUnique({ where: { deduplicationKey } });
+        if (duplicate) {
+          return { notificationId: duplicate.id, status: duplicate.status, duplicate: true };
+        }
+      }
+      const errorMessage = error instanceof Error ? error.message : 'Unknown email queueing error.';
+      this.logger.error(`Email counterpart for event notification ${deduplicationKey} could not be queued: ${errorMessage}`);
+      return { status: 'IN_APP_CREATED', emailStatus: 'FAILED', reason: 'EMAIL_QUEUE_FAILED' };
+    }
+    return this.sendNotification(notification.id);
+  }
   async notifyMemberAccountActivated(
     memberId: string,
     organizationId: string,
@@ -656,13 +878,35 @@ export class NotificationsService {
           createdAt: true,
           sentAt: true,
           readAt: true,
+          metadata: true,
         },
       }),
       this.prisma.notification.count({ where }),
     ]);
 
     return {
-      data: notifications,
+      data: notifications.map((notification) => {
+        const metadata =
+          notification.metadata &&
+          typeof notification.metadata === 'object' &&
+          !Array.isArray(notification.metadata)
+            ? notification.metadata
+            : {};
+        return {
+          id: notification.id,
+          type: notification.type,
+          channel: notification.channel,
+          status: notification.status,
+          subject: notification.subject,
+          createdAt: notification.createdAt,
+          sentAt: notification.sentAt,
+          readAt: notification.readAt,
+          message:
+            typeof metadata.message === 'string'
+              ? metadata.message
+              : null,
+        };
+      }),
       pagination: {
         page,
         limit,
@@ -926,6 +1170,97 @@ export class NotificationsService {
         sms,
         inApp,
       },
+    };
+  }
+
+  /**
+   * Retries every currently failed external delivery in the authenticated
+   * organization's scope. Rows are claimed atomically and processed
+   * sequentially to avoid a burst of provider requests. In-app records are
+   * intentionally excluded because they are not externally deliverable.
+   */
+  async retryAllFailed(organizationId: string) {
+    const eligible = await this.prisma.notification.findMany({
+      where: {
+        organizationId,
+        status: NotificationStatus.FAILED,
+        channel: { in: [NotificationChannel.EMAIL, NotificationChannel.SMS] },
+      },
+      select: { id: true, channel: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    let claimed = 0;
+    let sent = 0;
+    let failed = 0;
+    let skipped = 0;
+
+    for (const notification of eligible) {
+      // The conditional update is the per-record claim. A concurrent bulk
+      // request or individual retry can win, but cannot also claim this row.
+      const claim = await this.prisma.notification.updateMany({
+        where: {
+          id: notification.id,
+          organizationId,
+          status: NotificationStatus.FAILED,
+          channel: notification.channel,
+        },
+        data: {
+          status: NotificationStatus.PENDING,
+          failedAt: null,
+          errorMessage: null,
+        },
+      });
+
+      if (claim.count !== 1) {
+        skipped += 1;
+        continue;
+      }
+
+      claimed += 1;
+
+      try {
+        const result =
+          notification.channel === NotificationChannel.EMAIL
+            ? await this.sendNotification(notification.id)
+            : await this.sendSmsNotification(notification.id);
+
+        if (result.status === NotificationStatus.SENT) {
+          sent += 1;
+        } else {
+          failed += 1;
+        }
+      } catch (error) {
+        // A malformed stored payload or validation error must not abort the
+        // rest of the batch or leave this claimed record stuck as PENDING.
+        const errorMessage =
+          error instanceof Error ? error.message : 'Unknown retry error.';
+
+        await this.prisma.notification.updateMany({
+          where: {
+            id: notification.id,
+            organizationId,
+            status: NotificationStatus.PENDING,
+          },
+          data: {
+            status: NotificationStatus.FAILED,
+            failedAt: new Date(),
+            errorMessage,
+          },
+        });
+        failed += 1;
+        this.logger.error(
+          `Bulk retry for notification ${notification.id} failed: ${errorMessage}`,
+        );
+      }
+    }
+
+    return {
+      totalEligible: eligible.length,
+      claimed,
+      sent,
+      failed,
+      skipped,
     };
   }
 

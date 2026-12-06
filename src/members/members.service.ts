@@ -1321,29 +1321,83 @@ export class MembersService {
     );
 
     /*
-     * For manually entered members, the activation resend should
-     * also send the MEMBER_WELCOME notification.
-     *
-     * Migration members continue using the existing migration
-     * notification workflow.
+     * Activation credentials are committed before delivery is attempted.
+     * Keep delivery outcome separate so callers can distinguish a valid
+     * regenerated activation state from a successfully delivered message.
      */
-    if (member.source === MemberSource.MANUAL_ENTRY && member.email) {
-      try {
-        await this.notificationsService.sendMemberWelcome(member.id);
-      } catch (error) {
-        const message =
-          error instanceof Error
-            ? error.message
-            : 'Unknown member welcome notification error.';
+    let emailDelivery: {
+      status: 'SENT' | 'FAILED' | 'SKIPPED' | 'UNKNOWN';
+      recipient: string | null;
+      errorMessage?: string;
+    } = {
+      status: member.email ? 'UNKNOWN' : 'SKIPPED',
+      recipient: member.email,
+    };
+    let smsDelivery: {
+      status: 'SENT' | 'FAILED' | 'SKIPPED' | 'UNKNOWN';
+      recipient: string | null;
+      errorMessage?: string;
+    } = {
+      status: 'SKIPPED',
+      recipient: null,
+    };
 
-        console.error(
-          `Member activation resend notification failed for ${member.id}: ${message}`,
+    try {
+      if (member.source === MemberSource.MANUAL_ENTRY) {
+        if (member.email) {
+          const result = await this.notificationsService.sendMemberWelcome(
+            member.id,
+          );
+          emailDelivery.status =
+            result.status === 'SENT'
+              ? 'SENT'
+              : result.status === 'FAILED'
+                ? 'FAILED'
+                : 'UNKNOWN';
+        }
+      } else {
+        const results = await this.notificationsService.sendMigrationWelcome(
+          member.id,
+          organizationId,
+          { email: true, sms: false },
         );
+
+        if (member.email) {
+          const emailResult = results[0] as
+            | { status?: string }
+            | undefined;
+          emailDelivery.status =
+            emailResult?.status === 'SENT' ||
+            emailResult?.status === 'FAILED'
+              ? emailResult.status
+              : 'UNKNOWN';
+        }
       }
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unknown activation notification delivery error.';
+
+      if (member.email) {
+        emailDelivery = {
+          status: 'FAILED',
+          recipient: member.email,
+          errorMessage: message,
+        };
+      }
+      this.logger.warn(
+        `Activation notification delivery failed for member ${member.id}: ${message}`,
+      );
     }
 
     return {
-      message: 'A new membership activation link has been generated.',
+      message: 'Activation credentials have been regenerated.',
+      activationGenerated: true,
+      notificationDelivery: {
+        email: emailDelivery,
+        sms: smsDelivery,
+      },
       member: {
         id: member.id,
         memberNumber: member.memberNumber,

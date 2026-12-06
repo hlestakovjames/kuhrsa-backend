@@ -993,13 +993,6 @@ export class MigrationsService {
         );
       }
 
-      if (!row.email || !this.toEmail(row.email)) {
-        throw new ConflictException({
-          code: 'MIGRATION_EMAIL_REQUIRED',
-          message: `Migration row ${row.rowNumber} must contain a valid email address.`,
-        });
-      }
-
       const memberNumber = await this.memberNumberService.generate(
         row.category,
         tx,
@@ -1309,8 +1302,6 @@ export class MigrationsService {
 
     const position = this.toStringValue(row.position);
 
-    const rawEmail = this.toStringValue(row.email);
-
     const email = this.toEmail(row.email);
 
     const phone = this.normalizePhone(this.toStringValue(row.phone));
@@ -1357,14 +1348,6 @@ export class MigrationsService {
         'INVALID_CATEGORY',
         'Category must be STUDENT, ALUMNI, or LECTURER.',
       );
-    }
-
-    if (!rawEmail) {
-      return failure('EMAIL_REQUIRED', 'A member email address is required.');
-    }
-
-    if (!email) {
-      return failure('INVALID_EMAIL', 'A valid member email address is required.');
     }
 
     if (!firstName || !lastName) {
