@@ -80,7 +80,7 @@ export class ElectionApplicationsController {
 
   @Post('applications/:id/review')
   @UseGuards(IecCommissionerGuard, PermissionsGuard)
-  @Permissions('elections.candidates.review')
+  @Permissions('elections.candidates.review', 'elections.candidates.approve')
   reviewApplication(
     @Param('id') id: string,
     @Body() body: ReviewElectionApplicationDto,
