@@ -11,6 +11,23 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
+const PROTECTED_ELECTION_PERMISSION_CODES = new Set([
+  'elections.voters.roll.freeze',
+  'elections.candidates.review',
+  'elections.candidates.approve',
+  'elections.eligibility.manage',
+  'elections.voters.manage',
+  'elections.voting.manage',
+  'elections.results.finalize',
+]);
+
+function isProtectedElectionPermission(code: string) {
+  return (
+    code.startsWith('elections.iec.') ||
+    PROTECTED_ELECTION_PERMISSION_CODES.has(code)
+  );
+}
+
 interface SafeUserRecord {
   id: string;
   organizationId: string;
@@ -830,6 +847,7 @@ export class UsersService {
                 typeof code === 'string' &&
                 !code.startsWith('users.') &&
                 !code.startsWith('system.') &&
+                !isProtectedElectionPermission(code) &&
                 !protectedCustomRolePermissionCodes.has(code)
               );
             },
@@ -873,6 +891,7 @@ export class UsersService {
                 typeof code === 'string' &&
                 !code.startsWith('users.') &&
                 !code.startsWith('system.') &&
+                !isProtectedElectionPermission(code) &&
                 !protectedGovernancePermissionCodes.has(code)
               );
             },
