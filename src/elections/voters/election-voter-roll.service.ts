@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { evaluateMembershipEligibility } from '../../members/membership-eligibility';
 import { PrismaService } from '../../prisma/prisma.service';
 
-const POLICY_VERSION = 'KUHRSA-MEMBERSHIP-ELIGIBILITY-1';
+const POLICY_VERSION = 'KUHRSA-MEMBERSHIP-ELIGIBILITY-2';
 
 function parseInstitutionalDate(value: string): Date {
   const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
