@@ -26,6 +26,7 @@ describe('IecAuthorityGuard', () => {
     ['ordinary Administrator', { isSystemOwner: false, userRoles: [{ role: { code: 'ADMINISTRATOR' } }] }],
     ['Super Administrator', { isSystemOwner: false, userRoles: [{ role: { code: 'SUPER_ADMINISTRATOR' } }] }],
     ['System Owner', { isSystemOwner: true, userRoles: [{ role: { code: 'SUPER_ADMINISTRATOR' } }] }],
+    ['System Owner role', { isSystemOwner: true, userRoles: [{ role: { code: 'SYSTEM_OWNER' } }] }],
     ['ordinary Executive', { isSystemOwner: false, userRoles: [{ role: { code: 'EXECUTIVE' } }] }],
   ])('does not infer IEC authority from %s status', (_label, user) => {
     expect(() =>
