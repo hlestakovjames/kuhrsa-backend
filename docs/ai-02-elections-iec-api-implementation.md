@@ -49,7 +49,7 @@ Status: implementation branch; review required. No migration is applied to a liv
 - `POST /elections/commissions/:id/commissioners` — requires `elections.iec.setup`; exactly seven entries.
 - `POST /elections/commissions/:id/submit-for-ga-approval` — requires `elections.iec.setup`.
 - `POST /elections/commissions/:id/ga-approval` — requires `elections.iec.approval.record` for ordinary users and a separate actor from the IEC setup creator. Ordinary Super Administrator/Administrator roles cannot use their platform role as decision authority. The protected System Owner retains the distinct owner-level guard/permission exception; this does not confer Commissioner status.
-- `POST /elections/commissions/:id/internal-leadership` — requires `elections.iec.commissioner`; approved Commissioner only. Requires selected approved Commissioner, office, election date, resolution reference, attendees and votes-for/against/abstentions; vote counts must reconcile. The system records the certified collective decision without imposing an unapproved quorum or majority threshold. Requires selected approved Commissioner, office, election date, resolution reference, attendees and votes-for/against/abstentions; vote counts must reconcile. The system records the certified collective decision without imposing an unapproved quorum or majority threshold.
+- `POST /elections/commissions/:id/internal-leadership` — requires `elections.iec.commissioner`; approved Commissioner only. Requires selected approved Commissioner, office, election date, resolution reference, attendees and votes-for/against/abstentions; vote counts must reconcile. The system records the certified collective decision without imposing an unapproved quorum or majority threshold.
 - `POST /elections/cycles/:id/open-nominations` — requires `elections.iec.commissioner`; approved Commissioner, University approval evidence and ordered nomination/campaign/voting windows required.
 - `GET /elections/cycles/:id/applications` — requires `elections.candidates.view`; active IEC required.
 - `POST /elections/applications/:id/review` — requires `elections.candidates.review`; approved Commissioner only.
@@ -61,7 +61,7 @@ Status: implementation branch; review required. No migration is applied to a liv
 - `GET /elections/cycles/:id/voter-roll` — requires `elections.voters.roll.view`; active approved Commissioner; returns summary/hash only, never member identities.
 
 ### Member-facing
-- `GET /elections/member/eligibility`
+- `GET /elections/member/iec-commissions` — authenticated member; returns only active IEC commissions to which the linked member is an approved Commissioner.\n- `GET /elections/member/eligibility`
 - `GET /elections/member/open-cycles`
 - `GET /elections/member/elective-positions`
 - `GET /elections/member/running-mate?memberNumber=...`
