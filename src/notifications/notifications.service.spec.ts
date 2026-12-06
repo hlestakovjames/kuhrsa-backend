@@ -410,4 +410,45 @@ describe('NotificationsService member access', () => {
       type: NotificationType.GENERAL_NOTICE,
     });
   });
+  
+  it('sends the existing member activation welcome email for a public registration source', async () => {
+    prisma.member.findFirst.mockResolvedValue({
+      id: memberId,
+      memberNumber: 'KUHRSA-REG-001',
+      category: 'STUDENT',
+      email: 'new-member@example.com',
+      phone: '254712345678',
+      registrationNumber: 'STU-123',
+      nationalId: null,
+      staffNumber: null,
+      organizationId,
+      source: 'REGISTRATION',
+      user: { id: userId, firstName: 'New', lastName: 'Member' },
+    });
+    const send = jest.spyOn(service, 'sendNotification').mockResolvedValue({
+      notificationId: 'welcome-1',
+      status: 'SENT',
+    } as any);
+
+    await expect(service.sendMemberWelcome(memberId)).resolves.toEqual(
+      expect.objectContaining({ status: 'SENT' }),
+    );
+
+    expect(prisma.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        organizationId,
+        memberId,
+        type: NotificationType.MEMBER_WELCOME,
+        channel: NotificationChannel.EMAIL,
+        recipient: 'new-member@example.com',
+        templateKey: 'member-welcome',
+        subject: 'Welcome to KUHRSA — Activate Your Account',
+        metadata: expect.objectContaining({
+          text: expect.stringContaining('/activate-membership?member=KUHRSA-REG-001'),
+        }),
+      }),
+    });
+    expect(send).toHaveBeenCalledWith('notification-1');
+  });
+
 });
