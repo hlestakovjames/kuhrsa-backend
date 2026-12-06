@@ -175,13 +175,14 @@ All backend email delivery must pass through `NotificationsService`; domain serv
 
 | Notification type | Sender category |
 |---|---|
-| `MIGRATION_WELCOME`, `MEMBER_WELCOME`, `GENERAL_NOTICE` | `EMAIL_FROM_GENERAL` |
+| `MEMBER_WELCOME`, `MIGRATION_WELCOME` | `EMAIL_FROM_VERIFICATION` |
+| `GENERAL_NOTICE` | `EMAIL_FROM_GENERAL` |
 | `ACCOUNT_ACTIVATED`, `MEMBERSHIP_RENEWAL`, `PAYMENT_CONFIRMATION` | `EMAIL_FROM_NOTIFICATIONS` |
 | `PASSWORD_RESET` | `EMAIL_FROM_SECURITY` |
 
 The selected sender variable must be configured and non-blank. Missing configuration and unknown runtime notification types fail closed. No hardcoded sender fallback or legacy `EMAIL_FROM` fallback is permitted. Add a type to the exhaustive routing map and tests before introducing a new email workflow.
 
-The approved `EMAIL_FROM_VERIFICATION` and `EMAIL_FROM_SUPPORT` values are configured in `.env.example`, but the inspected schema/source does not yet contain dedicated registration-verification or support-message delivery workflows. They are not active routes. `EMAIL_REPLY_TO_SUPPORT` remains optional and is not wired until a monitored support reply path exists. The current `PASSWORD_RESET` type maps to the security sender, but an operational password-reset workflow has not been established in the inspected auth controller/service.
+`MEMBER_WELCOME` and `MIGRATION_WELCOME` use the verification sender because these messages carry the membership activation entry point. The existing member-activation owner controls token creation, expiry, invalidation and the resend endpoint; that owner must call the appropriate central welcome method when wiring or retrying activation. The Notifications module supplies the approved sender and delivery capability without creating a second token lifecycle. `EMAIL_FROM_SUPPORT` is available through `sendEmailWithSender({ senderCategory: 'SUPPORT', ... })` for the support workflow owner to connect. `EMAIL_REPLY_TO_SUPPORT` remains optional and is not wired until a monitored support reply path exists. The current `PASSWORD_RESET` type maps to the security sender, but an operational password-reset workflow has not been established in the inspected auth controller/service.
 
 Keep the approved variable names unchanged. Production deployment values and live Resend delivery must be verified separately.
 
