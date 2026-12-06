@@ -929,7 +929,8 @@ export class UsersService {
     const isActiveLinkedMember =
       (user as any).status === 'ACTIVE' &&
       linkedMember?.userId === (user as any).id &&
-      linkedMember?.status === 'ACTIVE';
+      linkedMember?.status === 'ACTIVE' &&
+      ['COMPLETED', 'NOT_REQUIRED'].includes(linkedMember?.activationStatus);
 
     const activeCommissionerNominations = isActiveLinkedMember
       ? commissionerNominations.filter(
