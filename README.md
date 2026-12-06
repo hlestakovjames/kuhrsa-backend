@@ -116,3 +116,54 @@ Deployment is managed outside this repository's local development commands. Foll
 ## License
 
 This repository is private project software. No license grant is implied by this README.
+
+## Centralized Resend sender routing
+
+All backend email delivery must pass through `NotificationsService`; domain services must not call Resend directly or hardcode a From address. Workflows without a persisted `NotificationType` can use `sendEmailWithSender({ senderCategory, recipient, subject, html, text })`; the category is restricted to the five approved identities and sender resolution remains centralized. The service maps every persisted `NotificationType` to an explicit sender category before dispatch:
+
+| Notification type | Sender category |
+|---|---|
+| `MEMBER_WELCOME`, `MIGRATION_WELCOME` | `EMAIL_FROM_VERIFICATION` |
+| `GENERAL_NOTICE` | `EMAIL_FROM_GENERAL` |
+| `ACCOUNT_ACTIVATED`, `MEMBERSHIP_RENEWAL`, `PAYMENT_CONFIRMATION` | `EMAIL_FROM_NOTIFICATIONS` |
+| `PASSWORD_RESET` | `EMAIL_FROM_SECURITY` |
+
+The selected environment variable is required for that category. Missing or blank configuration fails closed; there are no hardcoded sender fallbacks and no fallback from security or operational messages to the general identity. An unmapped runtime notification type is rejected. When adding a notification type, update the exhaustive category map, add sender-routing tests for the intended business workflow, and update the central notification architecture/progress documentation in the same change.
+
+The approved `EMAIL_FROM_VERIFICATION` and `EMAIL_FROM_SUPPORT` values remain configured in `.env.example`, but the current Prisma notification enum and inspected backend source do not yet contain a dedicated registration-verification or support-message delivery workflow. They are therefore not represented as active routes and must not be described as operational. Implement those workflows and their explicit sender-category mappings before using either identity. `EMAIL_REPLY_TO_SUPPORT` remains optional and is not currently passed to Resend because no support-message workflow or monitored reply path has been established.
+
+The exact approved variable names are `EMAIL_FROM_GENERAL`, `EMAIL_FROM_VERIFICATION`, `EMAIL_FROM_NOTIFICATIONS`, `EMAIL_FROM_SECURITY`, `EMAIL_FROM_SUPPORT`, and optional `EMAIL_REPLY_TO_SUPPORT`. Do not rename them. Production values are configured separately in the deployment environment; this README and `.env.example` do not prove that live values are configured.
+
+
+## Central Communication & Notifications
+
+KUHRSA uses one shared NotificationsService for member-facing in-app notifications and email delivery. Domain modules persist in-app notifications first, then send an email counterpart through the existing central Resend integration. Email failure does not remove an already-created portal notification. Member inbox responses expose safe plain-text message content only; raw metadata, provider details and email HTML are not returned.
+
+The service provides organization-scoped notification administration, member inbox/unread counts, read and read-all actions, delivery status and retry handling. Email sender identities are centrally selected from the approved `EMAIL_FROM_GENERAL`, `EMAIL_FROM_VERIFICATION`, `EMAIL_FROM_NOTIFICATIONS`, `EMAIL_FROM_SECURITY` and `EMAIL_FROM_SUPPORT` settings. Missing sender configuration fails closed. No domain module should hardcode a From address or create its own Resend integration.
+
+Public registration sends the existing activation welcome message after its registration transaction commits. Existing activation eligibility, identity checks and activation decisions remain unchanged. The existing membership resend action reports email delivery separately from regenerated activation credentials; migrated-member resend uses the verification email channel without sending SMS.
+
+Event lifecycle notifications use a persisted deduplication key to prevent duplicate deliveries during retries. The central service remains the single notification entry point for future KUHRSA modules.
+
+
+## Member messaging
+
+The Messages module provides authenticated member conversations with the KUHRSA team. Conversations and messages are persisted in PostgreSQL; member queries are constrained to the authenticated user's linked member record and organization. Administrative inbox operations require the existing `communication.messages.view` or `communication.messages.manage` permissions and are organization-scoped.
+
+Staff replies are persisted before the central NotificationsService is asked to create the member's in-app notification and email counterpart. A notification failure does not roll back or erase the message. The messaging schema change is delivered as the additive migration `20261206120000_add_member_messaging`; it must be applied to each target database through the approved migration process before the new API is deployed there. Do not apply it to production without explicit project-owner approval.
+
+
+## Member Support Cases
+
+The Support module builds structured case management on the existing Conversation and Message records. Each member request receives a unique reference, category, priority and lifecycle status, while its replies remain in the linked private conversation thread.
+
+Member endpoints derive the user, organization and linked member identity from the authenticated request. Staff endpoints use the existing `communication.member_communications.view` and `communication.member_communications.manage` permissions and enforce organization scope. Staff replies are persisted before the central `NotificationsService.createMemberInAppNotification` path creates the member's in-app notification and email counterpart; notification delivery failure does not discard the support reply.
+
+The additive Prisma migration is `20261206160000_add_support_cases`. It creates the SupportCase table and category/priority/status enums, linked to the existing member, organization and conversation records. It does not modify existing conversations, messages, notification history, membership or finance records. Apply the migration to each target database through the approved deployment process; this code change does not apply it to production.
+
+
+## Member Feedback
+
+The Feedback module provides a persisted member feedback workflow. Member requests are scoped to the authenticated linked member and organization. Administration reads and updates feedback using the existing `communication.member_communications.view` and `communication.member_communications.manage` permissions. Staff responses are saved before the central NotificationsService is invoked to notify the member; notification failure does not discard feedback or its response.
+
+The additive Prisma migration is `20261206180000_add_member_feedback`. It creates feedback category/status enums and the MemberFeedback table, linked to existing organization and member records. This source change does not apply the migration to any database.

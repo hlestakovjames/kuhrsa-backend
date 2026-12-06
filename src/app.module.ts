@@ -13,6 +13,9 @@ import { HealthModule } from './health/health.module';
 import { MigrationsModule } from './migrations/migrations.module';
 import { ReportsModule } from './reports/reports.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { MessagesModule } from './messages/messages.module';
+import { SupportModule } from './support/support.module';
+import { FeedbackModule } from './feedback/feedback.module';
 import { GovernanceModule } from './governance/governance.module';
 import { FinanceModule } from './finance/finance.module';
 
@@ -36,6 +39,9 @@ import { FinanceModule } from './finance/finance.module';
     MigrationsModule,
     ReportsModule,
     NotificationsModule,
+    MessagesModule,
+    SupportModule,
+    FeedbackModule,
     GovernanceModule,
     FinanceModule,
   ],
