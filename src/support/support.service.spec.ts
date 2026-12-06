@@ -90,6 +90,7 @@ describe('SupportService', () => {
     expect(notifications.createMemberInAppNotification).toHaveBeenCalledWith(
       memberId, organizationId, NotificationType.GENERAL_NOTICE,
       'Support update: SUP-2026-ABCD', 'We are reviewing your request.',
+      'activityNotifications',
     );
   });
 
