@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Logger,
@@ -14,6 +15,7 @@ import {
   MemberCategory,
   MemberSource,
   MembershipPeriodStatus,
+  StudentEntitlementStatus,
   Prisma,
   UserStatus,
 } from '../../generated/prisma/client';
@@ -26,6 +28,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateMemberDto } from './dto/create-member.dto';
 import { LinkMemberAccountDto } from './dto/link-member-account.dto';
 import { UpdateMemberDto } from './dto/update-member.dto';
+import { VerifyStudentEntitlementDto } from './dto/verify-student-entitlement.dto';
 import { MemberNumberService } from './member-number.service';
 
 interface SafeMemberRecord {
@@ -1719,6 +1722,104 @@ export class MembersService {
     return {
       message: 'Membership activation completed successfully.',
       member: this.toSafeMember(activated),
+    };
+  }
+
+  async verifyStudentEntitlement(
+    id: string,
+    organizationId: string,
+    actorUserId: string,
+    dto: VerifyStudentEntitlementDto,
+  ) {
+    const existingMember = await this.prisma.member.findFirst({
+      where: { id, organizationId },
+      select: {
+        id: true,
+        category: true,
+        studentEntitlementStatus: true,
+        studentEntitlementEvidenceReference: true,
+        studentEntitlementVerifiedAt: true,
+        studentEntitlementVerifiedBy: true,
+        studentEntitlementVerificationNotes: true,
+      },
+    });
+
+    if (!existingMember) {
+      throw new NotFoundException('Member not found.');
+    }
+
+    if (existingMember.category !== MemberCategory.STUDENT) {
+      throw new BadRequestException({
+        code: 'STUDENT_ENTITLEMENT_NOT_APPLICABLE',
+        message: 'Four-year student entitlement can only be verified for student members.',
+      });
+    }
+
+    if (existingMember.studentEntitlementStatus === StudentEntitlementStatus.VERIFIED) {
+      throw new ConflictException({
+        code: 'STUDENT_ENTITLEMENT_ALREADY_VERIFIED',
+        message: 'This student entitlement has already been verified.',
+      });
+    }
+
+    const evidenceReference = dto.evidenceReference.trim();
+    if (!evidenceReference) {
+      throw new BadRequestException('A supporting evidence reference is required.');
+    }
+
+    const verifiedAt = new Date();
+    const updated = await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const member = await tx.member.update({
+        where: { id },
+        data: {
+          studentEntitlementStatus: StudentEntitlementStatus.VERIFIED,
+          studentEntitlementEvidenceReference: evidenceReference,
+          studentEntitlementVerifiedAt: verifiedAt,
+          studentEntitlementVerifiedBy: actorUserId,
+          studentEntitlementVerificationNotes: dto.verificationNotes?.trim() || null,
+        },
+        select: {
+          id: true,
+          memberNumber: true,
+          category: true,
+          studentEntitlementStatus: true,
+          studentEntitlementEvidenceReference: true,
+          studentEntitlementVerifiedAt: true,
+          studentEntitlementVerifiedBy: true,
+          studentEntitlementVerificationNotes: true,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId,
+          action: 'APPROVE',
+          entityType: 'StudentEntitlementVerification',
+          entityId: member.id,
+          oldValue: {
+            status: existingMember.studentEntitlementStatus,
+            evidenceReference: existingMember.studentEntitlementEvidenceReference,
+            verifiedAt: existingMember.studentEntitlementVerifiedAt,
+            verifiedBy: existingMember.studentEntitlementVerifiedBy,
+          },
+          newValue: {
+            status: member.studentEntitlementStatus,
+            evidenceReference: member.studentEntitlementEvidenceReference,
+            verifiedAt: member.studentEntitlementVerifiedAt,
+            verifiedBy: member.studentEntitlementVerifiedBy,
+            verificationNotes: member.studentEntitlementVerificationNotes,
+          },
+          reason: dto.verificationNotes?.trim() || 'Four-year student entitlement verified.',
+        },
+      });
+
+      return member;
+    });
+
+    return {
+      message: 'Student four-year entitlement verified successfully.',
+      member: updated,
     };
   }
 
