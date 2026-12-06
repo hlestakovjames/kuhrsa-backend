@@ -803,6 +803,7 @@ export class UsersService {
       'EXECUTIVE',
       'MEMBER',
       'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+      'GA_IEC_APPROVAL_AUTHORITY',
       'IEC_COMMISSIONER',
     ]);
     const protectedCustomRolePermissionCodes = new Set([
