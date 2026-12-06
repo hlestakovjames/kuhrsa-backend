@@ -40,7 +40,7 @@ export class AttachmentScannerService {
           'X-Attachment-Name': encodeURIComponent(fileName),
           'X-Attachment-Content-Type': contentType,
         },
-        body: bytes,
+        body: new Uint8Array(bytes),
         signal: controller.signal,
       });
       if (!response.ok) throw new ServiceUnavailableException('Attachment scanner did not accept the file.');
