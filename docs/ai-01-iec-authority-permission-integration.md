@@ -43,6 +43,8 @@ Its assignment is not available through ordinary Administrator/Super Administrat
 
 The same protected custodian path is required to revoke the assignment. Revocation sets `revokedAt`; normal authentication role loading excludes revoked or expired assignments. The System Owner receives no GA authority merely by being the custodian.
 
+**Evidence limitation:** `authorityReference` is an auditable reference supplied by the custodian; the current branch has no authoritative GA decision-recorder registry or resolution entity against which the backend can validate that reference or the person's constitutional eligibility. The service therefore does not claim to verify the GA source itself. AI-02 must identify the authoritative record/process before any real account is assigned.
+
 No person or account has been assigned by this implementation. AI-02 must confirm the authoritative GA decision-recorder source and how that authority expires or is withdrawn before any account is assigned.
 
 ## 4. Commissioner permission derivation and invalidation
