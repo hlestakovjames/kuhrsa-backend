@@ -380,7 +380,7 @@ describe('RolesService', () => {
   });
 
   it('does not assign GA decision authority without a recorded authority reference', async () => {
-    role.code = 'GENERAL_ASSEMBLY_DECISION_AUTHORITY';
+    role.code = 'GA_IEC_APPROVAL_AUTHORITY';
     role.name = 'General Assembly Decision Authority';
     role.isSystemRole = true;
 
