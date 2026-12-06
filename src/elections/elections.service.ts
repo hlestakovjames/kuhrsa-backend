@@ -37,6 +37,28 @@ export class ElectionsService {
     });
   }
 
+  async listMyIecCommissions(organizationId: string, actorUserId: string) {
+    const member = await this.prisma.member.findFirst({
+      where: { organizationId, userId: actorUserId }, select: { id: true },
+    });
+    if (!member) throw new ForbiddenException({ code: 'IEC_COMMISSIONER_MEMBER_LINK_REQUIRED' });
+    return this.prisma.electoralCommission.findMany({
+      where: {
+        organizationId, status: ElectoralCommissionStatus.ACTIVE,
+        commissioners: { some: { memberId: member.id, status: ElectoralCommissionerStatus.APPROVED } },
+      },
+      include: {
+        electionCycle: { select: { id: true, code: true, title: true, status: true } },
+        commissioners: {
+          where: { status: ElectoralCommissionerStatus.APPROVED },
+          select: { id: true, fullName: true, memberId: true, office: true, officeElectedAt: true, officeElectionReference: true },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   async createCycle(organizationId: string, actorUserId: string, input: {
     code: string; title: string; description?: string;
     nominationsOpenAt?: string; nominationsCloseAt?: string;
