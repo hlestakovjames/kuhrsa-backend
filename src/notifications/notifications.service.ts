@@ -827,7 +827,8 @@ export class NotificationsService {
           ? 'event-lifecycle'
           : preferenceCategory === 'membershipReminders'
             ? 'membership-reminder'
-            : 'member-in-app';
+            : 'member-notification-email';
+    const inAppTemplateKey = preferenceCategory ? notificationTemplateKey : 'member-in-app';
 
     let inAppNotification: Awaited<ReturnType<typeof this.createNotification>> | null = null;
     let emailNotificationCreated = false;
@@ -840,7 +841,7 @@ export class NotificationsService {
         channel: NotificationChannel.IN_APP,
         recipient: member.memberNumber,
         subject,
-        templateKey: notificationTemplateKey,
+        templateKey: inAppTemplateKey,
         metadata: { message },
         status: NotificationStatus.SENT,
         sentAt: new Date(),
