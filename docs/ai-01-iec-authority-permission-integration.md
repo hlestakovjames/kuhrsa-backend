@@ -13,7 +13,7 @@ Platform administration is not constitutional decision authority.
 - GA approval requires a separate, explicit `GA_IEC_APPROVAL_AUTHORITY` assignment.
 - IEC operational permissions are derived from the approved Commissioner roster and the authenticated member-account relationship.
 - System Owner status preserves the platform-owner exception in the shared permission layer. It does not automatically establish GA authority or Commissioner appointment.
-- A person who also holds a platform role may exercise a constitutional function only when the separate GA authority assignment or approved Commissioner relationship is present.
+- A person who also holds an ordinary platform role may exercise a constitutional function only when the separate GA authority assignment or approved Commissioner relationship is present. The protected System Owner platform exception remains separate and does not create either constitutional role.
 
 ## 2. Permission mapping
 
@@ -81,9 +81,9 @@ Technical setup remains available to Administrator and Super Administrator throu
 ## 6. Tests added
 
 - Explicit GA and Commissioner authority roles are not interchangeable.
-- System Owner, Super Administrator, Administrator and Executive status alone do not satisfy constitutional route guards.
+- Ordinary Administrator, Super Administrator and Executive status alone do not satisfy constitutional route guards; the protected System Owner platform exception remains separate.
 - A platform administrator with a separately derived approved Commissioner role can exercise Commissioner routes.
-- A System Owner with an explicit GA authority assignment can pass the GA route guard; System Owner status alone cannot.
+- The System Owner platform exception is preserved without creating a GA authority assignment or Commissioner appointment.
 - Approved linked Commissioner permission derivation and closure-only permission behavior.
 - Proposed, unlinked, suspended, removed and closed-Commission cases fail closed.
 - Protected IEC permissions are filtered from custom and position-derived roles.
