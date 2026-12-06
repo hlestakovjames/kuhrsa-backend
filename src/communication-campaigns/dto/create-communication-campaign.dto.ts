@@ -1,4 +1,4 @@
-import { ArrayUnique, IsArray, IsEnum, IsOptional, IsString, Length } from 'class-validator';
+import { ArrayUnique, IsArray, IsEnum, IsIn, IsOptional, IsString, Length } from 'class-validator';
 import { MemberCategory } from '../../../generated/prisma/client';
 
 export class CreateCommunicationCampaignDto {
@@ -18,6 +18,6 @@ export class CreateCommunicationCampaignDto {
   @IsOptional()
   @IsArray()
   @ArrayUnique()
-  @IsEnum(['IN_APP', 'EMAIL'], { each: true })
+  @IsIn(['IN_APP', 'EMAIL'], { each: true })
   channels?: ('IN_APP' | 'EMAIL')[];
 }
