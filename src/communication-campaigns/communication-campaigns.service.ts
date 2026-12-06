@@ -194,21 +194,20 @@ export class CommunicationCampaignsService {
     );
   }
 
+  private channelsFromAudience(audience: Prisma.JsonValue): ('IN_APP' | 'EMAIL')[] {
+    if (!audience || typeof audience !== 'object' || Array.isArray(audience)) return ['EMAIL'];
+    const channels = (audience as Prisma.JsonObject).channels;
+    if (!Array.isArray(channels)) return ['EMAIL'];
+    const valid = channels.filter((value): value is 'IN_APP' | 'EMAIL' => value === 'IN_APP' || value === 'EMAIL');
+    return valid.length ? valid : ['EMAIL'];
+  }
+
   private audienceWhere(organizationId: string, categories: MemberCategory[]): Prisma.MemberWhereInput {
     return {
       organizationId,
       status: MemberStatus.ACTIVE,
-      email: { not: null },
-      OR: [
-        { notificationPreference: null },
-        { notificationPreference: { is: { emailEnabled: true, announcements: true } } },
-      ],
       ...(categories.length ? { category: { in: categories } } : {}),
     };
-  }
-
-  private async countAudience(organizationId: string, categories: MemberCategory[]) {
-    return this.prisma.member.count({ where: this.audienceWhere(organizationId, categories) });
   }
 
   async previewCampaign(id: string, organizationId: string, page = 1, limit = 25) {
@@ -216,23 +215,27 @@ export class CommunicationCampaignsService {
     const categories = this.categoriesFromAudience(campaign.audience);
     const safePage = Number.isFinite(page) ? Math.max(1, Math.floor(page)) : 1;
     const safeLimit = Number.isFinite(limit) ? Math.min(100, Math.max(1, Math.floor(limit))) : 25;
+    const channels = this.channelsFromAudience(campaign.audience);
     const where = this.audienceWhere(organizationId, categories);
-    const [eligibleRecipients, records] = await Promise.all([
-      this.countAudience(organizationId, categories),
-      this.prisma.member.findMany({
+    const allRecords = await this.prisma.member.findMany({
         where,
         orderBy: [{ memberNumber: 'asc' }],
-        skip: (safePage - 1) * safeLimit,
-        take: safeLimit,
         select: {
-          id: true,
-          memberNumber: true,
-          category: true,
-          email: true,
+          id: true, memberNumber: true, category: true, email: true,
+          notificationPreference: { select: { portalEnabled: true, emailEnabled: true, announcements: true } },
           user: { select: { firstName: true, lastName: true } },
         },
-      }),
-    ]);
+      });
+    const eligibleRecords = allRecords.filter((member) => {
+      const pref = member.notificationPreference;
+      const inAppEligible = channels.includes('IN_APP') && !!member.user &&
+        (pref?.portalEnabled ?? true) && (pref?.announcements ?? true);
+      const emailEligible = channels.includes('EMAIL') && !!member.email &&
+        (pref?.emailEnabled ?? true) && (pref?.announcements ?? true);
+      return inAppEligible || emailEligible;
+    });
+    const eligibleRecipients = eligibleRecords.length;
+    const records = eligibleRecords.slice((safePage - 1) * safeLimit, safePage * safeLimit);
     const recipients = records.map((member) => ({
       id: member.id,
       firstName: member.user?.firstName ?? '',
@@ -240,6 +243,10 @@ export class CommunicationCampaignsService {
       memberNumber: member.memberNumber,
       category: member.category,
       email: member.email,
+      inAppEligible: channels.includes('IN_APP') && !!member.user &&
+        (member.notificationPreference?.portalEnabled ?? true) && (member.notificationPreference?.announcements ?? true),
+      emailEligible: channels.includes('EMAIL') && !!member.email &&
+        (member.notificationPreference?.emailEnabled ?? true) && (member.notificationPreference?.announcements ?? true),
     }));
     const sample = recipients[0] ?? {
       firstName: 'Member',
@@ -251,7 +258,14 @@ export class CommunicationCampaignsService {
     return {
       campaignId: campaign.id,
       status: campaign.status,
-      audience: { memberStatus: 'ACTIVE', categories },
+      audience: { memberStatus: 'ACTIVE', categories, channels },
+      channels,
+      channelTotals: {
+        IN_APP: eligibleRecords.filter((member) => channels.includes('IN_APP') && !!member.user &&
+          (member.notificationPreference?.portalEnabled ?? true) && (member.notificationPreference?.announcements ?? true)).length,
+        EMAIL: eligibleRecords.filter((member) => channels.includes('EMAIL') && !!member.email &&
+          (member.notificationPreference?.emailEnabled ?? true) && (member.notificationPreference?.announcements ?? true)).length,
+      },
       eligibleRecipients,
       recipients,
       pagination: {
@@ -263,7 +277,7 @@ export class CommunicationCampaignsService {
       bodyPreview: render(campaign.bodySnapshot),
       renderedFor: recipients[0] ? { id: recipients[0].id, name: `${recipients[0].firstName} ${recipients[0].lastName}`.trim() } : null,
       dispatchEnabled: false,
-      note: 'Live recipient preview from active KUHRSA members who have an email address and have not opted out of email announcements. Preview only; no messages are sent.',
+      note: 'Live, organization-scoped preview of active KUHRSA members eligible for the selected channels. In-app requires a linked portal account and enabled portal announcements; email requires an address and enabled email announcements. Preview only; no messages are sent.',
     };
   }
 
@@ -276,7 +290,8 @@ export class CommunicationCampaignsService {
       where: { templateId: template.id, version: template.currentVersion },
     });
     if (!version) throw new NotFoundException('Current template version not found.');
-    const audience = { memberStatus: 'ACTIVE', categories: dto.categories ?? [] } as Prisma.InputJsonValue;
+    const channels = dto.channels?.length ? [...new Set(dto.channels)] : ['EMAIL'];
+    const audience = { memberStatus: 'ACTIVE', categories: dto.categories ?? [], channels } as Prisma.InputJsonValue;
     const campaign = await this.prisma.$transaction(async (tx) => {
       const created = await tx.communicationCampaign.create({
         data: {
@@ -290,7 +305,7 @@ export class CommunicationCampaignsService {
         data: {
           organizationId, actorUserId: userId, action: AuditAction.CREATE,
           entityType: 'CommunicationCampaign', entityId: created.id,
-          newValue: { title: dto.title, templateId: template.id, templateVersion: version.version, audience },
+          newValue: { title: dto.title, templateId: template.id, templateVersion: version.version, audience, channels },
           reason: 'Communication campaign draft created.',
         },
       });
@@ -305,7 +320,8 @@ export class CommunicationCampaignsService {
       throw new BadRequestException('Only draft or rejected campaigns can be edited.');
     }
     const categories = dto.categories ?? this.categoriesFromAudience(current.audience);
-    const audience = { memberStatus: 'ACTIVE', categories } as Prisma.InputJsonValue;
+    const channels = dto.channels?.length ? [...new Set(dto.channels)] : this.channelsFromAudience(current.audience);
+    const audience = { memberStatus: 'ACTIVE', categories, channels } as Prisma.InputJsonValue;
     await this.prisma.$transaction(async (tx) => {
       await tx.communicationCampaign.update({
         where: { id },
@@ -339,7 +355,7 @@ export class CommunicationCampaignsService {
     }
     const preview = await this.previewCampaign(id, organizationId);
     if (preview.eligibleRecipients < 1) {
-      throw new BadRequestException('The selected audience has no active members with an email address.');
+      throw new BadRequestException('The selected audience has no active members eligible for the selected delivery channels.');
     }
     await this.prisma.$transaction(async (tx) => {
       await tx.communicationCampaign.update({

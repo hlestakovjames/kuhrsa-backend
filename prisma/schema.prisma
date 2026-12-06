@@ -131,6 +131,7 @@ enum NotificationChannel {
 
 enum NotificationStatus {
   PENDING
+  SENDING
   SENT
   FAILED
   CANCELLED
@@ -145,6 +146,10 @@ enum CommunicationCampaignStatus {
   DRAFT
   PENDING_APPROVAL
   APPROVED
+  DISPATCHING
+  PAUSED
+  PARTIALLY_FAILED
+  COMPLETED
   REJECTED
   CANCELLED
 }
@@ -694,6 +699,7 @@ model Notification {
   organizationId String
   memberId       String?
   userId         String?
+  campaignId     String?
 
   type    NotificationType
   channel NotificationChannel
@@ -721,10 +727,12 @@ model Notification {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   member       Member?      @relation(fields: [memberId], references: [id], onDelete: Cascade)
   user         User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign     CommunicationCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
 
   @@index([organizationId])
   @@index([memberId])
   @@index([userId])
+  @@index([campaignId, status, createdAt])
   @@index([organizationId, channel, readAt, createdAt])
   @@index([type])
   @@index([channel])
@@ -788,6 +796,11 @@ model CommunicationCampaign {
   reviewNote       String?
   submittedAt      DateTime?
   reviewedAt       DateTime?
+  dispatchStartedAt DateTime?
+  dispatchCompletedAt DateTime?
+  pausedAt DateTime?
+  cancelledAt DateTime?
+  dispatchedByUserId String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -796,6 +809,7 @@ model CommunicationCampaign {
   templateVersionRecord CommunicationTemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: SetNull)
   createdBy User @relation("CommunicationCampaignCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
   reviewedBy User? @relation("CommunicationCampaignReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  notifications Notification[]
 
   @@index([organizationId, status, updatedAt])
   @@index([templateId])

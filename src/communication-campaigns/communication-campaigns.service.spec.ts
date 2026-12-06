@@ -25,33 +25,17 @@ describe('CommunicationCampaignsService', () => {
       .toThrow(BadRequestException);
   });
 
-  it('counts only active members with email addresses in the requested categories', async () => {
-    prisma.member.count.mockResolvedValue(14);
-    await expect((service as any).countAudience('org-1', ['STUDENT'])).resolves.toBe(14);
-    expect(prisma.member.count).toHaveBeenCalledWith({
-      where: {
-        organizationId: 'org-1',
-        status: MemberStatus.ACTIVE,
-        email: { not: null },
-        OR: [
-          { notificationPreference: null },
-          { notificationPreference: { is: { emailEnabled: true, announcements: true } } },
-        ],
-        category: { in: ['STUDENT'] },
-      },
-    });
-  });
+
 
   it('returns real eligible recipients from the same organization with paginated results', async () => {
     prisma.communicationCampaign.findFirst.mockResolvedValue({
       id: 'campaign-1',
       organizationId: 'org-1',
       status: CommunicationCampaignStatus.DRAFT,
-      audience: { memberStatus: 'ACTIVE', categories: ['STUDENT'] },
+      audience: { memberStatus: 'ACTIVE', categories: ['STUDENT'], channels: ['IN_APP', 'EMAIL'] },
       subjectSnapshot: 'Hello {{firstName}}',
       bodySnapshot: 'Member {{memberNumber}}',
     });
-    prisma.member.count.mockResolvedValue(31);
     prisma.member.findMany.mockResolvedValue([{
       id: 'member-1',
       memberNumber: 'KUHRSA-001',
@@ -60,31 +44,19 @@ describe('CommunicationCampaignsService', () => {
       user: { firstName: 'Amina', lastName: 'Otieno' },
     }]);
 
-    const result = await service.previewCampaign('campaign-1', 'org-1', 2, 25);
+    const result = await service.previewCampaign('campaign-1', 'org-1', 1, 25);
 
     expect(prisma.member.findMany).toHaveBeenCalledWith({
-      where: {
-        organizationId: 'org-1',
-        status: MemberStatus.ACTIVE,
-        email: { not: null },
-        OR: [
-          { notificationPreference: null },
-          { notificationPreference: { is: { emailEnabled: true, announcements: true } } },
-        ],
-        category: { in: ['STUDENT'] },
-      },
+      where: { organizationId: 'org-1', status: MemberStatus.ACTIVE, category: { in: ['STUDENT'] } },
       orderBy: [{ memberNumber: 'asc' }],
-      skip: 25,
-      take: 25,
       select: {
-        id: true,
-        memberNumber: true,
-        category: true,
-        email: true,
+        id: true, memberNumber: true, category: true, email: true,
+        notificationPreference: { select: { portalEnabled: true, emailEnabled: true, announcements: true } },
         user: { select: { firstName: true, lastName: true } },
       },
     });
-    expect(result.eligibleRecipients).toBe(31);
+    expect(result.eligibleRecipients).toBe(1);
+    expect(result.channelTotals).toEqual({ IN_APP: 1, EMAIL: 1 });
     expect(result.recipients[0]).toMatchObject({
       id: 'member-1',
       firstName: 'Amina',
@@ -92,7 +64,7 @@ describe('CommunicationCampaignsService', () => {
       memberNumber: 'KUHRSA-001',
       email: 'member@example.com',
     });
-    expect(result.pagination).toEqual({ page: 2, limit: 25, totalPages: 2 });
+    expect(result.pagination).toEqual({ page: 1, limit: 25, totalPages: 1 });
     expect(result.subjectPreview).toBe('Hello Amina');
     expect(result.dispatchEnabled).toBe(false);
   });
