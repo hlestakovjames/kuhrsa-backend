@@ -1,5 +1,7 @@
+CREATE TYPE "ElectionBallotMethod" AS ENUM ('NOT_CONFIGURED', 'PHYSICAL', 'ELECTRONIC');
+
 ALTER TABLE "ElectionCycle"
-  ADD COLUMN "ballotMethod" TEXT NOT NULL DEFAULT 'NOT_CONFIGURED',
+  ADD COLUMN "ballotMethod" "ElectionBallotMethod" NOT NULL DEFAULT 'NOT_CONFIGURED',
   ADD COLUMN "ballotMethodIecResolutionReference" TEXT,
   ADD COLUMN "ballotMethodUniversityApprovalReference" TEXT,
   ADD COLUMN "ballotMethodUniversityApprovedAt" TIMESTAMP(3),
