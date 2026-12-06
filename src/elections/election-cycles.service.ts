@@ -68,6 +68,12 @@ export class ElectionCyclesService {
       });
     }
     if (
+      dates.organisationalDecisionAt.getTime() > Date.now() ||
+      dates.universityApprovalAt.getTime() > Date.now()
+    ) {
+      throw new ConflictException({ code: 'APPROVAL_DATE_CANNOT_BE_IN_THE_FUTURE' });
+    }
+    if (
       !input.organisationalApprovalReference.trim() ||
       !input.universityApprovalReference.trim()
     ) {
@@ -153,9 +159,17 @@ export class ElectionCyclesService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.electionCycle.update({
-        where: { id: cycleId },
+      const changed = await tx.electionCycle.updateMany({
+        where: { id: cycleId, organizationId, status: 'DRAFT' },
         data,
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException({
+          code: 'ONLY_DRAFT_ELECTION_CYCLES_CAN_BE_EDITED',
+        });
+      }
+      const updated = await tx.electionCycle.findFirstOrThrow({
+        where: { id: cycleId, organizationId },
       });
       await tx.auditLog.create({
         data: {
