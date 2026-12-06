@@ -1262,11 +1262,11 @@ export class MembersService {
         const results = await this.notificationsService.sendMigrationWelcome(
           member.id,
           organizationId,
+          { email: true, sms: false },
         );
-        let resultIndex = 0;
 
         if (member.email) {
-          const emailResult = results[resultIndex++] as
+          const emailResult = results[0] as
             | { status?: string }
             | undefined;
           emailDelivery.status =
@@ -1274,20 +1274,6 @@ export class MembersService {
             emailResult?.status === 'FAILED'
               ? emailResult.status
               : 'UNKNOWN';
-        }
-
-        if (member.phone) {
-          const smsResult = results[resultIndex] as
-            | { status?: string }
-            | undefined;
-          smsDelivery = {
-            status:
-              smsResult?.status === 'SENT' ||
-              smsResult?.status === 'FAILED'
-                ? smsResult.status
-                : 'UNKNOWN',
-            recipient: member.phone,
-          };
         }
       }
     } catch (error) {
