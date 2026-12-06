@@ -184,3 +184,17 @@ The selected sender variable must be configured and non-blank. Missing configura
 The approved `EMAIL_FROM_VERIFICATION` and `EMAIL_FROM_SUPPORT` values are configured in `.env.example`, but the inspected schema/source does not yet contain dedicated registration-verification or support-message delivery workflows. They are not active routes. `EMAIL_REPLY_TO_SUPPORT` remains optional and is not wired until a monitored support reply path exists. The current `PASSWORD_RESET` type maps to the security sender, but an operational password-reset workflow has not been established in the inspected auth controller/service.
 
 Keep the approved variable names unchanged. Production deployment values and live Resend delivery must be verified separately.
+
+
+## Member portal notifications and email delivery
+
+The centralized NotificationsService supports dual delivery for the implemented member-notification paths:
+
+- `createMemberInAppNotification()` persists the member's `IN_APP` notification first, then creates and sends an `EMAIL` counterpart through the existing Resend integration when the member has an email address.
+- Account activation and payment confirmation use this shared path.
+- Event lifecycle updates are persisted to the member inbox as well as delivered through the existing deduplicated email path.
+- The in-app record stores plain-text message content. `GET /notifications/me` returns that content as `message` without exposing raw metadata or HTML.
+- Email delivery failures do not roll back or hide the portal notification. Provider failures are tracked on the email record; email queueing errors are logged separately.
+- Members without an email address still receive the portal notification.
+
+The existing member inbox routes (`GET /notifications/me`, `GET /notifications/me/unread-count`, `PATCH /notifications/me/:id/read`, and `PATCH /notifications/me/read-all`) remain scoped to the authenticated user's organization and linked user/member identity. New notification workflows should use the central NotificationsService and explicitly choose whether email is required; do not call Resend directly or hardcode sender addresses.
