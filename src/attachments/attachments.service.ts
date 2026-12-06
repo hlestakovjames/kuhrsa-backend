@@ -1,0 +1,79 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { AttachmentContextType, AttachmentStatus, AuditAction } from '../../generated/prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateAttachmentIntentDto } from './dto/create-attachment-intent.dto';
+import { R2StorageService } from './r2-storage.service';
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const ALLOWED_TYPES = new Set([
+  'application/pdf', 'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'image/jpeg', 'image/png', 'image/webp', 'text/plain',
+]);
+
+@Injectable()
+export class AttachmentsService {
+  constructor(private readonly prisma: PrismaService, private readonly storage: R2StorageService) {}
+
+  async createUploadIntent(organizationId: string, userId: string, dto: CreateAttachmentIntentDto) {
+    const contentType = dto.contentType.split(';')[0].trim().toLowerCase();
+    if (!ALLOWED_TYPES.has(contentType)) throw new BadRequestException('This file type is not allowed.');
+    if (dto.sizeBytes > MAX_FILE_BYTES) throw new BadRequestException('Attachments are limited to 10 MB.');
+    if (dto.contextType === AttachmentContextType.CAMPAIGN) {
+      if (!dto.contextId) throw new BadRequestException('A campaign ID is required for campaign attachments.');
+      const campaign = await this.prisma.communicationCampaign.findFirst({
+        where: { id: dto.contextId, organizationId, status: 'DRAFT' }, select: { id: true },
+      });
+      if (!campaign) throw new NotFoundException('Editable campaign not found.');
+    } else if (dto.contextType !== AttachmentContextType.GENERAL) {
+      throw new BadRequestException('This attachment context is not enabled yet.');
+    }
+    const id = randomUUID();
+    const safeName = dto.fileName.normalize('NFKC').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) || 'attachment';
+    const objectKey = `organizations/${organizationId}/attachments/${id}/${safeName}`;
+    const attachment = await this.prisma.attachment.create({
+      data: { id, organizationId, uploadedByUserId: userId, contextType: dto.contextType, contextId: dto.contextId ?? null,
+        objectKey, originalName: dto.fileName, contentType, sizeBytes: dto.sizeBytes, status: AttachmentStatus.PENDING_UPLOAD },
+    });
+    return {
+      attachment: { id: attachment.id, fileName: attachment.originalName, contentType, sizeBytes: attachment.sizeBytes, status: attachment.status },
+      uploadUrl: this.storage.sign('PUT', objectKey, 300), method: 'PUT', expiresInSeconds: 300,
+      requiredHeaders: { 'Content-Type': contentType },
+    };
+  }
+
+  async completeUpload(id: string, organizationId: string, userId: string) {
+    const attachment = await this.prisma.attachment.findFirst({
+      where: { id, organizationId, uploadedByUserId: userId, status: AttachmentStatus.PENDING_UPLOAD },
+    });
+    if (!attachment) throw new NotFoundException('Pending attachment not found.');
+    await this.storage.verifyObject(attachment.objectKey, attachment.sizeBytes, attachment.contentType);
+    const updated = await this.prisma.attachment.update({
+      where: { id }, data: { status: AttachmentStatus.PENDING_SCAN, uploadedAt: new Date(), scanStatus: 'NOT_CONFIGURED' },
+    });
+    return { id: updated.id, fileName: updated.originalName, contentType: updated.contentType, sizeBytes: updated.sizeBytes,
+      status: updated.status, note: 'Upload verified. The file remains quarantined until malware scanning is configured and completed.' };
+  }
+
+  async createDownloadUrl(id: string, organizationId: string) {
+    const attachment = await this.prisma.attachment.findFirst({ where: { id, organizationId, status: AttachmentStatus.AVAILABLE } });
+    if (!attachment) throw new NotFoundException('Available attachment not found.');
+    return { downloadUrl: this.storage.sign('GET', attachment.objectKey, 180), expiresInSeconds: 180 };
+  }
+
+  async delete(id: string, organizationId: string, userId: string) {
+    const attachment = await this.prisma.attachment.findFirst({ where: { id, organizationId } });
+    if (!attachment) throw new NotFoundException('Attachment not found.');
+    await this.storage.deleteObject(attachment.objectKey);
+    await this.prisma.attachment.update({ where: { id }, data: { status: AttachmentStatus.DELETED, deletedAt: new Date() } });
+    await this.prisma.auditLog.create({ data: {
+      organizationId, actorUserId: userId, action: AuditAction.DELETE, entityType: 'Attachment', entityId: id,
+      oldValue: { status: attachment.status, fileName: attachment.originalName }, newValue: { status: AttachmentStatus.DELETED },
+      reason: 'Attachment deleted from private object storage.',
+    } });
+    return { success: true };
+  }
+}
