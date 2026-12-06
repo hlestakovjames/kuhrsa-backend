@@ -343,7 +343,6 @@ export class IecEstablishmentService {
       });
       if (changed.count !== 1) throw new ConflictException({ code: 'IEC_NOMINEE_ALREADY_DECIDED' });
 
-      let updatedCommission = commission;
       let approvedCount = commission.commissioners.filter((item) => item.status === ElectoralCommissionerStatus.APPROVED).length;
       if (input.decision === 'APPROVED') {
         approvedCount += 1;
@@ -425,13 +424,6 @@ export class IecEstablishmentService {
               });
             }
           }
-          updatedCommission = {
-            ...commission,
-            status: ElectoralCommissionStatus.ACTIVE,
-            gaApprovalReference: reference,
-            gaApprovalDate: decisionDate,
-            approvedAt: now,
-          } as typeof commission;
         }
       } else {
         const reset = await tx.electoralCommission.updateMany({
@@ -439,8 +431,8 @@ export class IecEstablishmentService {
           data: { status: ElectoralCommissionStatus.SETUP },
         });
         if (reset.count !== 1) throw new ConflictException({ code: 'IEC_REJECTION_STATE_CHANGED' });
-        updatedCommission = { ...commission, status: ElectoralCommissionStatus.SETUP } as typeof commission;
       }
+
 
       await tx.auditLog.create({
         data: {
@@ -456,22 +448,20 @@ export class IecEstablishmentService {
             decisionDate: decisionDate.toISOString(),
             reason,
             approvedCount,
-            commissionStatus: updatedCommission.status,
+            commissionStatus: input.decision === 'REJECTED'
+              ? ElectoralCommissionStatus.SETUP
+              : approvedCount === 7 ? ElectoralCommissionStatus.ACTIVE : ElectoralCommissionStatus.AWAITING_GA_APPROVAL,
           },
         },
       });
-
+      const finalCommission = await tx.electoralCommission.findFirstOrThrow({
+        where: { id: commissionId, organizationId },
+        include: { commissioners: { orderBy: { createdAt: 'asc' } } },
+      });
+      const finalCommissioner = finalCommission.commissioners.find((item) => item.id === commissionerId);
       return {
-        commission: updatedCommission,
-        commissioner: {
-          id: commissionerId,
-          status: input.decision,
-          gaDecisionReference: reference,
-          gaDecisionDate: decisionDate,
-          gaDecisionReason: reason,
-          gaDecidedAt: new Date(),
-          gaDecidedBy: actorUserId,
-        },
+        commission: finalCommission,
+        commissioner: finalCommissioner,
         approvedCount,
       };
     });
