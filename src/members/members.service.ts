@@ -1356,7 +1356,7 @@ export class MembersService {
     return {
       message: 'Bulk activation email resend completed. SMS was not sent.',
       totalEligible: eligibleMembers.length,
-      processed: generated + (failed + skipped - results.filter((item) => item.status === 'FAILED' && generated > 0).length),
+      processed: eligibleMembers.length,
       generated,
       sent,
       failed,
