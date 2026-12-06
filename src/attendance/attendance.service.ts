@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { AttendanceExcuseStatus, AttendanceSessionStatus, AttendanceStatus } from '../../generated/prisma/client';
+import { AuditAction, AttendanceExcuseStatus, AttendanceSessionStatus, AttendanceStatus } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAttendanceSessionDto } from './dto/create-attendance-session.dto';
 import { RecordAttendanceDto } from './dto/record-attendance.dto';
@@ -105,7 +105,7 @@ export class AttendanceService {
       where: { id: recordId }, data: { excuseStatus: decision, excuseReviewedBy: actorUserId,
         excuseReviewedAt: new Date() },
     });
-    await this.audit(organizationId, actorUserId, decision, 'AttendanceRecord', recordId,
+    await this.audit(organizationId, actorUserId, decision === 'APPROVED' ? AuditAction.APPROVE : AuditAction.REJECT, 'AttendanceRecord', recordId,
       { excuseStatus: record.excuseStatus }, { excuseStatus: updated.excuseStatus });
     return updated;
   }
@@ -132,7 +132,7 @@ export class AttendanceService {
     return session;
   }
 
-  private audit(organizationId: string, actorUserId: string, action: string,
+  private audit(organizationId: string, actorUserId: string, action: AuditAction,
     entityType: string, entityId: string, oldValue: unknown, newValue: unknown) {
     return this.prisma.auditLog.create({ data: { organizationId, actorUserId, action,
       entityType, entityId, oldValue: oldValue as object ?? undefined,
