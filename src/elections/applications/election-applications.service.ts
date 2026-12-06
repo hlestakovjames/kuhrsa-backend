@@ -88,7 +88,7 @@ export class ElectionApplicationsService {
         memberCharges: { where: { balance: { gt: 0 }, status: { notIn: ['WAIVED', 'CANCELLED'] } }, select: { id: true } },
       },
     });
-    const decision = this.evaluateMember(organizationId, member ? { ...member, hasOutstandingDebt: member.memberCharges.length > 0 } : null);
+    const decision = this.evaluateMember(organizationId, member ? { ...member, hasOutstandingDebt: (member.memberCharges?.length ?? 0) > 0 } : null);
     if (!decision.eligible) {
       throw new ForbiddenException({
         code: 'ELECTION_CANDIDATE_INELIGIBLE',
