@@ -634,10 +634,16 @@ export class NotificationsService {
     organizationId: string,
     type: NotificationType,
     subject: string,
+    message = subject,
   ) {
     const member = await this.getMember(memberId, organizationId);
+    const escapedMessage = message.replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    })[character] || character);
 
-    return this.createNotification({
+    // Persist the portal notification first. Email delivery is a separate channel
+    // and must never prevent the in-app notification from being available.
+    const inAppNotification = await this.createNotification({
       organizationId: member.organizationId,
       memberId: member.id,
       userId: member.user?.id,
@@ -646,9 +652,32 @@ export class NotificationsService {
       recipient: member.memberNumber,
       subject,
       templateKey: 'member-in-app',
+      metadata: { message },
       status: NotificationStatus.SENT,
       sentAt: new Date(),
     });
+
+    if (member.email) {
+      const emailNotification = await this.createNotification({
+        organizationId: member.organizationId,
+        memberId: member.id,
+        userId: member.user?.id,
+        type,
+        channel: NotificationChannel.EMAIL,
+        recipient: member.email,
+        subject,
+        templateKey: 'member-notification-email',
+        metadata: {
+          text: message,
+          html: `<p>${escapedMessage.replace(/\n/g, '<br/>')}</p>`,
+        },
+      });
+
+      // sendNotification records failures without rolling back the portal record.
+      await this.sendNotification(emailNotification.id);
+    }
+
+    return inAppNotification;
   }
 
   async notifyMemberEvent(
@@ -656,8 +685,43 @@ export class NotificationsService {
     subject: string, message: string,
   ) {
     const member = await this.getMember(memberId, organizationId);
-    if (!member.email) return { status: 'SKIPPED', reason: 'MEMBER_EMAIL_UNAVAILABLE' };
     const deduplicationKey = `event:${eventId}:member:${memberId}:${eventVersion}`;
+    const inAppDeduplicationKey = `in-app:${deduplicationKey}`;
+
+    // Event lifecycle updates appear in the member portal even when the member
+    // has no email address or the external email provider is unavailable.
+    const existingInApp = await this.prisma.notification.findUnique({
+      where: { deduplicationKey: inAppDeduplicationKey },
+    });
+    if (!existingInApp) {
+      try {
+        await this.createNotification({
+          organizationId: member.organizationId,
+          memberId: member.id,
+          userId: member.user?.id,
+          type: NotificationType.GENERAL_NOTICE,
+          channel: NotificationChannel.IN_APP,
+          recipient: member.memberNumber,
+          subject,
+          templateKey: 'event-lifecycle',
+          deduplicationKey: inAppDeduplicationKey,
+          metadata: { message },
+          status: NotificationStatus.SENT,
+          sentAt: new Date(),
+        });
+      } catch (error) {
+        if ((error as { code?: string })?.code !== 'P2002') throw error;
+      }
+    }
+
+    if (!member.email) {
+      return {
+        status: 'IN_APP_CREATED',
+        emailStatus: 'SKIPPED',
+        reason: 'MEMBER_EMAIL_UNAVAILABLE',
+      };
+    }
+
     const existing = await this.prisma.notification.findUnique({ where: { deduplicationKey } });
     if (existing) {
       // A FAILED delivery may be retried up to three total attempts. The conditional
@@ -802,13 +866,35 @@ export class NotificationsService {
           createdAt: true,
           sentAt: true,
           readAt: true,
+          metadata: true,
         },
       }),
       this.prisma.notification.count({ where }),
     ]);
 
     return {
-      data: notifications,
+      data: notifications.map((notification) => {
+        const metadata =
+          notification.metadata &&
+          typeof notification.metadata === 'object' &&
+          !Array.isArray(notification.metadata)
+            ? notification.metadata
+            : {};
+        return {
+          id: notification.id,
+          type: notification.type,
+          channel: notification.channel,
+          status: notification.status,
+          subject: notification.subject,
+          createdAt: notification.createdAt,
+          sentAt: notification.sentAt,
+          readAt: notification.readAt,
+          message:
+            typeof metadata.message === 'string'
+              ? metadata.message
+              : null,
+        };
+      }),
       pagination: {
         page,
         limit,
