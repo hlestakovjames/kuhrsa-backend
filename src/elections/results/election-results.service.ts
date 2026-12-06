@@ -327,13 +327,7 @@ export class ElectionResultsService {
     const cycle = await this.getCycle(organizationId, cycleId);
     if (cycle.status !== 'PETITIONS') throw new ConflictException({ code: 'ELECTION_NOT_IN_PETITION_WINDOW' });
     const member = await this.prisma.member.findFirst({
-      where: {
-        organizationId,
-        userId: actorUserId,
-        status: 'ACTIVE',
-        activationStatus: 'COMPLETED',
-        user: { is: { status: 'ACTIVE' } },
-      },
+      where: { organizationId, userId: actorUserId },
       select: { id: true },
     });
     if (!member) throw new ForbiddenException({ code: 'ELECTION_PETITION_MEMBER_ACCOUNT_REQUIRED' });
@@ -557,13 +551,7 @@ export class ElectionResultsService {
 
   async listMemberPetitionCycles(organizationId: string, actorUserId: string) {
     const member = await this.prisma.member.findFirst({
-      where: {
-        organizationId,
-        userId: actorUserId,
-        status: 'ACTIVE',
-        activationStatus: 'COMPLETED',
-        user: { is: { status: 'ACTIVE' } },
-      },
+      where: { organizationId, userId: actorUserId },
       select: { id: true },
     });
     if (!member) return [];
