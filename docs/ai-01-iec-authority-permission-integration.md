@@ -51,7 +51,7 @@ The authenticated user's effective roles are recalculated from the database when
 
 - The authenticated User account is active.
 - The Member record is linked through the authoritative `Member.userId` foreign key to that User.
-- The Member record is active.
+- The Member record is active and its activation status is `COMPLETED` or explicitly `NOT_REQUIRED`.
 - The Commissioner row references that exact Member record.
 - The Commissioner row status is `APPROVED`.
 - The associated Electoral Commission is `ACTIVE` or `CLOSURE_PENDING`.
@@ -62,7 +62,7 @@ Consequences:
 
 - Proposed, unlinked or removed Commissioners receive no operational permission.
 - An approved Commissioner receives permissions after their Member record is linked to an active User account.
-- Suspending the Member or User, removing the account link, withdrawing/removing the Commissioner appointment, or closing the Commission removes the effective role on the next authenticated request.
+- Suspending the Member or User, moving Member activation to a pending/expired state, removing the account link, withdrawing/removing the Commissioner appointment, or closing the Commission removes the effective role on the next authenticated request.
 - During `CLOSURE_PENDING`, only `elections.iec.close` remains effective.
 - No persistent `IEC_COMMISSIONER` UserRole assignment is created; generic role management cannot create or revoke this synthetic role.
 
