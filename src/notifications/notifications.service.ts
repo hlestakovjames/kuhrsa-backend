@@ -860,7 +860,7 @@ export class NotificationsService {
           templateKey: notificationTemplateKey,
           metadata: {
             text: message,
-            html: \`<p>\${escapedMessage.replace(/\n/g, '<br/>')}</p>\`,
+                        html: `<p>${escapedMessage.replace(/\n/g, '<br/>')}</p>`,
           },
         });
         emailNotificationCreated = true;
