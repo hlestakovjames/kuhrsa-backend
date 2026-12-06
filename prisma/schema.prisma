@@ -1277,7 +1277,7 @@ model ElectionApplication {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   electionCycle ElectionCycle @relation(fields: [electionCycleId], references: [id], onDelete: Cascade)
   member Member @relation("ElectionCandidate", fields: [memberId], references: [id], onDelete: Cascade)
-  runningMate Member? @relation("ElectionRunningMate", fields: [runningMateMemberId], references: [id], onDelete: SetNull)
+  runningMate Member? @relation("ElectionRunningMate", fields: [runningMateMemberId], references: [id], onDelete: Restrict)
   position Position @relation("ElectionApplicationPosition", fields: [positionId], references: [id], onDelete: Restrict)
 
   @@unique([electionCycleId, memberId, positionId])
