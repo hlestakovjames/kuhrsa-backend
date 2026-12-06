@@ -183,10 +183,30 @@ enum SupportCaseStatus {
   CLOSED
 }
 
+enum StudentEntitlementStatus {
+  UNVERIFIED
+  VERIFIED
+  LIMIT_REACHED
+}
+
+enum PositionSelectionMethod {
+  ELECTIVE
+  APPOINTED
+  NON_ELECTIVE
+  UNCLASSIFIED
+}
+
 enum PositionStatus {
   ACTIVE
   INACTIVE
   ARCHIVED
+}
+
+enum PositionConstitutionalBasis {
+  CONSTITUTIONALLY_LISTED
+  GA_ESTABLISHMENT_REQUIRED
+  NOT_EXPRESSLY_LISTED
+  UNVERIFIED
 }
 
 enum TermStatus {
@@ -201,6 +221,15 @@ enum PositionAssignmentStatus {
   ACTIVE
   ENDED
   REVOKED
+}
+
+enum AppointmentNominationStatus {
+  RECOMMENDED
+  GA_APPROVED
+  GA_REJECTED
+  APPOINTED
+  OATH_COMPLETED
+  WITHDRAWN
 }
 
 enum FeeType {
@@ -282,6 +311,7 @@ model Organization {
   positions             Position[]
   terms                 Term[]
   positionAssignments   PositionAssignment[]
+  appointmentNominations AppointmentNomination[]
   feeDefinitions        FeeDefinition[]
   feeSchedules          FeeSchedule[]
   memberCharges         MemberCharge[]
@@ -290,6 +320,11 @@ model Organization {
   paymentConfigurations PaymentConfiguration[]
   receipts              Receipt[]
   financialPeriods      FinancialPeriod[]
+  electionCycles        ElectionCycle[]
+  electoralCommissions  ElectoralCommission[]
+  electionApplications  ElectionApplication[]
+  electionVoterRollSnapshots ElectionVoterRollSnapshot[]
+  electionEligibleVoters ElectionEligibleVoter[]
 
   @@index([name])
 }
@@ -361,6 +396,10 @@ model Member {
   county  String?
 
   status MemberStatus @default(PENDING)
+  studentEntitlementStatus StudentEntitlementStatus @default(UNVERIFIED)
+  studentEntitlementEvidenceReference String?
+  studentEntitlementVerifiedAt DateTime?
+  studentEntitlementVerifiedBy String?
 
   source           MemberSource           @default(REGISTRATION)
   activationStatus MemberActivationStatus @default(PENDING)
@@ -377,9 +416,14 @@ model Member {
   supportCases        SupportCase[]
   memberFeedback      MemberFeedback[]
   positionAssignments PositionAssignment[]
+  appointmentNominations AppointmentNomination[]
   memberCharges       MemberCharge[]
   payments            Payment[]
   receipts            Receipt[]
+  electionApplications ElectionApplication[] @relation("ElectionCandidate")
+  runningMateApplications ElectionApplication[] @relation("ElectionRunningMate")
+  commissionerNominations ElectoralCommissioner[]
+  eligibleVoterEntries ElectionEligibleVoter[]
 
   @@index([organizationId])
   @@index([status])
@@ -743,17 +787,27 @@ model Position {
   description String?
   status      PositionStatus @default(ACTIVE)
   isExecutive Boolean        @default(true)
+  selectionMethod PositionSelectionMethod @default(UNCLASSIFIED)
+  constitutionalBasis PositionConstitutionalBasis @default(UNVERIFIED)
+  constitutionalReference String?
+  establishmentResolutionReference String?
+  establishmentResolutionDate DateTime?
+  operationallyEnabled Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   assignments  PositionAssignment[]
+  appointmentNominations AppointmentNomination[]
+  electionApplications ElectionApplication[]
 
   @@unique([organizationId, code])
   @@index([organizationId])
   @@index([status])
   @@index([isExecutive])
+  @@index([constitutionalBasis])
+  @@index([operationallyEnabled])
 }
 
 model Term {
@@ -771,6 +825,7 @@ model Term {
 
   organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   assignments  PositionAssignment[]
+  appointmentNominations AppointmentNomination[]
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -795,6 +850,8 @@ model PositionAssignment {
   endedAt    DateTime?
   revokedAt  DateTime?
   notes      String?
+  sourceElectionApplicationId String?
+  appointmentNominationId String? @unique
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -804,6 +861,8 @@ model PositionAssignment {
   position     Position                 @relation(fields: [positionId], references: [id], onDelete: Cascade)
   term         Term                     @relation(fields: [termId], references: [id], onDelete: Cascade)
   roles        PositionAssignmentRole[]
+  sourceElectionApplication ElectionApplication? @relation("ElectionApplicationSource", fields: [sourceElectionApplicationId], references: [id], onDelete: SetNull)
+  appointmentNomination AppointmentNomination? @relation(fields: [appointmentNominationId], references: [id], onDelete: SetNull)
 
   @@unique([memberId, positionId, termId])
   @@index([organizationId])
@@ -812,6 +871,58 @@ model PositionAssignment {
   @@index([termId])
   @@index([status])
   @@index([startsAt, endsAt])
+}
+
+
+model AppointmentNomination {
+  id             String @id @default(uuid())
+  organizationId String
+  memberId       String
+  positionId     String
+  termId         String
+
+  status AppointmentNominationStatus @default(RECOMMENDED)
+  executiveBoardResolutionReference String
+  competenceEvidenceReference String?
+  diversityConsiderationNote String?
+  recommendedByUserId String
+  recommendedAt DateTime @default(now())
+
+  gaResolutionReference String?
+  gaResolutionDate DateTime?
+  gaApprovedByUserId String?
+  gaDecisionAt DateTime?
+  rejectionReason String?
+
+  constitutionalAuthorityReference String?
+  appointmentLetterReference String?
+  appointedByUserId String?
+  appointedAt DateTime?
+
+  oathEvidenceReference String?
+  declarationEvidenceReference String?
+  oathRecordedByUserId String?
+  oathCompletedAt DateTime?
+
+  startsAt DateTime
+  endsAt DateTime
+  notes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  position Position @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  term Term @relation(fields: [termId], references: [id], onDelete: Restrict)
+  assignment PositionAssignment?
+
+  @@index([organizationId])
+  @@index([memberId])
+  @@index([positionId])
+  @@index([termId])
+  @@index([status])
+  @@index([recommendedAt])
 }
 
 model PositionAssignmentRole {
@@ -1107,4 +1218,301 @@ model FinancialPeriod {
   @@index([organizationId])
   @@index([status])
   @@index([startsAt, endsAt])
+}
+
+
+enum ElectionCycleStatus {
+  DRAFT
+  ANNOUNCED
+  NOMINATIONS_OPEN
+  VETTING
+  CAMPAIGN
+  VOTING
+  TALLY_PENDING
+  PETITIONS
+  FINAL_RESULTS
+  OATH_PENDING
+  ASSUMED
+  CLOSED
+  CANCELLED
+}
+
+enum ElectoralCommissionStatus {
+  SETUP
+  AWAITING_GA_APPROVAL
+  ACTIVE
+  CLOSURE_PENDING
+  CLOSED
+}
+
+enum ElectoralCommissionerStatus {
+  PROPOSED
+  APPROVED
+  WITHDRAWN
+  REMOVED
+}
+
+enum ElectoralCommissionerOffice {
+  CHAIRPERSON
+  VICE_CHAIRPERSON
+  SECRETARY
+}
+
+enum ElectionApplicationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  CLARIFICATION_REQUIRED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum ElectionBallotMethod {
+  NOT_CONFIGURED
+  PHYSICAL
+  ELECTRONIC
+}
+
+model ElectionCycle {
+  id                 String @id @default(uuid())
+  organizationId     String
+  code               String
+  title              String
+  description        String?
+  status             ElectionCycleStatus @default(DRAFT)
+  nominationsOpenAt  DateTime?
+  nominationsCloseAt DateTime?
+  campaignStartsAt   DateTime?
+  campaignEndsAt     DateTime?
+  votingStartsAt     DateTime?
+  votingEndsAt       DateTime?
+  ballotMethod       ElectionBallotMethod @default(NOT_CONFIGURED)
+  ballotMethodIecResolutionReference String?
+  ballotMethodUniversityApprovalReference String?
+  ballotMethodUniversityApprovedAt DateTime?
+  ballotMethodConfiguredAt DateTime?
+  ballotMethodConfiguredBy String?
+  universityApprovalReference String?
+  universityApprovalAt DateTime?
+  finalResultsAt     DateTime?
+  finalResultsResolutionReference String?
+  petitionsClosedAt  DateTime?
+  oathCompletedAt    DateTime?
+  assumedAt          DateTime?
+  oathEvidenceReference String?
+  assumptionEvidenceReference String?
+  createdBy          String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  commission ElectoralCommission?
+  applications ElectionApplication[]
+  voterRollSnapshot ElectionVoterRollSnapshot?
+  tally ElectionTally?
+
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+  @@index([nominationsOpenAt, nominationsCloseAt])
+}
+
+
+model ElectionVoterRollSnapshot {
+  id String @id @default(uuid())
+  organizationId String
+  electionCycleId String @unique
+  cutoffAt DateTime
+  frozenAt DateTime @default(now())
+  approvedAt DateTime
+  approvedBy String
+  approvalReference String
+  policyVersion String
+  eligibleCount Int
+  ineligibleCount Int
+  snapshotHash String
+  createdBy String
+  createdAt DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  electionCycle ElectionCycle @relation(fields: [electionCycleId], references: [id], onDelete: Cascade)
+  entries ElectionEligibleVoter[]
+
+  @@index([organizationId, approvedAt])
+}
+
+model ElectionEligibleVoter {
+  id String @id @default(uuid())
+  organizationId String
+  snapshotId String
+  memberId String
+  memberNumberSnapshot String
+  createdAt DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  snapshot ElectionVoterRollSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  member Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([snapshotId, memberId])
+  @@index([organizationId, memberId])
+}
+
+model ElectoralCommission {
+  id                 String @id @default(uuid())
+  organizationId     String
+  electionCycleId    String @unique
+  status             ElectoralCommissionStatus @default(SETUP)
+  invitationReference String?
+  invitationDate     DateTime?
+  gaApprovalReference String?
+  gaApprovalDate     DateTime?
+  approvedAt         DateTime?
+  closureReportReference String?
+  closedAt           DateTime?
+  createdBy          String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  electionCycle ElectionCycle @relation(fields: [electionCycleId], references: [id], onDelete: Cascade)
+  commissioners ElectoralCommissioner[]
+  internalOfficeElections IecOfficerElection[]
+
+  @@index([organizationId, status])
+}
+
+model ElectoralCommissioner {
+  id             String @id @default(uuid())
+  commissionId   String
+  organizationId String
+  memberId       String?
+  fullName       String
+  email          String?
+  status         ElectoralCommissionerStatus @default(PROPOSED)
+  office         ElectoralCommissionerOffice?
+  officeElectedAt DateTime?
+  officeElectionReference String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  commission ElectoralCommission @relation(fields: [commissionId], references: [id], onDelete: Cascade)
+  member Member? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  officeElectionRecords IecOfficerElection[]
+
+  @@index([commissionId, status])
+  @@index([organizationId])
+  @@unique([commissionId, office])
+}
+
+
+model IecOfficerElection {
+  id String @id @default(uuid())
+  organizationId String
+  commissionId String
+  office ElectoralCommissionerOffice
+  selectedCommissionerId String
+  electionDate DateTime
+  resolutionReference String
+  votersPresent Int
+  votesFor Int
+  votesAgainst Int
+  abstentions Int
+  recordedBy String
+  createdAt DateTime @default(now())
+
+  commission ElectoralCommission @relation(fields: [commissionId], references: [id], onDelete: Cascade)
+  selectedCommissioner ElectoralCommissioner @relation(fields: [selectedCommissionerId], references: [id], onDelete: Cascade)
+
+  @@unique([commissionId, office])
+  @@unique([commissionId, selectedCommissionerId])
+  @@index([organizationId, electionDate])
+}
+
+model ElectionApplication {
+  id                 String @id @default(uuid())
+  organizationId     String
+  electionCycleId    String
+  memberId           String
+  positionId         String
+  runningMateMemberId String?
+  statement          String?
+  status             ElectionApplicationStatus @default(DRAFT)
+  submittedAt        DateTime?
+  reviewedAt         DateTime?
+  reviewedBy         String?
+  reviewReason       String?
+  eligibilityPolicyVersion String?
+  eligibilityEvaluatedAt DateTime?
+  eligibilityReasonCodes String[] @default([])
+  runningMateEligibilityPolicyVersion String?
+  runningMateEligibilityEvaluatedAt DateTime?
+  runningMateEligibilityReasonCodes String[] @default([])
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  electionCycle ElectionCycle @relation(fields: [electionCycleId], references: [id], onDelete: Cascade)
+  member Member @relation("ElectionCandidate", fields: [memberId], references: [id], onDelete: Cascade)
+  runningMate Member? @relation("ElectionRunningMate", fields: [runningMateMemberId], references: [id], onDelete: SetNull)
+  position Position @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  governanceAssignments PositionAssignment[] @relation("ElectionApplicationSource")
+
+  @@unique([electionCycleId, memberId, positionId])
+  @@index([organizationId, electionCycleId, status])
+  @@index([memberId])
+  @@index([positionId])
+}
+
+
+model ElectionTally {
+  id String @id @default(uuid())
+  organizationId String
+  electionCycleId String @unique
+  results Json
+  eligibleVoterCount Int
+  evidenceReference String
+  iecResolutionReference String
+  declaredAt DateTime
+  declaredBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  electionCycle ElectionCycle @relation(fields: [electionCycleId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, declaredAt])
+}
+
+model ElectionPetition {
+  id String @id @default(uuid())
+  organizationId String
+  electionCycleId String
+  filerMemberId String
+  filerRole String
+  grounds String
+  evidenceReference String
+  status String @default("FILED")
+  decisionText String?
+  decisionResolutionReference String?
+  decidedAt DateTime?
+  recordedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  conflicts ElectionPetitionConflict[]
+
+  @@index([organizationId, electionCycleId, status])
+  @@index([filerMemberId, createdAt])
+}
+
+model ElectionPetitionConflict {
+  id String @id @default(uuid())
+  organizationId String
+  petitionId String
+  commissionerId String
+  declaration String
+  reason String?
+  declaredAt DateTime @default(now())
+  declaredBy String
+  petition ElectionPetition @relation(fields: [petitionId], references: [id], onDelete: Cascade)
+
+  @@unique([petitionId, commissionerId])
+  @@index([organizationId, petitionId])
 }

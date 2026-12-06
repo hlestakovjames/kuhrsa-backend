@@ -1,0 +1,1 @@
+ALTER TYPE "PositionConstitutionalBasis" ADD VALUE IF NOT EXISTS 'NOT_EXPRESSLY_LISTED';

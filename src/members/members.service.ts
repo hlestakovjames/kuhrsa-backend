@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Logger,
@@ -1875,6 +1876,60 @@ export class MembersService {
     );
 
     return this.toSafeMember(updatedMember);
+  }
+
+
+
+  async lookupStudentEntitlement(organizationId: string, memberNumber: string) {
+    const member = await this.prisma.member.findFirst({
+      where: { organizationId, memberNumber: memberNumber.trim(), category: 'STUDENT' },
+      select: {
+        id: true, memberNumber: true, category: true, status: true,
+        studentEntitlementStatus: true, studentEntitlementEvidenceReference: true,
+        studentEntitlementVerifiedAt: true,
+      },
+    });
+    if (!member) throw new NotFoundException('Student member not found.');
+    return member;
+  }
+
+  async updateStudentEntitlement(
+    id: string,
+    organizationId: string,
+    actorUserId: string,
+    status: 'UNVERIFIED' | 'VERIFIED' | 'LIMIT_REACHED',
+    evidenceReference?: string,
+  ) {
+    const existing = await this.prisma.member.findFirst({
+      where: { id, organizationId },
+      select: { id: true, category: true, studentEntitlementStatus: true, studentEntitlementEvidenceReference: true },
+    });
+    if (!existing) throw new NotFoundException('Member not found.');
+    if (existing.category !== 'STUDENT') {
+      throw new BadRequestException({ code: 'STUDENT_ENTITLEMENT_STUDENT_ONLY' });
+    }
+    if (status !== 'UNVERIFIED' && !evidenceReference?.trim()) {
+      throw new BadRequestException({ code: 'STUDENT_ENTITLEMENT_EVIDENCE_REQUIRED' });
+    }
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const updated = await tx.member.update({
+        where: { id },
+        data: {
+          studentEntitlementStatus: status,
+          studentEntitlementEvidenceReference: evidenceReference?.trim() || null,
+          studentEntitlementVerifiedAt: status === 'UNVERIFIED' ? null : new Date(),
+          studentEntitlementVerifiedBy: status === 'UNVERIFIED' ? null : actorUserId,
+        },
+        select: { id: true, memberNumber: true, category: true, studentEntitlementStatus: true, studentEntitlementEvidenceReference: true, studentEntitlementVerifiedAt: true },
+      });
+      await tx.auditLog.create({ data: {
+        organizationId, actorUserId, action: 'UPDATE',
+        entityType: 'StudentEntitlement', entityId: id,
+        oldValue: { status: existing.studentEntitlementStatus, evidenceReference: existing.studentEntitlementEvidenceReference },
+        newValue: { status: updated.studentEntitlementStatus, evidenceReference: updated.studentEntitlementEvidenceReference, verifiedAt: updated.studentEntitlementVerifiedAt?.toISOString() ?? null },
+      }});
+      return updated;
+    });
   }
 
   private getCurrentMembershipDates(): {

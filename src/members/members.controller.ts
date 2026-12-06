@@ -7,6 +7,7 @@ import {
   Post,
   Request,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 
@@ -31,6 +32,17 @@ export class MembersController {
   @Permissions('membership.members.view')
   async findAll(@Request() req: AuthenticatedRequest) {
     return this.membersService.findAll(req.user.organizationId);
+  }
+
+
+  @Get('student-entitlement/lookup')
+  @UseGuards(PermissionsGuard)
+  @Permissions('membership.members.view')
+  async lookupStudentEntitlement(
+    @Query('memberNumber') memberNumber: string,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.membersService.lookupStudentEntitlement(req.user.organizationId, memberNumber);
   }
 
   @Get(':id')
@@ -87,6 +99,20 @@ export class MembersController {
       req.user.organizationId,
       req.user.id,
       dto,
+    );
+  }
+
+
+  @Post(':id/student-entitlement')
+  @UseGuards(PermissionsGuard)
+  @Permissions('membership.verification.verify')
+  async updateStudentEntitlement(
+    @Param('id') id: string,
+    @Body() body: { status: 'UNVERIFIED' | 'VERIFIED' | 'LIMIT_REACHED'; evidenceReference?: string },
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.membersService.updateStudentEntitlement(
+      id, req.user.organizationId, req.user.id, body.status, body.evidenceReference,
     );
   }
 
