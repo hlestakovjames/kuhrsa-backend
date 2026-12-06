@@ -8,7 +8,7 @@ describe('CommunicationCampaignsService', () => {
     communicationTemplate: { findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
     communicationTemplateVersion: { create: jest.fn(), findFirst: jest.fn() },
     communicationCampaign: { findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
-    member: { count: jest.fn() },
+    member: { count: jest.fn(), findMany: jest.fn() },
     auditLog: { create: jest.fn() },
     $transaction: jest.fn(),
   };
