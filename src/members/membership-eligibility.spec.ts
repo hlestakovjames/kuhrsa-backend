@@ -17,6 +17,8 @@ function validStudent(
     studentEntitlement: 'VERIFIED',
     graduationStatus: 'NOT_APPLICABLE',
     disciplinaryStatus: 'CLEAR',
+    hasOutstandingDebt: false,
+    hasOutstandingMembershipBalance: false,
     membershipPeriods: [
       {
         status: 'ACTIVE',
@@ -136,6 +138,12 @@ describe('evaluateMembershipEligibility', () => {
       evaluate(member, 'ELECTIVE_CANDIDACY', { positionSelectionMethod: 'ELECTIVE' })
         .reasonCodes,
     ).toContain('STUDENT_DURATION_UNVERIFIED');
+  });
+
+  it('rejects elective candidates with outstanding debt and voters with membership balances', () => {
+    expect(evaluate(validStudent({ hasOutstandingDebt: true }), 'ELECTIVE_CANDIDACY', { positionSelectionMethod: 'ELECTIVE' }).reasonCodes).toContain('OUTSTANDING_DEBT');
+    expect(evaluate(validStudent({ hasOutstandingMembershipBalance: true }), 'VOTE').reasonCodes).toContain('MEMBERSHIP_BALANCE_OUTSTANDING');
+    expect(evaluate(validStudent({ hasOutstandingDebt: true }), 'VOTE').eligible).toBe(true);
   });
 
   it('rejects elective candidates with a disciplinary case or sanction', () => {
