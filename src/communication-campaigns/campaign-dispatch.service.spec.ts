@@ -42,7 +42,7 @@ describe('CampaignDispatchService', () => {
     prisma.communicationCampaign.findFirst
       .mockResolvedValueOnce({
         id: 'campaign-1', organizationId: 'org-1', status: CommunicationCampaignStatus.APPROVED,
-        audience: { categories: ['STUDENT'] },
+        audience: { categories: ['STUDENT'], channels: ['IN_APP', 'EMAIL'] },
         subjectSnapshot: 'Hello {{firstName}}',
         bodySnapshot: 'Member {{memberNumber}}',
         title: 'Test announcement',
@@ -59,7 +59,7 @@ describe('CampaignDispatchService', () => {
       user: { id: 'user-1', firstName: 'Amina', lastName: 'Otieno' },
     }]);
     prisma.communicationCampaign.updateMany.mockResolvedValue({ count: 1 });
-    prisma.notification.createMany.mockResolvedValue({ count: 1 });
+    prisma.notification.createMany.mockResolvedValue({ count: 2 });
     prisma.notification.findMany.mockResolvedValue([]);
     prisma.notification.count.mockResolvedValue(0);
 
@@ -67,15 +67,10 @@ describe('CampaignDispatchService', () => {
 
     expect(prisma.notification.createMany).toHaveBeenCalledWith(expect.objectContaining({
       skipDuplicates: true,
-      data: [expect.objectContaining({
-        campaignId: 'campaign-1',
-        memberId: 'member-1',
-        recipient: 'member@example.com',
-        subject: 'Hello Amina',
-        deduplicationKey: 'campaign:campaign-1:member:member-1:EMAIL',
-        status: NotificationStatus.PENDING,
-        metadata: expect.objectContaining({ text: 'Member KUHRSA-001' }),
-      })],
+      data: expect.arrayContaining([
+        expect.objectContaining({ channel: 'EMAIL', campaignId: 'campaign-1', memberId: 'member-1', recipient: 'member@example.com', subject: 'Hello Amina', deduplicationKey: 'campaign:campaign-1:member:member-1:EMAIL', status: NotificationStatus.PENDING, metadata: expect.objectContaining({ text: 'Member KUHRSA-001' }) }),
+        expect.objectContaining({ channel: 'IN_APP', campaignId: 'campaign-1', memberId: 'member-1', recipient: 'KUHRSA-001', subject: 'Test announcement', deduplicationKey: 'campaign:campaign-1:member:member-1:IN_APP', status: NotificationStatus.SENT, metadata: expect.objectContaining({ text: 'Member KUHRSA-001' }) }),
+      ]),
     }));
     expect(notifications.sendNotification).not.toHaveBeenCalled();
     expect(result.totalRecipients).toBe(0);
