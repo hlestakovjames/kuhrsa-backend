@@ -116,3 +116,20 @@ Deployment is managed outside this repository's local development commands. Foll
 ## License
 
 This repository is private project software. No license grant is implied by this README.
+
+## Centralized Resend sender routing
+
+All backend email delivery must pass through `NotificationsService`; domain services must not call Resend directly or hardcode a From address. Workflows without a persisted `NotificationType` can use `sendEmailWithSender({ senderCategory, recipient, subject, html, text })`; the category is restricted to the five approved identities and sender resolution remains centralized. The service maps every persisted `NotificationType` to an explicit sender category before dispatch:
+
+| Notification type | Sender category |
+|---|---|
+| `MEMBER_WELCOME`, `MIGRATION_WELCOME` | `EMAIL_FROM_VERIFICATION` |
+| `GENERAL_NOTICE` | `EMAIL_FROM_GENERAL` |
+| `ACCOUNT_ACTIVATED`, `MEMBERSHIP_RENEWAL`, `PAYMENT_CONFIRMATION` | `EMAIL_FROM_NOTIFICATIONS` |
+| `PASSWORD_RESET` | `EMAIL_FROM_SECURITY` |
+
+The selected environment variable is required for that category. Missing or blank configuration fails closed; there are no hardcoded sender fallbacks and no fallback from security or operational messages to the general identity. An unmapped runtime notification type is rejected. When adding a notification type, update the exhaustive category map, add sender-routing tests for the intended business workflow, and update the central notification architecture/progress documentation in the same change.
+
+The approved `EMAIL_FROM_VERIFICATION` and `EMAIL_FROM_SUPPORT` values remain configured in `.env.example`, but the current Prisma notification enum and inspected backend source do not yet contain a dedicated registration-verification or support-message delivery workflow. They are therefore not represented as active routes and must not be described as operational. Implement those workflows and their explicit sender-category mappings before using either identity. `EMAIL_REPLY_TO_SUPPORT` remains optional and is not currently passed to Resend because no support-message workflow or monitored reply path has been established.
+
+The exact approved variable names are `EMAIL_FROM_GENERAL`, `EMAIL_FROM_VERIFICATION`, `EMAIL_FROM_NOTIFICATIONS`, `EMAIL_FROM_SECURITY`, `EMAIL_FROM_SUPPORT`, and optional `EMAIL_REPLY_TO_SUPPORT`. Do not rename them. Production values are configured separately in the deployment environment; this README and `.env.example` do not prove that live values are configured.
