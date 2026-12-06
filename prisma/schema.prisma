@@ -358,7 +358,6 @@ model Organization {
   electionTallies ElectionTally[]
   electionPetitions ElectionPetition[]
   electionPetitionConflicts ElectionPetitionConflict[]
-  electionPetitionConflicts ElectionPetitionConflict[]
 }
 
 model User {
