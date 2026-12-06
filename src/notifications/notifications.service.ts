@@ -770,10 +770,15 @@ export class NotificationsService {
         metadata: { text: message, html: `<p>${escapedMessage.replace(/\n/g, '<br/>')}</p>` },
       });
     } catch (error) {
-      if ((error as { code?: string })?.code !== 'P2002') throw error;
-      const duplicate = await this.prisma.notification.findUnique({ where: { deduplicationKey } });
-      if (!duplicate) throw error;
-      return { notificationId: duplicate.id, status: duplicate.status, duplicate: true };
+      if ((error as { code?: string })?.code === 'P2002') {
+        const duplicate = await this.prisma.notification.findUnique({ where: { deduplicationKey } });
+        if (duplicate) {
+          return { notificationId: duplicate.id, status: duplicate.status, duplicate: true };
+        }
+      }
+      const errorMessage = error instanceof Error ? error.message : 'Unknown email queueing error.';
+      this.logger.error(`Email counterpart for event notification ${deduplicationKey} could not be queued: ${errorMessage}`);
+      return { status: 'IN_APP_CREATED', emailStatus: 'FAILED', reason: 'EMAIL_QUEUE_FAILED' };
     }
     return this.sendNotification(notification.id);
   }
