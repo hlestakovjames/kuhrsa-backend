@@ -119,6 +119,7 @@ describe('UsersService', () => {
                     { permission: { code: 'membership.members.view' } },
                   ],
                 },
+              },
               {
                 assignedAt: new Date('2026-01-01T00:00:00.000Z'),
                 assignedBy: 'actor-id',
@@ -132,7 +133,6 @@ describe('UsersService', () => {
                     { permission: { code: 'elections.elections.view' } },
                   ],
                 },
-              },
               },
             ],
           },
