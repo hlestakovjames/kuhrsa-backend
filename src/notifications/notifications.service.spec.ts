@@ -517,6 +517,34 @@ describe('NotificationsService member access', () => {
   });
 
 
+  it('builds activation links from the authenticated portal origin instead of the public website origin', async () => {
+    const previousPortalUrl = process.env.PORTAL_URL;
+    const previousFrontendUrl = process.env.FRONTEND_URL;
+    process.env.PORTAL_URL = 'https://portal.kuhrsa.example/';
+    process.env.FRONTEND_URL = 'https://www.kuhrsa.example';
+    jest.spyOn(service, 'sendNotification').mockResolvedValue({ status: 'SENT' } as any);
+
+    try {
+      await service.sendMemberWelcome(memberId);
+
+      expect(prisma.notification.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          templateKey: 'member-welcome',
+          metadata: expect.objectContaining({
+            text: expect.stringContaining(
+              'https://portal.kuhrsa.example/login?mode=activate',
+            ),
+          }),
+        }),
+      });
+    } finally {
+      if (previousPortalUrl === undefined) delete process.env.PORTAL_URL;
+      else process.env.PORTAL_URL = previousPortalUrl;
+      if (previousFrontendUrl === undefined) delete process.env.FRONTEND_URL;
+      else process.env.FRONTEND_URL = previousFrontendUrl;
+    }
+  });
+
   it('cancels an optional email already queued before a member opts out', async () => {
     prisma.notification.findUnique.mockResolvedValue({
       id: 'queued-email',
