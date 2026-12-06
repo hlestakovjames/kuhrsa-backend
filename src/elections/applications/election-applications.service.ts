@@ -264,12 +264,18 @@ export class ElectionApplicationsService {
       if (input.runningMateMemberId) {
         throw new ConflictException({ code: 'RUNNING_MATE_NOT_ALLOWED_FOR_POSITION' });
       }
-      const alreadyRunningMate = await this.prisma.electionApplication.findFirst({
-        where: { electionCycleId: cycleId, runningMateMemberId: memberId },
+      const jointTicketConflict = await this.prisma.electionApplication.findFirst({
+        where: {
+          electionCycleId: cycleId,
+          OR: [
+            { runningMateMemberId: memberId },
+            { memberId, position: { is: { code: 'CHAIRPERSON' } } },
+          ],
+        },
         select: { id: true },
       });
-      if (alreadyRunningMate) {
-        throw new ConflictException({ code: 'RUNNING_MATE_CANNOT_SUBMIT_SEPARATE_APPLICATION' });
+      if (jointTicketConflict) {
+        throw new ConflictException({ code: 'JOINT_TICKET_MEMBER_CANNOT_SUBMIT_SEPARATE_APPLICATION' });
       }
     }
 
