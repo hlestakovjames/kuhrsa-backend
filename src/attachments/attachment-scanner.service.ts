@@ -22,7 +22,9 @@ export class AttachmentScannerService {
     } catch {
       throw new ServiceUnavailableException('Attachment scanner URL is invalid.');
     }
-    if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+    const isLocalHttp = parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+    if (parsed.protocol !== 'https:' && !isLocalHttp) {
       throw new ServiceUnavailableException('Attachment scanner must use HTTPS outside localhost.');
     }
 
