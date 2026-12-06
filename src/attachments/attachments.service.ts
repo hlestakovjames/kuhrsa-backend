@@ -33,6 +33,16 @@ export class AttachmentsService {
         where: { id: dto.contextId, organizationId, status: 'DRAFT' }, select: { id: true },
       });
       if (!campaign) throw new NotFoundException('Editable campaign not found.');
+      const existingFiles = await this.prisma.attachment.findMany({
+        where: { organizationId, contextType: AttachmentContextType.CAMPAIGN, contextId: dto.contextId,
+          status: { not: AttachmentStatus.DELETED } },
+        select: { sizeBytes: true },
+      });
+      if (existingFiles.length >= 5) throw new BadRequestException('A campaign can have up to five attachments.');
+      const existingBytes = existingFiles.reduce((total, file) => total + file.sizeBytes, 0);
+      if (existingBytes + dto.sizeBytes > 20 * 1024 * 1024) {
+        throw new BadRequestException('Campaign attachments are limited to 20 MB in total.');
+      }
     } else if (dto.contextType !== AttachmentContextType.GENERAL) {
       throw new BadRequestException('This attachment context is not enabled yet.');
     }
