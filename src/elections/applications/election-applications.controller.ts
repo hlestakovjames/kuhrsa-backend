@@ -75,7 +75,7 @@ export class ElectionApplicationsController {
     @Param('id') id: string,
     @Request() req: AuthenticatedRequest,
   ) {
-    return this.applications.listApplications(req.user.organizationId, id);
+    return this.applications.listApplications(req.user.organizationId, req.user.id, id);
   }
 
   @Post('applications/:id/review')
