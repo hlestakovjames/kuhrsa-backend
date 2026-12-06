@@ -314,6 +314,28 @@ export class RolesService {
           message: 'Only an active user account may be granted General Assembly Decision Authority.',
         });
       }
+      const activeMember = await this.prisma.member.findFirst({
+        where: {
+          organizationId,
+          userId: user.id,
+          status: 'ACTIVE',
+          activationStatus: 'COMPLETED',
+          membershipPeriods: {
+            some: {
+              status: 'ACTIVE',
+              startsAt: { lte: new Date() },
+              endsAt: { gte: new Date() },
+            },
+          },
+        },
+        select: { id: true },
+      });
+      if (!activeMember) {
+        throw new ForbiddenException({
+          code: 'GA_DECISION_AUTHORITY_REQUIRES_ACTIVE_MEMBER',
+          message: 'General Assembly Decision Authority may only be assigned to an active, verified KUHRSA member.',
+        });
+      }
       const actor = await this.prisma.user.findFirst({
         where: { id: actorUserId, organizationId },
         select: { isSystemOwner: true },
