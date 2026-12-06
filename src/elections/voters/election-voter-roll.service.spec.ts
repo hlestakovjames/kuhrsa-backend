@@ -102,7 +102,7 @@ describe('ElectionVoterRollService', () => {
       id: 'snapshot-1',
       eligibleCount: 1,
       ineligibleCount: 1,
-      policyVersion: 'KUHRSA-MEMBERSHIP-ELIGIBILITY-1',
+      policyVersion: 'KUHRSA-MEMBERSHIP-ELIGIBILITY-2',
       approvalReference: 'IEC/RES/001',
     });
     expect(result.snapshotHash).toMatch(/^[a-f0-9]{64}$/);
