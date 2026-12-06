@@ -319,27 +319,26 @@ export class IecEstablishmentService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const changed = await tx.electoralCommissioner.updateMany({
+      const removed = await tx.electoralCommissioner.deleteMany({
         where: {
           id: commissionerId,
           commissionId,
           organizationId,
           status: { in: [ElectoralCommissionerStatus.REJECTED, ElectoralCommissionerStatus.PROPOSED] },
         },
+      });
+      if (removed.count !== 1) throw new ConflictException({ code: 'IEC_UNAPPROVED_NOMINEE_CHANGED' });
+
+      const replacementRecord = await tx.electoralCommissioner.create({
         data: {
+          commissionId,
+          organizationId,
           memberId: replacement.id,
           memberNumber: replacement.memberNumber,
           fullName: replacement.fullName,
           status: ElectoralCommissionerStatus.PROPOSED,
-          gaDecisionReference: null,
-          gaDecisionDate: null,
-          gaDecisionReason: null,
-          gaDecidedAt: null,
-          gaDecidedBy: null,
         },
       });
-      if (changed.count !== 1) throw new ConflictException({ code: 'IEC_REJECTED_NOMINEE_CHANGED' });
-
       const updated = await tx.electoralCommission.findFirstOrThrow({
         where: { id: commissionId, organizationId },
         include: { commissioners: { orderBy: { createdAt: 'asc' } } },
@@ -360,6 +359,7 @@ export class IecEstablishmentService {
             gaDecisionReason: rejected.gaDecisionReason,
           },
           newValue: {
+            replacementRecordId: replacementRecord.id,
             memberId: replacement.id,
             memberNumber: replacement.memberNumber,
             fullName: replacement.fullName,
