@@ -830,6 +830,7 @@ export class NotificationsService {
             : 'member-in-app';
 
     let inAppNotification: Awaited<ReturnType<typeof this.createNotification>> | null = null;
+    let emailNotificationCreated = false;
     if (allowPortal) {
       inAppNotification = await this.createNotification({
         organizationId: member.organizationId,
@@ -862,6 +863,7 @@ export class NotificationsService {
             html: \`<p>\${escapedMessage.replace(/\n/g, '<br/>')}</p>\`,
           },
         });
+        emailNotificationCreated = true;
         await this.sendNotification(emailNotification.id);
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'Unknown email notification error.';
@@ -869,10 +871,9 @@ export class NotificationsService {
       }
     }
 
-    return inAppNotification ?? {
-      status: 'SKIPPED',
-      reason: 'MEMBER_PREFERENCE_DISABLED',
-    };
+    return inAppNotification ?? (emailNotificationCreated
+      ? { status: 'EMAIL_ONLY' }
+      : { status: 'SKIPPED', reason: 'MEMBER_PREFERENCE_DISABLED' });
   }
 
   async notifyMemberEvent(
