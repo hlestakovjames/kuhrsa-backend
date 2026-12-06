@@ -22,7 +22,9 @@ ALTER TABLE "ElectoralCommissioner"
       AND "officeVotesAgainst" IS NULL AND "officeAbstentions" IS NULL)
     OR
     ("office" IS NOT NULL AND "officeElectedAt" IS NOT NULL AND "officeElectionReference" IS NOT NULL
-      AND "officeVotersPresent" BETWEEN 1 AND 7
-      AND "officeVotesFor" >= 1 AND "officeVotesAgainst" >= 0 AND "officeAbstentions" >= 0
+      AND "officeVotersPresent" IS NOT NULL AND "officeVotersPresent" BETWEEN 1 AND 7
+      AND "officeVotesFor" IS NOT NULL AND "officeVotesFor" >= 1
+      AND "officeVotesAgainst" IS NOT NULL AND "officeVotesAgainst" >= 0
+      AND "officeAbstentions" IS NOT NULL AND "officeAbstentions" >= 0
       AND "officeVotesFor" + "officeVotesAgainst" + "officeAbstentions" = "officeVotersPresent")
   );
