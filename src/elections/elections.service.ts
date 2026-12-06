@@ -220,8 +220,7 @@ export class ElectionsService {
 
   async recordGaApproval(organizationId: string, actorUserId: string, commissionId: string, input: {
     resolutionReference: string; approvalDate: string;
-  }, isSuperAdmin: boolean) {
-    if (isSuperAdmin) throw new ForbiddenException({ code: 'SUPER_ADMIN_HAS_NO_IEC_DECISION_AUTHORITY' });
+  }) {
     const commission = await this.getCommission(organizationId, commissionId);
     if (commission.status !== ElectoralCommissionStatus.AWAITING_GA_APPROVAL) {
       throw new ConflictException({ code: 'IEC_NOT_AWAITING_GA_APPROVAL' });
