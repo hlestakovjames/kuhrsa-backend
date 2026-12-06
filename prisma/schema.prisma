@@ -158,6 +158,7 @@ enum PositionStatus {
 enum PositionConstitutionalBasis {
   CONSTITUTIONALLY_LISTED
   GA_ESTABLISHMENT_REQUIRED
+  NOT_EXPRESSLY_LISTED
   UNVERIFIED
 }
 
