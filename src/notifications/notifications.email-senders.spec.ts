@@ -33,12 +33,12 @@ describe('NotificationsService email sender routing', () => {
     }
   });
 
-  it('routes welcome and migration messages through the configured general sender', () => {
+  it('routes member activation and migration welcome messages through the verification sender', () => {
     expect((service as any).getEmailFrom(NotificationType.MEMBER_WELCOME)).toBe(
-      'General <general@example.org>',
+      'Verification <verify@example.org>',
     );
     expect((service as any).getEmailFrom(NotificationType.MIGRATION_WELCOME)).toBe(
-      'General <general@example.org>',
+      'Verification <verify@example.org>',
     );
     expect((service as any).getEmailFrom(NotificationType.GENERAL_NOTICE)).toBe(
       'General <general@example.org>',
