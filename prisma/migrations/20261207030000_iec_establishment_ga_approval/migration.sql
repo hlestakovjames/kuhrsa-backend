@@ -112,7 +112,18 @@ USING "Role" r, "Permission" p
 WHERE rp."roleId" = r."id"
   AND rp."permissionId" = p."id"
   AND r."code" IN ('ADMINISTRATOR', 'SUPER_ADMINISTRATOR')
-  AND p."code" IN ('elections.iec.approval.record', 'elections.iec.commissioner');
+  AND p."code" IN (
+    'elections.iec.approval.record',
+    'elections.iec.commissioner',
+    'elections.iec.close',
+    'elections.candidates.review',
+    'elections.candidates.approve',
+    'elections.eligibility.manage',
+    'elections.voters.manage',
+    'elections.voters.roll.freeze',
+    'elections.voting.manage',
+    'elections.results.finalize'
+  );
 
 -- Both platform administration tiers may prepare the technical workspace.
 INSERT INTO "RolePermission" ("id", "roleId", "permissionId", "grantedAt")
@@ -137,6 +148,26 @@ INSERT INTO "RolePermission" ("id", "roleId", "permissionId", "grantedAt")
 SELECT md5(random()::text || clock_timestamp()::text), r."id", p."id", CURRENT_TIMESTAMP
 FROM "Role" r
 JOIN "Permission" p ON p."code" = 'elections.iec.commissioner'
+WHERE r."code" = 'IEC_COMMISSIONER'
+  AND r."isSystemRole" = TRUE
+ON CONFLICT ("roleId", "permissionId") DO NOTHING;
+
+
+-- Election decision powers belong to the duly approved IEC, not platform administrators.
+INSERT INTO "RolePermission" ("id", "roleId", "permissionId", "grantedAt")
+SELECT md5(random()::text || clock_timestamp()::text), r."id", p."id", CURRENT_TIMESTAMP
+FROM "Role" r
+JOIN "Permission" p ON p."code" IN (
+  'elections.iec.commissioner',
+  'elections.iec.close',
+  'elections.candidates.review',
+  'elections.candidates.approve',
+  'elections.eligibility.manage',
+  'elections.voters.manage',
+  'elections.voters.roll.freeze',
+  'elections.voting.manage',
+  'elections.results.finalize'
+)
 WHERE r."code" = 'IEC_COMMISSIONER'
   AND r."isSystemRole" = TRUE
 ON CONFLICT ("roleId", "permissionId") DO NOTHING;
