@@ -1150,6 +1150,8 @@ enum ElectoralCommissionStatus {
   SETUP
   AWAITING_GA_APPROVAL
   ACTIVE
+  CLOSURE_PENDING
+  CLOSED
 }
 
 enum ElectoralCommissionerStatus {
