@@ -208,7 +208,7 @@ describe('UsersService', () => {
     ]);
   });
 
-  it('excludes malformed custom roles that reuse reserved built-in codes', () => {
+  it('excludes malformed reserved custom roles and persistent synthetic Commissioner assignments', () => {
     const user = {
       id: 'user-id',
       userRoles: [
@@ -251,6 +251,17 @@ describe('UsersService', () => {
             isSystemRole: false,
             rolePermissions: [
               { permission: { code: 'elections.iec.approval.record' } },
+            ],
+          },
+        },
+        {
+          id: 'persisted-commissioner-assignment',
+          role: {
+            id: 'seeded-commissioner-role',
+            code: 'IEC_COMMISSIONER',
+            isSystemRole: true,
+            rolePermissions: [
+              { permission: { code: 'elections.iec.commissioner' } },
             ],
           },
         },
