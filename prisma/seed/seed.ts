@@ -42,6 +42,16 @@ const roles = [
     name: 'Member',
     description: 'Standard KUHRSA member account.',
   },
+  {
+    code: 'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+    name: 'General Assembly Decision Authority',
+    description: 'Narrow authority to record General Assembly decisions; assigned only to explicitly authorized decision-makers.',
+  },
+  {
+    code: 'IEC_COMMISSIONER',
+    name: 'IEC Commissioner',
+    description: 'Automatically assigned only to verified members after all seven IEC nominees receive individual GA approval.',
+  },
 ];
 
 const memberCategories = [
@@ -241,6 +251,46 @@ async function main() {
 
   console.log(`System roles ready: ${roleRecords.size}`);
 
+  const gaDecisionRole = roleRecords.get('GENERAL_ASSEMBLY_DECISION_AUTHORITY');
+  const iecCommissionerRole = roleRecords.get('IEC_COMMISSIONER');
+  if (!gaDecisionRole || !iecCommissionerRole) {
+    throw new Error('IEC constitutional roles could not be initialized.');
+  }
+
+  const rolePermissionGrants: Array<[string, string[]]> = [
+    ['GENERAL_ASSEMBLY_DECISION_AUTHORITY', [
+      'elections.elections.view',
+      'elections.iec.approval.record',
+    ]],
+    ['IEC_COMMISSIONER', [
+      'elections.elections.view',
+      'elections.iec.commissioner',
+      'elections.iec.close',
+      'elections.candidates.view',
+          'elections.eligibility.view',
+        'elections.voters.view',
+        'elections.voters.roll.freeze',
+      'elections.voting.view',
+        'elections.results.view',
+        'elections.reports.view',
+      'elections.audit.view',
+    ]],
+  ];
+
+  for (const [roleCode, permissionCodes] of rolePermissionGrants) {
+    const role = roleRecords.get(roleCode);
+    if (!role) throw new Error('Missing IEC role: ' + roleCode);
+    for (const code of permissionCodes) {
+      const permission = permissionRecords.get(code);
+      if (!permission) throw new Error('Missing IEC role permission: ' + code);
+      await prisma.rolePermission.upsert({
+        where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } },
+        update: {},
+        create: { roleId: role.id, permissionId: permission.id },
+      });
+    }
+  }
+
   // 5. Super Administrator gets all permissions
   const superAdmin = roleRecords.get('SUPER_ADMINISTRATOR');
 
@@ -264,7 +314,26 @@ async function main() {
     });
   }
 
-  console.log('Super Administrator permissions assigned.');
+  const restrictedSuperAdministratorPermissions = [
+    'elections.iec.approval.record',
+    'elections.iec.commissioner',
+    'elections.iec.close',
+    'elections.candidates.review',
+    'elections.candidates.approve',
+    'elections.eligibility.manage',
+    'elections.voters.manage',
+    'elections.voters.roll.freeze',
+    'elections.voting.manage',
+    'elections.results.finalize',
+  ];
+  await prisma.rolePermission.deleteMany({
+    where: {
+      roleId: superAdmin.id,
+      permission: { code: { in: restrictedSuperAdministratorPermissions } },
+    },
+  });
+
+    console.log('Super Administrator permissions assigned.');
 
   // 6. Administrator permissions
   const administrator = roleRecords.get('ADMINISTRATOR');
@@ -418,6 +487,7 @@ async function main() {
     'elections.elections.create',
     'elections.elections.update',
     'elections.elections.manage',
+    'elections.iec.setup',
     'elections.publications.view',
     'elections.publications.create',
     'elections.publications.update',
