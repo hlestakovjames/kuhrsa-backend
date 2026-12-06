@@ -23,6 +23,13 @@ import { IecEstablishmentService } from './iec-establishment.service';
 export class IecEstablishmentController {
   constructor(private readonly iec: IecEstablishmentService) {}
 
+  @Get('iec/cycles')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.iec.setup')
+  listCyclesForSetup(@Request() req: AuthenticatedRequest) {
+    return this.iec.listCyclesForSetup(req.user.organizationId);
+  }
+
   @Post('cycles/:cycleId/commission')
   @UseGuards(PermissionsGuard)
   @Permissions('elections.iec.setup')
@@ -36,7 +43,7 @@ export class IecEstablishmentController {
 
   @Get('cycles/:cycleId/commission')
   @UseGuards(PermissionsGuard)
-  @Permissions('elections.elections.view')
+  @Permissions('elections.iec.setup')
   getForCycle(@Param('cycleId') cycleId: string, @Request() req: AuthenticatedRequest) {
     return this.iec.listForCycle(req.user.organizationId, cycleId);
   }
