@@ -33,6 +33,10 @@ describe('CommunicationCampaignsService', () => {
         organizationId: 'org-1',
         status: MemberStatus.ACTIVE,
         email: { not: null },
+        OR: [
+          { notificationPreference: null },
+          { notificationPreference: { is: { emailEnabled: true, announcements: true } } },
+        ],
         category: { in: ['STUDENT'] },
       },
     });
