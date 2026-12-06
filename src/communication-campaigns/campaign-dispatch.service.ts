@@ -80,42 +80,61 @@ export class CampaignDispatchService {
       throw new BadRequestException('Only independently approved campaigns can be dispatched.');
     }
 
+    const selectedChannels = this.channels(campaign.audience);
     const members = await this.prisma.member.findMany({
       where: this.audienceWhere(organizationId, this.categories(campaign.audience)),
       orderBy: { memberNumber: 'asc' },
       select: {
         id: true, organizationId: true, memberNumber: true, category: true, email: true,
+        notificationPreference: { select: { portalEnabled: true, emailEnabled: true, announcements: true } },
         user: { select: { id: true, firstName: true, lastName: true } },
       },
     });
-    if (!members.length) {
-      throw new BadRequestException('No active members currently meet this campaign audience and email preference criteria.');
-    }
-
-    const rows = members.map((member) => {
+    const rows: Prisma.NotificationCreateManyInput[] = [];
+    for (const member of members) {
+      const preferences = member.notificationPreference;
+      const inAppEligible = selectedChannels.includes('IN_APP') && !!member.user &&
+        (preferences?.portalEnabled ?? true) && (preferences?.announcements ?? true);
+      const emailEligible = selectedChannels.includes('EMAIL') && !!member.email &&
+        (preferences?.emailEnabled ?? true) && (preferences?.announcements ?? true);
+      if (!inAppEligible && !emailEligible) continue;
       const subject = this.render(campaign.subjectSnapshot, member);
       const body = this.render(campaign.bodySnapshot, member);
       const escapedBody = this.escapeHtml(body);
-      return {
-        organizationId,
-        memberId: member.id,
-        userId: member.user?.id ?? null,
-        campaignId: campaign.id,
-        type: NotificationType.GENERAL_NOTICE,
+      const common = {
+        organizationId, memberId: member.id, userId: member.user?.id ?? null,
+        campaignId: campaign.id, type: NotificationType.GENERAL_NOTICE,
+        templateKey: 'campaign-announcement',
+      };
+      if (inAppEligible) rows.push({
+        ...common,
+        channel: NotificationChannel.IN_APP,
+        status: NotificationStatus.SENT,
+        recipient: member.memberNumber,
+        subject: campaign.title,
+        sentAt: new Date(),
+        deduplicationKey: `campaign:${campaign.id}:member:${member.id}:IN_APP`,
+        metadata: {
+          title: campaign.title, campaignId: campaign.id, campaignTitle: campaign.title,
+          text: body, html: `<p>${escapedBody.replace(/\\n/g, '<br/>')}</p>`,
+        } as Prisma.InputJsonValue,
+      });
+      if (emailEligible) rows.push({
+        ...common,
         channel: NotificationChannel.EMAIL,
         status: NotificationStatus.PENDING,
         recipient: member.email!,
         subject,
-        templateKey: 'campaign-announcement',
-        deduplicationKey: `campaign:${campaign.id}:member:${member.id}`,
+        deduplicationKey: `campaign:${campaign.id}:member:${member.id}:EMAIL`,
         metadata: {
-          campaignId: campaign.id,
-          campaignTitle: campaign.title,
-          text: body,
-          html: `<p>${escapedBody.replace(/\n/g, '<br/>')}</p>`,
+          campaignId: campaign.id, campaignTitle: campaign.title,
+          text: body, html: `<p>${escapedBody.replace(/\\n/g, '<br/>')}</p>`,
         } as Prisma.InputJsonValue,
-      };
-    });
+      });
+    }
+    if (!rows.length) {
+      throw new BadRequestException('No active members currently meet the campaign audience and selected channel preferences.');
+    }
 
     await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.communicationCampaign.updateMany({
