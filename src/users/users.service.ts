@@ -863,6 +863,9 @@ export class UsersService {
       'SYSTEM_OWNER',
       'SUPER_ADMINISTRATOR',
       'ADMINISTRATOR',
+      'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+      'GA_IEC_APPROVAL_AUTHORITY',
+      'IEC_COMMISSIONER',
     ]);
     const protectedGovernancePermissionCodes = new Set([
       'governance.assignments.create',
