@@ -805,13 +805,12 @@ export class NotificationsService {
     const escapedMessage = message.replace(/[&<>"']/g, (character) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     })[character] || character);
-    const mandatory = [
-      NotificationType.MEMBER_WELCOME,
-      NotificationType.MIGRATION_WELCOME,
-      NotificationType.ACCOUNT_ACTIVATED,
-      NotificationType.PAYMENT_CONFIRMATION,
-      NotificationType.PASSWORD_RESET,
-    ].includes(type);
+    const mandatory =
+      type === NotificationType.MEMBER_WELCOME ||
+      type === NotificationType.MIGRATION_WELCOME ||
+      type === NotificationType.ACCOUNT_ACTIVATED ||
+      type === NotificationType.PAYMENT_CONFIRMATION ||
+      type === NotificationType.PASSWORD_RESET;
     const category = mandatory
       ? null
       : preferenceCategory ?? this.getOptionalPreferenceKey(type, 'member-in-app');
