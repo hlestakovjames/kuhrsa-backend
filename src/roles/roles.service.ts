@@ -137,7 +137,10 @@ export class RolesService {
   ) {
     const code = dto.code.trim().toUpperCase();
 
-    if (Object.values(GOVERNANCE_ROLE_CODES).includes(code as any)) {
+    if (
+      Object.values(GOVERNANCE_ROLE_CODES).includes(code as any) ||
+      code === 'GENERAL_ASSEMBLY_DECISION_AUTHORITY'
+    ) {
       throw new ForbiddenException(
         `${code} is a reserved built-in role code and cannot be created as a custom role.`,
       );
@@ -257,6 +260,7 @@ export class RolesService {
     actorUserId: string,
     startsAtInput?: string,
     endsAtInput?: string,
+    authorityReferenceInput?: string,
   ) {
     const role = await this.prisma.role.findFirst({
       where: {
@@ -278,6 +282,35 @@ export class RolesService {
 
     if (!user) {
       throw new NotFoundException('User not found.');
+    }
+
+    if (role.code === 'GENERAL_ASSEMBLY_DECISION_AUTHORITY') {
+      if (role.isSystemRole !== true) {
+        throw new ForbiddenException(
+          'General Assembly decision authority must use its protected seeded system role.',
+        );
+      }
+      await this.requireSystemOwnerAuthorityCustodian(actorUserId, organizationId);
+      if (user.status !== 'ACTIVE') {
+        throw new ForbiddenException(
+          'General Assembly decision authority can only be assigned to an active user account.',
+        );
+      }
+      const authorityReference = authorityReferenceInput?.trim();
+      if (!authorityReference) {
+        throw new ConflictException(
+          'A General Assembly resolution or approved authority reference is required.',
+        );
+      }
+      return this.assignGeneralRole(
+        role,
+        user,
+        organizationId,
+        actorUserId,
+        startsAtInput,
+        endsAtInput,
+        authorityReference,
+      );
     }
 
     if (
@@ -381,7 +414,14 @@ export class RolesService {
       throw new NotFoundException('User not found.');
     }
 
-    if (
+    if (role.code === 'GENERAL_ASSEMBLY_DECISION_AUTHORITY') {
+      if (role.isSystemRole !== true) {
+        throw new ForbiddenException(
+          'General Assembly decision authority must use its protected seeded system role.',
+        );
+      }
+      await this.requireSystemOwnerAuthorityCustodian(actorUserId, organizationId);
+    } else if (
       user.isSystemOwner ||
       role.code === GOVERNANCE_ROLE_CODES.SYSTEM_OWNER
     ) {
@@ -705,6 +745,7 @@ export class RolesService {
     actorUserId: string,
     startsAtInput?: string,
     endsAtInput?: string,
+    authorityReference?: string,
   ) {
     const now = new Date();
 
@@ -743,6 +784,7 @@ export class RolesService {
         actorUserId,
         startsAt,
         endsAt,
+        authorityReference,
       );
     });
 
@@ -758,6 +800,7 @@ export class RolesService {
     actorUserId: string,
     startsAt: Date,
     endsAt: Date | null,
+    authorityReference?: string,
   ) {
     let assignment: UserRole;
 
@@ -809,10 +852,31 @@ export class RolesService {
           startsAt,
           endsAt,
           revokedAt: null,
+          ...(authorityReference ? { authorityReference } : {}),
           action: existingAssignment ? 'REAPPOINT' : 'ASSIGN',
         },
       },
     });
+  }
+
+  private async requireSystemOwnerAuthorityCustodian(
+    actorUserId: string,
+    organizationId: string,
+  ) {
+    const actor = await this.prisma.user.findFirst({
+      where: {
+        id: actorUserId,
+        organizationId,
+        status: 'ACTIVE',
+      },
+      select: { isSystemOwner: true },
+    });
+
+    if (actor?.isSystemOwner !== true) {
+      throw new ForbiddenException(
+        'Only the protected System Owner may administer explicit General Assembly authority assignments.',
+      );
+    }
   }
 
   private async requirePrivilegedAppointmentPermission(
