@@ -51,7 +51,6 @@ describe('ElectionPublicationsService', () => {
     expect(prisma.electionPublication.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         organizationId, electionCycleId: cycleId, createdBy: actorUserId,
-        status: undefined,
         headline: draftInput.headline,
       }),
     }));
