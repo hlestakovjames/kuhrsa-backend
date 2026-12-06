@@ -151,6 +151,13 @@ export class AttachmentsService {
   async delete(id: string, organizationId: string, userId: string) {
     const attachment = await this.prisma.attachment.findFirst({ where: { id, organizationId } });
     if (!attachment) throw new NotFoundException('Attachment not found.');
+    if (attachment.contextType === AttachmentContextType.CAMPAIGN && attachment.contextId) {
+      const editableCampaign = await this.prisma.communicationCampaign.findFirst({
+        where: { id: attachment.contextId, organizationId, status: { in: ['DRAFT', 'REJECTED'] } },
+        select: { id: true },
+      });
+      if (!editableCampaign) throw new BadRequestException('Attachments can only be removed from an editable campaign draft.');
+    }
     await this.storage.deleteObject(attachment.objectKey);
     await this.prisma.attachment.update({ where: { id }, data: { status: AttachmentStatus.DELETED, deletedAt: new Date() } });
     await this.prisma.auditLog.create({ data: {
