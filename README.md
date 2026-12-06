@@ -168,3 +168,19 @@ Event documents use a private quarantine-and-scan workflow backed by the ClamAV 
 The backend issues upload URLs only for private R2 quarantine keys. On registration it verifies the uploaded object's size/type, streams the bytes to ClamAV, and promotes only a clean result to a separate private approved-document key. Infected, unavailable or inconclusive scans are rejected; quarantine cleanup is attempted. Download URL issuance also re-scans the stored object, protecting legacy records and detecting out-of-band object changes. If scanner configuration or service availability is missing, uploads and downloads fail closed.
 
 See [scanner/README.md](scanner/README.md) for container deployment, health checks and operational safeguards. Scanner configuration and a healthy ClamAV engine are required before enabling document handling in production. Configure a private R2 lifecycle rule to expire only the `quarantine/` prefix after a short retention window (for example, 24 hours); do not apply that rule to approved `documents/` objects.
+
+## Centralized Resend sender routing
+
+All backend email delivery must pass through `NotificationsService`; domain services must not call Resend directly or hardcode a From address. The service maps every current Prisma `NotificationType` explicitly:
+
+| Notification type | Sender category |
+|---|---|
+| `MIGRATION_WELCOME`, `MEMBER_WELCOME`, `GENERAL_NOTICE` | `EMAIL_FROM_GENERAL` |
+| `ACCOUNT_ACTIVATED`, `MEMBERSHIP_RENEWAL`, `PAYMENT_CONFIRMATION` | `EMAIL_FROM_NOTIFICATIONS` |
+| `PASSWORD_RESET` | `EMAIL_FROM_SECURITY` |
+
+The selected sender variable must be configured and non-blank. Missing configuration and unknown runtime notification types fail closed. No hardcoded sender fallback or legacy `EMAIL_FROM` fallback is permitted. Add a type to the exhaustive routing map and tests before introducing a new email workflow.
+
+The approved `EMAIL_FROM_VERIFICATION` and `EMAIL_FROM_SUPPORT` values are configured in `.env.example`, but the inspected schema/source does not yet contain dedicated registration-verification or support-message delivery workflows. They are not active routes. `EMAIL_REPLY_TO_SUPPORT` remains optional and is not wired until a monitored support reply path exists. The current `PASSWORD_RESET` type maps to the security sender, but an operational password-reset workflow has not been established in the inspected auth controller/service.
+
+Keep the approved variable names unchanged. Production deployment values and live Resend delivery must be verified separately.
