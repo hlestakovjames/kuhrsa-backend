@@ -28,7 +28,7 @@ Platform administration is not constitutional decision authority.
 | `elections.elections.view` | Read-only platform access and `GA_IEC_APPROVAL_AUTHORITY` | GA IEC decision recorders can inspect pending submissions; read access does not confer approval or Commissioner authority. |
 | `governance.election-handoffs.view` | Separate governance read-only permission | Must remain distinct from IEC decision permissions. Its catalogue/controller contract is still an AI-02 coordination dependency; the current Elections branch uses `governance.assignments.view` for handoff reads. |
 
-The shared authorization guard reads the permission metadata on the route and requires the matching constitutional authority role. A GA authority role does not satisfy Commissioner routes, and a Commissioner appointment does not satisfy GA approval routes.
+For non-System-Owner principals, the shared authorization guard reads the permission metadata on the route and requires the matching constitutional authority role. The pre-existing System Owner platform exception remains separate. A GA authority role does not satisfy Commissioner routes, and a Commissioner appointment does not satisfy GA approval routes.
 
 ## 3. GA authority assignment and revocation
 
@@ -66,7 +66,7 @@ Consequences:
 - An approved Commissioner receives permissions after their Member record is linked to an active User account.
 - Suspending the Member or User, moving Member activation to a pending/expired state, removing the account link, withdrawing/removing the Commissioner appointment, or closing the Commission removes the effective role on the next authenticated request.
 - During `CLOSURE_PENDING`, only `elections.iec.close` remains effective.
-- No persistent `IEC_COMMISSIONER` UserRole assignment is created; generic role management cannot create or revoke this synthetic role.
+- No persistent `IEC_COMMISSIONER` UserRole assignment is created; generic role management cannot create or revoke this synthetic role. Any legacy or manually persisted `IEC_COMMISSIONER` assignment is filtered out of effective roles and cannot grant access.
 
 The Elections service continues to verify the actor against the specific Commission roster for the requested operation. The effective role is an authorization-layer gate, not a replacement for domain checks.
 
@@ -87,6 +87,7 @@ Technical setup remains available to Administrator and Super Administrator throu
 - Approved linked Commissioner permission derivation and closure-only permission behavior.
 - Proposed, unlinked, suspended, removed and closed-Commission cases fail closed.
 - Protected IEC permissions are filtered from custom and position-derived roles.
+- A persistent/manual `IEC_COMMISSIONER` UserRole row cannot grant authority; only the live approved-roster/member-link derivation can.
 - GA role assignment requires the protected custodian path and a source authority reference; revocation is similarly restricted.
 
 ## 7. Pending coordination and validation
