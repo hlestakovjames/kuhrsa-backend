@@ -69,6 +69,9 @@ interface LoginResponse {
 
 interface RegisterResponse {
   message: string;
+  notificationDelivery: {
+    email: { status: 'SENT' | 'FAILED' | 'UNKNOWN' };
+  };
 
   user: {
     id: string;
