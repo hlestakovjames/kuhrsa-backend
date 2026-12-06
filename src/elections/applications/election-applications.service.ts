@@ -42,6 +42,7 @@ export class ElectionApplicationsService {
       status: 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'ARCHIVED';
       activationStatus: 'NOT_REQUIRED' | 'PENDING' | 'COMPLETED' | 'EXPIRED';
       studentEntitlementStatus: 'UNVERIFIED' | 'VERIFIED' | 'LIMIT_REACHED' | 'NOT_APPLICABLE';
+      disciplinaryStatus: 'CLEAR' | 'UNDER_REVIEW' | 'SANCTIONED';
       user: { status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'LOCKED' } | null;
       membershipPeriods: Array<{
         status: 'PENDING' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
@@ -65,6 +66,7 @@ export class ElectionApplicationsService {
             userStatus: member.user?.status ?? null,
             studentEntitlement: member.studentEntitlementStatus,
             graduationStatus: 'NOT_APPLICABLE',
+            disciplinaryStatus: member.disciplinaryStatus,
             membershipPeriods: member.membershipPeriods.map((period) => ({
               status: period.status,
               startsAt: period.startsAt,
