@@ -194,41 +194,76 @@ export class CommunicationCampaignsService {
     );
   }
 
-  private async countAudience(organizationId: string, categories: MemberCategory[]) {
-    return this.prisma.member.count({
-      where: {
-        organizationId,
-        status: MemberStatus.ACTIVE,
-        email: { not: null },
-        OR: [
-          { notificationPreference: null },
-          { notificationPreference: { is: { emailEnabled: true, announcements: true } } },
-        ],
-        ...(categories.length ? { category: { in: categories } } : {}),
-      },
-    });
+  private audienceWhere(organizationId: string, categories: MemberCategory[]): Prisma.MemberWhereInput {
+    return {
+      organizationId,
+      status: MemberStatus.ACTIVE,
+      email: { not: null },
+      OR: [
+        { notificationPreference: null },
+        { notificationPreference: { is: { emailEnabled: true, announcements: true } } },
+      ],
+      ...(categories.length ? { category: { in: categories } } : {}),
+    };
   }
 
-  async previewCampaign(id: string, organizationId: string) {
+  private async countAudience(organizationId: string, categories: MemberCategory[]) {
+    return this.prisma.member.count({ where: this.audienceWhere(organizationId, categories) });
+  }
+
+  async previewCampaign(id: string, organizationId: string, page = 1, limit = 25) {
     const campaign = await this.getCampaign(id, organizationId);
     const categories = this.categoriesFromAudience(campaign.audience);
-    const eligibleRecipients = await this.countAudience(organizationId, categories);
-    const sample = {
-      firstName: 'Alex',
-      lastName: 'Member',
-      memberNumber: 'KUHRSA-XXXX',
+    const safePage = Number.isFinite(page) ? Math.max(1, Math.floor(page)) : 1;
+    const safeLimit = Number.isFinite(limit) ? Math.min(100, Math.max(1, Math.floor(limit))) : 25;
+    const where = this.audienceWhere(organizationId, categories);
+    const [eligibleRecipients, records] = await Promise.all([
+      this.countAudience(organizationId, categories),
+      this.prisma.member.findMany({
+        where,
+        orderBy: [{ memberNumber: 'asc' }],
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
+        select: {
+          id: true,
+          memberNumber: true,
+          category: true,
+          email: true,
+          user: { select: { firstName: true, lastName: true } },
+        },
+      }),
+    ]);
+    const recipients = records.map((member) => ({
+      id: member.id,
+      firstName: member.user?.firstName ?? '',
+      lastName: member.user?.lastName ?? '',
+      memberNumber: member.memberNumber,
+      category: member.category,
+      email: member.email,
+    }));
+    const sample = recipients[0] ?? {
+      firstName: 'Member',
+      lastName: '',
+      memberNumber: 'KUHRSA-MEMBER',
       category: categories[0] ?? 'STUDENT',
     };
-    const render = (value: string) => value.replace(/{{\s*(firstName|lastName|memberNumber|category)\s*}}/g, (_match, key: keyof typeof sample) => sample[key]);
+    const render = (value: string) => value.replace(/{{\s*(firstName|lastName|memberNumber|category)\s*}}/g, (_match, key: keyof typeof sample) => String(sample[key] ?? ''));
     return {
       campaignId: campaign.id,
       status: campaign.status,
       audience: { memberStatus: 'ACTIVE', categories },
       eligibleRecipients,
+      recipients,
+      pagination: {
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.ceil(eligibleRecipients / safeLimit),
+      },
       subjectPreview: render(campaign.subjectSnapshot),
       bodyPreview: render(campaign.bodySnapshot),
+      renderedFor: recipients[0] ? { id: recipients[0].id, name: `${recipients[0].firstName} ${recipients[0].lastName}`.trim() } : null,
       dispatchEnabled: false,
-      note: 'Preview only. No recipient list is exposed and no messages are sent.',
+      note: 'Live recipient preview from active KUHRSA members who have an email address and have not opted out of email announcements. Preview only; no messages are sent.',
     };
   }
 

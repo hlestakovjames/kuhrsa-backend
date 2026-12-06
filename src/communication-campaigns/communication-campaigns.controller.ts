@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
 import { Permissions } from '../auth/decorators/permissions/permissions.decorator';
@@ -65,8 +65,13 @@ export class CommunicationCampaignsController {
 
   @Get('campaigns/:id/preview')
   @Permissions('communication.notifications.view')
-  previewCampaign(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
-    return this.service.previewCampaign(id, req.user.organizationId);
+  previewCampaign(
+    @Param('id') id: string,
+    @Query('page') page: string | undefined,
+    @Query('limit') limit: string | undefined,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.service.previewCampaign(id, req.user.organizationId, Number(page ?? 1), Number(limit ?? 25));
   }
 
   @Patch('campaigns/:id')
