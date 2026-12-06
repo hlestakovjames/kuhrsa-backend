@@ -200,6 +200,10 @@ export class CommunicationCampaignsService {
         organizationId,
         status: MemberStatus.ACTIVE,
         email: { not: null },
+        OR: [
+          { notificationPreference: null },
+          { notificationPreference: { is: { emailEnabled: true, announcements: true } } },
+        ],
         ...(categories.length ? { category: { in: categories } } : {}),
       },
     });
