@@ -79,6 +79,16 @@ export class IecEstablishmentController {
     );
   }
 
+  @Get('commissions/:commissionId')
+  @UseGuards(PermissionsGuard)
+  @Permissions('elections.elections.view')
+  get(
+    @Param('commissionId') commissionId: string,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.iec.getCommission(req.user.organizationId, commissionId);
+  }
+
   @Get('member/iec-commissions')
   listMine(@Request() req: AuthenticatedRequest) {
     return this.iec.listMyActiveCommissions(req.user.organizationId, req.user.id);
