@@ -1216,6 +1216,46 @@ export class MembersService {
     };
   }
 
+  async getBulkActivationSummary(organizationId: string) {
+    const now = new Date();
+    const activationSources = {
+      in: [
+        MemberSource.MANUAL_ENTRY,
+        MemberSource.MIGRATION_IMPORT,
+        MemberSource.MIGRATION_MANUAL,
+      ],
+    };
+
+    const [pendingRevocation, eligibleForResend] = await Promise.all([
+      this.prisma.member.count({
+        where: {
+          organizationId,
+          source: activationSources,
+          activationStatus: MemberActivationStatus.PENDING,
+          user: { is: { status: { not: UserStatus.ACTIVE } } },
+          activation: {
+            is: {
+              usedAt: null,
+              revokedAt: null,
+              expiresAt: { gt: now },
+            },
+          },
+        },
+      }),
+      this.prisma.member.count({
+        where: {
+          organizationId,
+          source: activationSources,
+          activationStatus: { not: MemberActivationStatus.COMPLETED },
+          email: { not: null },
+          user: { is: { status: { not: UserStatus.ACTIVE } } },
+        },
+      }),
+    ]);
+
+    return { pendingRevocation, eligibleForResend };
+  }
+
   async bulkRevokeActivationLinks(
     organizationId: string,
     actorUserId: string,
