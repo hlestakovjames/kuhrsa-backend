@@ -194,6 +194,7 @@ describe('RolesService', () => {
     'ADMINISTRATOR',
     'EXECUTIVE',
     'MEMBER',
+    'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
   ])('rejects creation of the reserved %s role code', async (code) => {
     await expect(
       service.create(organizationId, actorUserId, {
@@ -211,6 +212,7 @@ describe('RolesService', () => {
     'ADMINISTRATOR',
     'EXECUTIVE',
     'MEMBER',
+    'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
   ])('rejects assigning a custom role using reserved code %s', async (code) => {
     role.code = code;
     role.isSystemRole = false;
@@ -227,6 +229,7 @@ describe('RolesService', () => {
     'ADMINISTRATOR',
     'EXECUTIVE',
     'MEMBER',
+    'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
   ])('rejects revoking a custom role using reserved code %s', async (code) => {
     role.code = code;
     role.isSystemRole = false;
@@ -342,6 +345,98 @@ describe('RolesService', () => {
     );
     expect(tx.userRole.create).toHaveBeenCalledTimes(1);
     expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires a System Owner and an authority reference to assign GA decision authority', async () => {
+    role.code = 'GENERAL_ASSEMBLY_DECISION_AUTHORITY';
+    role.name = 'General Assembly Decision Authority';
+    role.isSystemRole = true;
+    prisma.user.findFirst.mockImplementation(({ where }: any) =>
+      where.id === actorUserId
+        ? { id: actorUserId, organizationId, status: 'ACTIVE', isSystemOwner: false }
+        : user,
+    );
+
+    await expect(
+      service.assignUser(
+        roleId,
+        userId,
+        organizationId,
+        actorUserId,
+        undefined,
+        undefined,
+        'GA-RESOLUTION-2026-01',
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('does not assign GA decision authority without a recorded authority reference', async () => {
+    role.code = 'GENERAL_ASSEMBLY_DECISION_AUTHORITY';
+    role.name = 'General Assembly Decision Authority';
+    role.isSystemRole = true;
+
+    await expect(
+      service.assignUser(roleId, userId, organizationId, actorUserId),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('assigns GA decision authority through the protected owner path and audits its source reference', async () => {
+    role.code = 'GENERAL_ASSEMBLY_DECISION_AUTHORITY';
+    role.name = 'General Assembly Decision Authority';
+    role.isSystemRole = true;
+
+    await expect(
+      service.assignUser(
+        roleId,
+        userId,
+        organizationId,
+        actorUserId,
+        undefined,
+        undefined,
+        'GA-RESOLUTION-2026-01',
+      ),
+    ).resolves.toEqual(expect.objectContaining({ id: roleId }));
+
+    expect(tx.userRole.create).toHaveBeenCalledWith({
+      data: {
+        userId,
+        roleId,
+        assignedBy: actorUserId,
+        startsAt: expect.any(Date),
+        endsAt: null,
+      },
+    });
+    expect(tx.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          entityType: 'UserRole',
+          newValue: expect.objectContaining({
+            authorityReference: 'GA-RESOLUTION-2026-01',
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('requires the System Owner to revoke GA decision authority', async () => {
+    role.code = 'GENERAL_ASSEMBLY_DECISION_AUTHORITY';
+    role.name = 'General Assembly Decision Authority';
+    role.isSystemRole = true;
+    prisma.user.findFirst.mockImplementation(({ where }: any) =>
+      where.id === actorUserId
+        ? { id: actorUserId, organizationId, status: 'ACTIVE', isSystemOwner: false }
+        : user,
+    );
+
+    await expect(
+      service.removeUser(roleId, userId, organizationId, actorUserId),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('serializes general role assignments and checks for overlapping assignments inside the transaction', async () => {
