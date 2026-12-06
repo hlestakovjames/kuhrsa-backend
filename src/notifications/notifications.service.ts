@@ -16,6 +16,21 @@ import { SmsService } from './sms/sms.service';
 import { buildMemberWelcomeTemplate } from './templates/member-welcome.template';
 import { buildMigrationWelcomeTemplate } from './templates/migration-welcome.template';
 
+export type EmailSenderCategory =
+  | 'GENERAL'
+  | 'VERIFICATION'
+  | 'NOTIFICATIONS'
+  | 'SECURITY'
+  | 'SUPPORT';
+
+export interface CentralEmailMessage {
+  senderCategory: EmailSenderCategory;
+  recipient: string;
+  subject: string;
+  html: string;
+  text: string;
+}
+
 interface MemberNotificationRecord {
   id: string;
   memberNumber: string;
@@ -55,11 +70,8 @@ export class NotificationsService {
 
   private getEmailSenderCategory(
     type: NotificationType,
-  ): 'GENERAL' | 'NOTIFICATIONS' | 'SECURITY' {
-    const categoryByType: Record<
-      NotificationType,
-      'GENERAL' | 'NOTIFICATIONS' | 'SECURITY'
-    > = {
+  ): EmailSenderCategory {
+    const categoryByType: Record<NotificationType, EmailSenderCategory> = {
       [NotificationType.MIGRATION_WELCOME]: 'GENERAL',
       [NotificationType.MEMBER_WELCOME]: 'GENERAL',
       [NotificationType.ACCOUNT_ACTIVATED]: 'NOTIFICATIONS',
@@ -80,8 +92,7 @@ export class NotificationsService {
     return category;
   }
 
-  private getEmailFrom(type: NotificationType): string {
-    const category = this.getEmailSenderCategory(type);
+  private getEmailFromCategory(category: EmailSenderCategory): string {
     const environmentKey = `EMAIL_FROM_${category}`;
     const sender = process.env[environmentKey]?.trim();
 
@@ -92,6 +103,46 @@ export class NotificationsService {
     }
 
     return sender;
+  }
+
+  private getEmailFrom(type: NotificationType): string {
+    return this.getEmailFromCategory(this.getEmailSenderCategory(type));
+  }
+
+  /**
+   * Shared provider entry point for workflows that need a sender identity
+   * before their domain-specific notification type/workflow is introduced.
+   * Callers supply content and a category, never a From address or provider.
+   */
+  async sendEmailWithSender(message: CentralEmailMessage) {
+    if (!this.resend) {
+      throw new Error('RESEND_API_KEY is not configured.');
+    }
+
+    const from = this.getEmailFromCategory(message.senderCategory);
+    const replyTo =
+      message.senderCategory === 'SUPPORT'
+        ? process.env.EMAIL_REPLY_TO_SUPPORT?.trim()
+        : undefined;
+
+    const result = await this.resend.emails.send({
+      from,
+      to: message.recipient,
+      ...(replyTo ? { replyTo } : {}),
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+    });
+
+    if (result.error) {
+      throw new Error(result.error.message);
+    }
+
+    return {
+      providerMessageId: result.data?.id || null,
+      recipient: message.recipient,
+      senderCategory: message.senderCategory,
+    };
   }
 
   private async getMember(
