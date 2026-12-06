@@ -175,7 +175,7 @@ export class IecEstablishmentService {
         middleName: true,
         lastName: true,
         userId: true,
-        user: { select: { id: true, status: true } },
+        user: { select: { id: true, status: true, isSystemOwner: true } },
       },
     });
 
@@ -194,7 +194,7 @@ export class IecEstablishmentService {
         .filter((part): part is string => Boolean(part?.trim()))
         .join(' ')
         .trim();
-      if (!fullName || !member.userId || !member.user || member.user.status !== 'ACTIVE') {
+      if (!fullName || !member.userId || !member.user || member.user.status !== 'ACTIVE' || member.user.isSystemOwner) {
         throw new ConflictException({ code: 'IEC_NOMINEE_ACCOUNT_NOT_VERIFIED' });
       }
       return { ...member, fullName };
@@ -364,7 +364,7 @@ export class IecEstablishmentService {
               member: {
                 select: {
                   id: true, userId: true, status: true, activationStatus: true,
-                  user: { select: { id: true, status: true } },
+                  user: { select: { id: true, status: true, isSystemOwner: true } },
                   membershipPeriods: {
                     where: {
                       status: 'ACTIVE',
@@ -382,6 +382,7 @@ export class IecEstablishmentService {
             item.member.activationStatus !== 'COMPLETED' ||
             !item.member.userId ||
             item.member.user?.status !== 'ACTIVE' ||
+            item.member.user.isSystemOwner ||
             item.member.membershipPeriods.length === 0
           )) {
             throw new ConflictException({ code: 'IEC_APPROVED_MEMBER_ACCOUNT_NO_LONGER_VALID' });
@@ -399,7 +400,7 @@ export class IecEstablishmentService {
             const existingRole = await tx.userRole.findUnique({
               where: { userId_roleId: { userId, roleId: commissionerRole.id } },
             });
-            if (existingRole && !existingRole.revokedAt && (!existingRole.endsAt || existingRole.endsAt > now)) {
+            if (existingRole && !existingRole.revokedAt && existingRole.startsAt <= now && (!existingRole.endsAt || existingRole.endsAt > now)) {
               continue;
             }
             if (existingRole) {
