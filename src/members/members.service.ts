@@ -1769,8 +1769,13 @@ export class MembersService {
 
     const verifiedAt = new Date();
     const updated = await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      const member = await tx.member.update({
-        where: { id },
+      const result = await tx.member.updateMany({
+        where: {
+          id,
+          organizationId,
+          category: MemberCategory.STUDENT,
+          studentEntitlementStatus: { not: StudentEntitlementStatus.VERIFIED },
+        },
         data: {
           studentEntitlementStatus: StudentEntitlementStatus.VERIFIED,
           studentEntitlementEvidenceReference: evidenceReference,
@@ -1778,6 +1783,17 @@ export class MembersService {
           studentEntitlementVerifiedBy: actorUserId,
           studentEntitlementVerificationNotes: dto.verificationNotes?.trim() || null,
         },
+      });
+
+      if (result.count !== 1) {
+        throw new ConflictException({
+          code: 'STUDENT_ENTITLEMENT_ALREADY_VERIFIED',
+          message: 'This student entitlement has already been verified or is no longer eligible for verification.',
+        });
+      }
+
+      const member = await tx.member.findFirstOrThrow({
+        where: { id, organizationId },
         select: {
           id: true,
           memberNumber: true,
