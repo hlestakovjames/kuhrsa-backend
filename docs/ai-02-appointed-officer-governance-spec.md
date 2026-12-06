@@ -1,13 +1,13 @@
 # KUHRSA Appointed-Officer Governance Specification
 
-**Status:** Project Owner-approved workflow; constitutional alignment evidence required before formal appointment or activation.  
+**Status:** Project Owner-approved operational offices and appointment workflow. Constitutional oath and any expressly applicable requirements remain mandatory; no separate office-creation resolution is required for the five confirmed operational positions.  
 **Owner:** KUHRSA-AI-02 — Membership & Governance  
 **Implementation branch:** `ai-02/elections-backend-workflow`  
 **Last reviewed:** 6 December 2026
 
 ## 1. Purpose and scope
 
-This specification governs the four Legal Representative offices and ICT Manager. It defines the Executive Board recommendation, General Assembly decision, administrative formal appointment, appointment term, oath and system assignment sequence.
+This specification governs the four Legal Representative offices and ICT Manager. The Project Owner has confirmed all five as operational KUHRSA positions, whether or not each office is expressly named in the Constitution. It defines the Executive Board recommendation, General Assembly decision on the nominee, administrative formal appointment, appointment term, oath and system assignment sequence. Their operational status is not conditional on a separate General Assembly office-creation resolution.
 
 It does not amend the Constitution, establish offices by itself, confer constitutional powers, or authorize a production migration.
 
@@ -57,7 +57,7 @@ The backend currently validates Student/Ordinary status, active membership, good
 1. **Executive Board recommendation:** The Executive Board recruits, assesses and recommends a nominee. The recommendation must cite the Executive Board meeting/minutes/resolution reference.
 2. **General Assembly decision:** The General Assembly approves or rejects the nominee. The decision must cite the General Assembly resolution reference and date. The deciding actor must be different from the recommender.
 3. **Administrative formal appointment:** An authorized Admin formally appoints only a nominee with recorded General Assembly approval. Admin cannot select, substitute, or approve a nominee independently.
-4. **Appointment record:** Record the appointment letter reference, constitutional authority reference, appointee, office, term, dates and authorizing actors.
+4. **Appointment record:** Record the appointment letter reference, appointee, office, term, dates and authorizing actors. The GA nominee-approval resolution is retained as the authority reference; Admin does not need a separate office-establishment resolution for these five confirmed positions.
 5. **Oath and declaration:** Before activation, record evidence of the prescribed Oath/Affirmation of Office and the Leadership Integrity and Confidentiality Declaration.
 6. **System activation:** The authorized governance administrator separately activates the pending assignment after all evidence and date checks pass.
 
@@ -99,11 +99,11 @@ The Constitution remains supreme. Relevant provisions include:
 2. Schedule II, Part/paragraph 6 (Restriction on Succession, Appointment and Replacement) contains broad appointment/replacement language in the vacancy context. Its interaction with appointed offices, particularly year-specific Legal Representatives, requires a documented constitutional interpretation or amendment before it is treated as a blanket eligibility exemption.
 3. The approved policy's no-separate-participation-threshold rule applies only insofar as no other constitutional qualification expressly governs the particular appointment.
 4. The two-thirds gender principle must be considered and documented by the Executive Board/General Assembly where practicable. The current member data model does not provide a reliable basis for automatic enforcement; the application therefore records the decision evidence rather than inventing a gender field or hard-blocking nominations.
-5. The General Assembly resolution establishing each additional office and any required constitutional amendment/authorization must be recorded before Admin formalizes the appointment. A system record is evidence storage, not proof that a resolution was lawfully passed.
+5. The five Legal Representative and ICT Manager positions are confirmed operational offices by Project Owner decision. Do not classify them as unconfirmed or block their appointment workflow because they are not individually enumerated in the Constitution. The General Assembly must still approve or reject each recommended nominee by recorded resolution; that nominee-approval resolution is the authority reference used by Admin when formalizing the appointment. This does not create a general power to invent additional offices or bypass any other express constitutional requirement.
 
 ## 7. Data and API contract
 
-- `AppointmentNomination` stores the Executive Board recommendation, General Assembly decision, constitutional authority reference, formal appointment letter, oath/declaration evidence and term.
+- `AppointmentNomination` stores the Executive Board recommendation, General Assembly decision, the same GA resolution as the authority reference for these five confirmed offices, formal appointment letter, oath/declaration evidence and term.
 - `PositionAssignment` is created as PENDING only after GA approval and formal administrative appointment.
 - Appointed assignments cannot be created through the generic direct-assignment endpoint.
 - An appointed PositionAssignment cannot be activated until the linked nomination is OATH_COMPLETED and both oath/declaration evidence references exist.
@@ -129,7 +129,7 @@ At formalization, Admin may attach only validated non-protected position roles. 
 
 ## 9. Audit and integrity
 
-Every recommendation, decision, formal appointment and oath/declaration record is persisted and audit logged with the actor, timestamp, evidence reference and state transition. Organization scoping is mandatory. A rejected nomination cannot be formalized. A recommender cannot record the GA decision on their own recommendation. An Admin cannot formalize without GA approval and constitutional authority evidence.
+Every recommendation, decision, formal appointment and oath/declaration record is persisted and audit logged with the actor, timestamp, evidence reference and state transition. Organization scoping is mandatory. A rejected nomination cannot be formalized. A recommender cannot record the GA decision on their own recommendation. An Admin cannot formalize without GA approval; for these five confirmed positions, the recorded GA nominee-approval resolution supplies the authority reference and no separate office-establishment resolution is required.
 
 ## 10. Validation and release gates
 
