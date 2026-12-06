@@ -140,6 +140,7 @@ export class RolesService {
     if (
       Object.values(GOVERNANCE_ROLE_CODES).includes(code as any) ||
       code === 'GENERAL_ASSEMBLY_DECISION_AUTHORITY' ||
+      code === 'GA_IEC_APPROVAL_AUTHORITY' ||
       code === 'IEC_COMMISSIONER'
     ) {
       throw new ForbiddenException(
@@ -291,7 +292,7 @@ export class RolesService {
       );
     }
 
-    if (role.code === 'GENERAL_ASSEMBLY_DECISION_AUTHORITY') {
+    if (['GENERAL_ASSEMBLY_DECISION_AUTHORITY', 'GA_IEC_APPROVAL_AUTHORITY'].includes(role.code)) {
       if (role.isSystemRole !== true) {
         throw new ForbiddenException(
           'General Assembly decision authority must use its protected seeded system role.',
@@ -427,7 +428,7 @@ export class RolesService {
       );
     }
 
-    if (role.code === 'GENERAL_ASSEMBLY_DECISION_AUTHORITY') {
+    if (['GENERAL_ASSEMBLY_DECISION_AUTHORITY', 'GA_IEC_APPROVAL_AUTHORITY'].includes(role.code)) {
       if (role.isSystemRole !== true) {
         throw new ForbiddenException(
           'General Assembly decision authority must use its protected seeded system role.',
