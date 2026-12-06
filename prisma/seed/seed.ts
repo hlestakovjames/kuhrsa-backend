@@ -47,6 +47,11 @@ const roles = [
     name: 'General Assembly Decision Authority',
     description: 'Narrow authority to record approved General Assembly appointment decisions; assigned only to an explicitly authorized recorder.',
   },
+  {
+    code: 'GA_IEC_APPROVAL_AUTHORITY',
+    name: 'GA IEC Approval Authority',
+    description: 'Narrow authority to record General Assembly approval of an IEC; assigned only to an explicitly authorized decision recorder.',
+  },
 ];
 
 const memberCategories = [
@@ -198,6 +203,32 @@ async function main() {
       create: { roleId: gaDecisionAuthority.id, permissionId: permission.id },
     });
   }
+  const gaIecApprovalAuthority = roleRecords.get('GA_IEC_APPROVAL_AUTHORITY');
+  if (!gaIecApprovalAuthority) {
+    throw new Error('GA IEC approval authority role could not be initialized.');
+  }
+  for (const code of ['elections.iec.approval.record', 'elections.elections.view']) {
+    const permission = permissionRecords.get(code);
+    if (!permission) {
+      throw new Error('Missing GA IEC approval permission: ' + code);
+    }
+    await prisma.rolePermission.upsert({
+      where: {
+        roleId_permissionId: {
+          roleId: gaIecApprovalAuthority.id,
+          permissionId: permission.id,
+        },
+      },
+      update: {},
+      create: {
+        roleId: gaIecApprovalAuthority.id,
+        permissionId: permission.id,
+      },
+    });
+  }
+
+  console.log('GA IEC approval authority permissions assigned (no users auto-assigned).');
+
   console.log('System roles ready: ' + roleRecords.size);
 
   // 5. Super Administrator receives broad platform permissions, but IEC

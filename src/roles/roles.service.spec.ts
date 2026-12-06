@@ -32,6 +32,7 @@ describe('RolesService', () => {
       id: userId,
       organizationId,
       isSystemOwner: false,
+      status: 'ACTIVE',
     };
 
     tx = {
@@ -194,6 +195,9 @@ describe('RolesService', () => {
     'ADMINISTRATOR',
     'EXECUTIVE',
     'MEMBER',
+    'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+    'GA_IEC_APPROVAL_AUTHORITY',
+    'IEC_COMMISSIONER',
   ])('rejects creation of the reserved %s role code', async (code) => {
     await expect(
       service.create(organizationId, actorUserId, {
@@ -211,6 +215,9 @@ describe('RolesService', () => {
     'ADMINISTRATOR',
     'EXECUTIVE',
     'MEMBER',
+    'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+    'GA_IEC_APPROVAL_AUTHORITY',
+    'IEC_COMMISSIONER',
   ])('rejects assigning a custom role using reserved code %s', async (code) => {
     role.code = code;
     role.isSystemRole = false;
@@ -227,6 +234,9 @@ describe('RolesService', () => {
     'ADMINISTRATOR',
     'EXECUTIVE',
     'MEMBER',
+    'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+    'GA_IEC_APPROVAL_AUTHORITY',
+    'IEC_COMMISSIONER',
   ])('rejects revoking a custom role using reserved code %s', async (code) => {
     role.code = code;
     role.isSystemRole = false;
@@ -342,6 +352,112 @@ describe('RolesService', () => {
     );
     expect(tx.userRole.create).toHaveBeenCalledTimes(1);
     expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires a System Owner and an authority reference to assign GA decision authority', async () => {
+    role.code = 'GENERAL_ASSEMBLY_DECISION_AUTHORITY';
+    role.name = 'General Assembly Decision Authority';
+    role.isSystemRole = true;
+    prisma.user.findFirst.mockImplementation(({ where }: any) =>
+      where.id === actorUserId
+        ? { id: actorUserId, organizationId, status: 'ACTIVE', isSystemOwner: false }
+        : user,
+    );
+
+    await expect(
+      service.assignUser(
+        roleId,
+        userId,
+        organizationId,
+        actorUserId,
+        undefined,
+        undefined,
+        'GA-RESOLUTION-2026-01',
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('keeps GA IEC authority assignment fail-closed until its authoritative source is integrated', async () => {
+    role.code = 'GA_IEC_APPROVAL_AUTHORITY';
+    role.name = 'GA IEC Approval Authority';
+    role.isSystemRole = true;
+
+    await expect(
+      service.assignUser(roleId, userId, organizationId, actorUserId),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    await expect(
+      service.assignUser(
+        roleId,
+        userId,
+        organizationId,
+        actorUserId,
+        undefined,
+        undefined,
+        'GA-RESOLUTION-2026-01',
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'GA_IEC_AUTHORITY_SOURCE_NOT_CONFIGURED',
+      }),
+    });
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.userRole.create).not.toHaveBeenCalled();
+  });
+
+  it('requires the System Owner to revoke GA decision authority', async () => {
+    role.code = 'GENERAL_ASSEMBLY_DECISION_AUTHORITY';
+    role.name = 'General Assembly Decision Authority';
+    role.isSystemRole = true;
+    prisma.user.findFirst.mockImplementation(({ where }: any) =>
+      where.id === actorUserId
+        ? { id: actorUserId, organizationId, status: 'ACTIVE', isSystemOwner: false }
+        : user,
+    );
+
+    await expect(
+      service.removeUser(roleId, userId, organizationId, actorUserId),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('allows the System Owner custodian to revoke GA IEC authority and records revocation', async () => {
+    role.code = 'GA_IEC_APPROVAL_AUTHORITY';
+    role.name = 'GA IEC Approval Authority';
+    role.isSystemRole = true;
+    tx.userRole.findUnique.mockResolvedValue({
+      id: 'ga-iec-assignment',
+      userId,
+      roleId,
+      assignedAt: new Date('2026-12-01T09:00:00.000Z'),
+      revokedAt: null,
+    });
+
+    await expect(
+      service.removeUser(roleId, userId, organizationId, actorUserId),
+    ).resolves.toEqual(expect.objectContaining({ roleId }));
+
+    expect(tx.userRole.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'ga-iec-assignment',
+          revokedAt: null,
+        }),
+        data: { revokedAt: expect.any(Date) },
+      }),
+    );
+    expect(tx.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'ROLE_CHANGE',
+          entityType: 'UserRole',
+        }),
+      }),
+    );
   });
 
   it('serializes general role assignments and checks for overlapping assignments inside the transaction', async () => {

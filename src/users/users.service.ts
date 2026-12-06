@@ -11,6 +11,23 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
+const PROTECTED_ELECTION_PERMISSION_CODES = new Set([
+  'elections.voters.roll.freeze',
+  'elections.candidates.review',
+  'elections.candidates.approve',
+  'elections.eligibility.manage',
+  'elections.voters.manage',
+  'elections.voting.manage',
+  'elections.results.finalize',
+]);
+
+function isProtectedElectionPermission(code: string) {
+  return (
+    code.startsWith('elections.iec.') ||
+    PROTECTED_ELECTION_PERMISSION_CODES.has(code)
+  );
+}
+
 interface SafeUserRecord {
   id: string;
   organizationId: string;
@@ -64,6 +81,22 @@ export class UsersService {
         organization: true,
         member: {
           include: {
+            commissionerNominations: {
+              where: {
+                status: 'APPROVED',
+                commission: { is: { status: { in: ['ACTIVE', 'CLOSURE_PENDING'] } } },
+              },
+              select: {
+                id: true,
+                organizationId: true,
+                memberId: true,
+                status: true,
+                updatedAt: true,
+                commission: {
+                  select: { id: true, status: true, approvedAt: true },
+                },
+              },
+            },
             positionAssignments: {
               where: {
                 status: 'ACTIVE',
@@ -139,6 +172,22 @@ export class UsersService {
         organization: true,
         member: {
           include: {
+            commissionerNominations: {
+              where: {
+                status: 'APPROVED',
+                commission: { is: { status: { in: ['ACTIVE', 'CLOSURE_PENDING'] } } },
+              },
+              select: {
+                id: true,
+                organizationId: true,
+                memberId: true,
+                status: true,
+                updatedAt: true,
+                commission: {
+                  select: { id: true, status: true, approvedAt: true },
+                },
+              },
+            },
             positionAssignments: {
               where: {
                 status: 'ACTIVE',
@@ -212,6 +261,22 @@ export class UsersService {
         organization: true,
         member: {
           include: {
+            commissionerNominations: {
+              where: {
+                status: 'APPROVED',
+                commission: { is: { status: { in: ['ACTIVE', 'CLOSURE_PENDING'] } } },
+              },
+              select: {
+                id: true,
+                organizationId: true,
+                memberId: true,
+                status: true,
+                updatedAt: true,
+                commission: {
+                  select: { id: true, status: true, approvedAt: true },
+                },
+              },
+            },
             positionAssignments: {
               where: {
                 status: 'ACTIVE',
@@ -727,12 +792,22 @@ export class UsersService {
       ? (user as any).member.positionAssignments
       : [];
 
+    const linkedMember = (user as any).member;
+    const commissionerNominations = Array.isArray(
+      linkedMember?.commissionerNominations,
+    )
+      ? linkedMember.commissionerNominations
+      : [];
+
     const reservedBuiltInRoleCodes = new Set([
       'SYSTEM_OWNER',
       'SUPER_ADMINISTRATOR',
       'ADMINISTRATOR',
       'EXECUTIVE',
       'MEMBER',
+      'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+      'GA_IEC_APPROVAL_AUTHORITY',
+      'IEC_COMMISSIONER',
     ]);
     const protectedCustomRolePermissionCodes = new Set([
       'governance.assignments.create',
@@ -750,6 +825,13 @@ export class UsersService {
     const effectiveRoles = directRoles
       .filter((userRole: any) => {
         const role = userRole.role;
+
+        // IEC_COMMISSIONER is synthetic: its authority must always be derived
+        // from the approved roster and Member.userId link below. Even a
+        // persisted row pointing at a seeded role must never grant it.
+        if (role?.code === 'IEC_COMMISSIONER') {
+          return false;
+        }
 
         // A reserved code is trusted only when it belongs to a genuine
         // seeded system role. Never let a malformed custom role inherit the
@@ -778,6 +860,7 @@ export class UsersService {
                 typeof code === 'string' &&
                 !code.startsWith('users.') &&
                 !code.startsWith('system.') &&
+                !isProtectedElectionPermission(code) &&
                 !protectedCustomRolePermissionCodes.has(code)
               );
             },
@@ -790,6 +873,9 @@ export class UsersService {
       'SYSTEM_OWNER',
       'SUPER_ADMINISTRATOR',
       'ADMINISTRATOR',
+      'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+      'GA_IEC_APPROVAL_AUTHORITY',
+      'IEC_COMMISSIONER',
     ]);
     const protectedGovernancePermissionCodes = new Set([
       'governance.assignments.create',
@@ -821,6 +907,7 @@ export class UsersService {
                 typeof code === 'string' &&
                 !code.startsWith('users.') &&
                 !code.startsWith('system.') &&
+                !isProtectedElectionPermission(code) &&
                 !protectedGovernancePermissionCodes.has(code)
               );
             },
@@ -845,6 +932,69 @@ export class UsersService {
           });
         }
       }
+    }
+
+    // Commissioner permissions are derived from the authoritative approved
+    // IEC roster and the Member.userId foreign-key relationship. This is
+    // intentionally computed on every JWT validation: a proposed/unlinked,
+    // suspended, withdrawn, removed, or closed-commission entry cannot leave
+    // a persistent permission grant behind. Linking an approved member later
+    // makes the authority effective without relying on names or email values.
+    const isActiveLinkedMember =
+      (user as any).status === 'ACTIVE' &&
+      linkedMember?.userId === (user as any).id &&
+      linkedMember?.organizationId === (user as any).organizationId &&
+      linkedMember?.status === 'ACTIVE' &&
+      ['COMPLETED', 'NOT_REQUIRED'].includes(linkedMember?.activationStatus);
+
+    const activeCommissionerNominations = isActiveLinkedMember
+      ? commissionerNominations.filter(
+          (nomination: any) =>
+            nomination.memberId === linkedMember.id &&
+            nomination.organizationId === linkedMember.organizationId &&
+            nomination.status === 'APPROVED' &&
+            ['ACTIVE', 'CLOSURE_PENDING'].includes(nomination.commission?.status),
+        )
+      : [];
+
+    if (activeCommissionerNominations.length > 0) {
+      const hasActiveCommission = activeCommissionerNominations.some(
+        (nomination: any) => nomination.commission?.status === 'ACTIVE',
+      );
+      const permissionCodes = new Set<string>(['elections.iec.close']);
+
+      if (hasActiveCommission) {
+        permissionCodes.add('elections.iec.commissioner');
+        permissionCodes.add('elections.voters.roll.freeze');
+        permissionCodes.add('elections.candidates.review');
+      }
+
+      const authorityStart =
+        activeCommissionerNominations
+          .map((nomination: any) => nomination.commission?.approvedAt ?? nomination.updatedAt)
+          .filter((date: any) => date instanceof Date)
+          .sort((a: Date, b: Date) => a.getTime() - b.getTime())[0] ??
+        new Date();
+
+      effectiveRoles.push({
+        id: `dynamic-iec-commissioner:${(user as any).id}`,
+        userId: (user as any).id,
+        roleId: 'dynamic-iec-commissioner',
+        assignedAt: authorityStart,
+        assignedBy: null,
+        startsAt: authorityStart,
+        endsAt: null,
+        revokedAt: null,
+        role: {
+          id: 'dynamic-iec-commissioner',
+          name: 'Approved IEC Commissioner',
+          code: 'IEC_COMMISSIONER',
+          isSystemRole: true,
+          rolePermissions: [...permissionCodes].map((code) => ({
+            permission: { code },
+          })),
+        },
+      });
     }
 
     return {

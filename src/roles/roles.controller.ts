@@ -81,6 +81,7 @@ export class RolesController {
       req.user.id,
       dto.startsAt,
       dto.endsAt,
+      dto.authorityReference,
     );
   }
 
