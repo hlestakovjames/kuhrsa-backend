@@ -51,7 +51,7 @@ export interface EligibilityMemberSnapshot {
   studentEntitlement: 'VERIFIED' | 'UNVERIFIED' | 'LIMIT_REACHED' | 'NOT_APPLICABLE';
   /** Graduation confirmation, not merely a graduation year value. */
   graduationStatus: 'CONFIRMED' | 'UNCONFIRMED' | 'NOT_APPLICABLE';
-  disciplinaryStatus: 'CLEAR' | 'UNDER_REVIEW' | 'SANCTIONED';
+  disciplinaryStatus?: 'CLEAR' | 'UNDER_REVIEW' | 'SANCTIONED';
   membershipPeriods: EligibilityMembershipPeriod[];
 }
 
@@ -70,7 +70,7 @@ export interface EligibilityDecision {
   eligible: boolean;
   purpose: EligibilityPurpose;
   evaluatedAt: Date;
-  policyVersion: 'KUHRSA-MEMBERSHIP-ELIGIBILITY-1';
+  policyVersion: 'KUHRSA-MEMBERSHIP-ELIGIBILITY-2';
   reasonCodes: EligibilityReasonCode[];
 }
 
@@ -229,7 +229,7 @@ export function evaluateMembershipEligibility(
     evaluatedAt: new Date(evaluatedAt instanceof Date && Number.isFinite(evaluatedAt.getTime())
       ? evaluatedAt.getTime()
       : 0),
-    policyVersion: 'KUHRSA-MEMBERSHIP-ELIGIBILITY-1',
+    policyVersion: 'KUHRSA-MEMBERSHIP-ELIGIBILITY-2',
     reasonCodes: reasons,
   };
 }
