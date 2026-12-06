@@ -276,6 +276,7 @@ model Organization {
   auditLogs             AuditLog[]
   migrationBatches      MigrationBatch[]
   notifications         Notification[]
+  notificationPreferences MemberNotificationPreference[]
   conversations         Conversation[]
   supportCases          SupportCase[]
   memberFeedback        MemberFeedback[]
@@ -373,6 +374,7 @@ model Member {
   membershipPeriods   MembershipPeriod[]
   activation          MemberActivation?
   notifications       Notification[]
+  notificationPreference MemberNotificationPreference?
   conversations       Conversation[]
   supportCases        SupportCase[]
   memberFeedback      MemberFeedback[]
@@ -1107,4 +1109,27 @@ model FinancialPeriod {
   @@index([organizationId])
   @@index([status])
   @@index([startsAt, endsAt])
+}
+
+
+model MemberNotificationPreference {
+  id             String   @id @default(uuid())
+  organizationId String
+  memberId       String   @unique
+
+  portalEnabled          Boolean @default(true)
+  emailEnabled           Boolean @default(true)
+  membershipReminders    Boolean @default(true)
+  eventReminders         Boolean @default(true)
+  financeNotifications   Boolean @default(true)
+  announcements          Boolean @default(true)
+  activityNotifications  Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
 }
