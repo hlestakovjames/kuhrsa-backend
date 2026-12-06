@@ -658,23 +658,29 @@ export class NotificationsService {
     });
 
     if (member.email) {
-      const emailNotification = await this.createNotification({
-        organizationId: member.organizationId,
-        memberId: member.id,
-        userId: member.user?.id,
-        type,
-        channel: NotificationChannel.EMAIL,
-        recipient: member.email,
-        subject,
-        templateKey: 'member-notification-email',
-        metadata: {
-          text: message,
-          html: `<p>${escapedMessage.replace(/\n/g, '<br/>')}</p>`,
-        },
-      });
+      try {
+        const emailNotification = await this.createNotification({
+          organizationId: member.organizationId,
+          memberId: member.id,
+          userId: member.user?.id,
+          type,
+          channel: NotificationChannel.EMAIL,
+          recipient: member.email,
+          subject,
+          templateKey: 'member-notification-email',
+          metadata: {
+            text: message,
+            html: `<p>${escapedMessage.replace(/\n/g, '<br/>')}</p>`,
+          },
+        });
 
-      // sendNotification records failures without rolling back the portal record.
-      await this.sendNotification(emailNotification.id);
+        // sendNotification records provider failures; this catch also protects
+        // the already-persisted portal notification from email-record failures.
+        await this.sendNotification(emailNotification.id);
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Unknown email notification error.';
+        this.logger.error(`Email counterpart for portal notification ${inAppNotification.id} could not be queued: ${errorMessage}`);
+      }
     }
 
     return inAppNotification;
