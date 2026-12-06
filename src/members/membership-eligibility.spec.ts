@@ -16,6 +16,9 @@ function validStudent(
     userStatus: 'ACTIVE',
     studentEntitlement: 'VERIFIED',
     graduationStatus: 'NOT_APPLICABLE',
+    disciplinaryStatus: 'CLEAR',
+    hasOutstandingDebt: false,
+    hasOutstandingMembershipBalance: false,
     membershipPeriods: [
       {
         status: 'ACTIVE',
@@ -137,6 +140,18 @@ describe('evaluateMembershipEligibility', () => {
     ).toContain('STUDENT_DURATION_UNVERIFIED');
   });
 
+  it('rejects elective candidates with outstanding debt and voters with membership balances', () => {
+    expect(evaluate(validStudent({ hasOutstandingDebt: true }), 'ELECTIVE_CANDIDACY', { positionSelectionMethod: 'ELECTIVE' }).reasonCodes).toContain('OUTSTANDING_DEBT');
+    expect(evaluate(validStudent({ hasOutstandingMembershipBalance: true }), 'VOTE').reasonCodes).toContain('MEMBERSHIP_BALANCE_OUTSTANDING');
+    expect(evaluate(validStudent({ hasOutstandingDebt: true }), 'VOTE').eligible).toBe(true);
+  });
+
+  it('rejects elective candidates with a disciplinary case or sanction', () => {
+    expect(evaluate(validStudent({ disciplinaryStatus: 'UNDER_REVIEW' }), 'ELECTIVE_CANDIDACY', { positionSelectionMethod: 'ELECTIVE' }).reasonCodes).toContain('DISCIPLINARY_CASE_PRESENT');
+    expect(evaluate(validStudent({ disciplinaryStatus: 'SANCTIONED' }), 'ELECTIVE_CANDIDACY', { positionSelectionMethod: 'ELECTIVE' }).reasonCodes).toContain('DISCIPLINARY_CASE_PRESENT');
+    expect(evaluate(validStudent({ disciplinaryStatus: 'UNDER_REVIEW' }), 'VOTE').eligible).toBe(true);
+  });
+
   it('rejects non-elective positions from elective candidacy', () => {
     expect(
       evaluate(validStudent(), 'ELECTIVE_CANDIDACY', { positionSelectionMethod: 'APPOINTED' })
@@ -165,9 +180,8 @@ describe('evaluateMembershipEligibility', () => {
     expect(evaluate(alumni).reasonCodes).toContain('ALUMNI_GRADUATION_UNCONFIRMED');
   });
 
-  it('does not use financial, good-standing or disciplinary labels as hidden gates', () => {
-    // Those dimensions are intentionally not accepted by this evaluator.
-    expect(evaluate(validStudent()).eligible).toBe(true);
+  it('keeps candidacy-only debt and disciplinary checks out of ordinary membership eligibility', () => {
+    expect(evaluate(validStudent({ hasOutstandingDebt: true, disciplinaryStatus: 'UNDER_REVIEW' }), 'ACTIVE_MEMBERSHIP').eligible).toBe(true);
   });
 
   it('rejects a member from another organization', () => {
