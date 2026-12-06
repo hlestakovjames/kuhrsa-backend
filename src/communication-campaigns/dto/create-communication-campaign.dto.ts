@@ -14,4 +14,10 @@ export class CreateCommunicationCampaignDto {
   @ArrayUnique()
   @IsEnum(MemberCategory, { each: true })
   categories?: MemberCategory[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsEnum(['IN_APP', 'EMAIL'], { each: true })
+  channels?: ('IN_APP' | 'EMAIL')[];
 }
