@@ -196,6 +196,7 @@ describe('RolesService', () => {
     'EXECUTIVE',
     'MEMBER',
     'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+    'GA_IEC_APPROVAL_AUTHORITY',
     'IEC_COMMISSIONER',
   ])('rejects creation of the reserved %s role code', async (code) => {
     await expect(
@@ -215,6 +216,7 @@ describe('RolesService', () => {
     'EXECUTIVE',
     'MEMBER',
     'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+    'GA_IEC_APPROVAL_AUTHORITY',
     'IEC_COMMISSIONER',
   ])('rejects assigning a custom role using reserved code %s', async (code) => {
     role.code = code;
@@ -233,6 +235,7 @@ describe('RolesService', () => {
     'EXECUTIVE',
     'MEMBER',
     'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+    'GA_IEC_APPROVAL_AUTHORITY',
     'IEC_COMMISSIONER',
   ])('rejects revoking a custom role using reserved code %s', async (code) => {
     role.code = code;
@@ -388,8 +391,8 @@ describe('RolesService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('assigns GA decision authority through the protected owner path and audits its source reference', async () => {
-    role.code = 'GENERAL_ASSEMBLY_DECISION_AUTHORITY';
+  it('assigns the distinct IEC GA authority through the protected owner path and audits its source reference', async () => {
+    role.code = 'GA_IEC_APPROVAL_AUTHORITY';
     role.name = 'General Assembly Decision Authority';
     role.isSystemRole = true;
 
