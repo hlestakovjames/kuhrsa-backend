@@ -1251,7 +1251,12 @@ export class MembersService {
           const result = await this.notificationsService.sendMemberWelcome(
             member.id,
           );
-          emailDelivery.status = result.status;
+          emailDelivery.status =
+            result.status === 'SENT'
+              ? 'SENT'
+              : result.status === 'FAILED'
+                ? 'FAILED'
+                : 'UNKNOWN';
         }
       } else {
         const results = await this.notificationsService.sendMigrationWelcome(
