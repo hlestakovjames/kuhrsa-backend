@@ -55,13 +55,13 @@ export class IecEstablishmentController {
   @Post('commissions/:commissionId/commissioners/:commissionerId/replace')
   @UseGuards(PermissionsGuard)
   @Permissions('elections.iec.setup')
-  replaceRejectedNominee(
+  replaceUnapprovedNominee(
     @Param('commissionId') commissionId: string,
     @Param('commissionerId') commissionerId: string,
     @Body() body: ReplaceRejectedCommissionerDto,
     @Request() req: AuthenticatedRequest,
   ) {
-    return this.iec.replaceRejectedCommissioner(
+    return this.iec.replaceUnapprovedCommissioner(
       req.user.organizationId, req.user.id, commissionId, commissionerId, body.memberNumber,
     );
   }
