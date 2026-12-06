@@ -1289,14 +1289,6 @@ export class MembersService {
           errorMessage: message,
         };
       }
-      if (member.source !== MemberSource.MANUAL_ENTRY && member.phone) {
-        smsDelivery = {
-          status: 'FAILED',
-          recipient: member.phone,
-          errorMessage: message,
-        };
-      }
-
       this.logger.warn(
         `Activation notification delivery failed for member ${member.id}: ${message}`,
       );
