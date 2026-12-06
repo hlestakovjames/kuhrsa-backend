@@ -138,7 +138,7 @@ ON CONFLICT ("roleId", "permissionId") DO NOTHING;
 INSERT INTO "RolePermission" ("id", "roleId", "permissionId", "grantedAt")
 SELECT md5(random()::text || clock_timestamp()::text), r."id", p."id", CURRENT_TIMESTAMP
 FROM "Role" r
-JOIN "Permission" p ON p."code" = 'elections.iec.approval.record'
+JOIN "Permission" p ON p."code" IN ('elections.elections.view', 'elections.iec.approval.record')
 WHERE r."code" = 'GENERAL_ASSEMBLY_DECISION_AUTHORITY'
   AND r."isSystemRole" = TRUE
 ON CONFLICT ("roleId", "permissionId") DO NOTHING;
@@ -158,6 +158,7 @@ INSERT INTO "RolePermission" ("id", "roleId", "permissionId", "grantedAt")
 SELECT md5(random()::text || clock_timestamp()::text), r."id", p."id", CURRENT_TIMESTAMP
 FROM "Role" r
 JOIN "Permission" p ON p."code" IN (
+  'elections.elections.view',
   'elections.iec.commissioner',
   'elections.iec.close',
   'elections.candidates.review',
