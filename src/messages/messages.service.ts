@@ -127,7 +127,7 @@ export class MessagesService {
             id: true,
             memberNumber: true,
             category: true,
-            user: { select: { firstName: true, lastName: true, email: true } },
+            user: { select: { id: true, firstName: true, lastName: true, email: true } },
           },
         },
         messages: {
