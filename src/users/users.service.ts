@@ -802,6 +802,8 @@ export class UsersService {
       'ADMINISTRATOR',
       'EXECUTIVE',
       'MEMBER',
+      'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+      'IEC_COMMISSIONER',
     ]);
     const protectedCustomRolePermissionCodes = new Set([
       'governance.assignments.create',
