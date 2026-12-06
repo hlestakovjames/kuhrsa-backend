@@ -87,7 +87,7 @@ export class CampaignDispatchService {
         contextId: campaign.id,
         status: { not: 'DELETED' },
       },
-      select: { id: true, originalName: true, status: true },
+      select: { id: true, originalName: true, status: true, sizeBytes: true },
     });
     const unavailableAttachments = campaignAttachments.filter((attachment) => attachment.status !== 'AVAILABLE');
     if (unavailableAttachments.length) {
