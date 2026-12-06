@@ -1321,6 +1321,12 @@ enum IecInternalOffice {
   SECRETARY
 }
 
+enum ElectionBallotMethod {
+  NOT_CONFIGURED
+  PHYSICAL
+  ELECTRONIC
+}
+
 enum ElectionCycleStatus {
   DRAFT
   ANNOUNCED
@@ -1367,6 +1373,12 @@ model ElectionCycle {
   createdBy                       String
   createdAt                       DateTime           @default(now())
   updatedAt                       DateTime           @updatedAt
+  ballotMethod ElectionBallotMethod @default(NOT_CONFIGURED)
+  ballotMethodIecResolutionReference String?
+  ballotMethodUniversityApprovalReference String?
+  ballotMethodUniversityApprovedAt DateTime?
+  ballotMethodConfiguredAt DateTime?
+  ballotMethodConfiguredBy String?
   finalResultsResolutionReference String?
   finalResultsAt                  DateTime?
   petitionsClosedAt               DateTime?
