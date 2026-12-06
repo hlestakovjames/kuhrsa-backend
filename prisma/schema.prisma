@@ -1162,6 +1162,12 @@ enum ElectoralCommissionerStatus {
   REMOVED
 }
 
+enum IecInternalOffice {
+  CHAIRPERSON
+  VICE_CHAIRPERSON
+  SECRETARY
+}
+
 enum ElectionCycleStatus {
   DRAFT
   ANNOUNCED
@@ -1274,6 +1280,13 @@ model ElectoralCommissioner {
   gaDecisionReason     String?
   gaDecidedAt          DateTime?
   gaDecidedBy          String?
+  office                IecInternalOffice?
+  officeElectedAt       DateTime?
+  officeElectionReference String?
+  officeVotersPresent   Int?
+  officeVotesFor        Int?
+  officeVotesAgainst    Int?
+  officeAbstentions     Int?
   createdAt            DateTime                     @default(now())
   updatedAt            DateTime                     @updatedAt
 
