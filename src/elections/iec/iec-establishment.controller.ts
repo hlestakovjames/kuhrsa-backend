@@ -103,7 +103,7 @@ export class IecEstablishmentController {
 
   @Get('commissions/:commissionId')
   @UseGuards(PermissionsGuard)
-  @Permissions('elections.elections.view')
+  @Permissions('elections.iec.setup')
   get(
     @Param('commissionId') commissionId: string,
     @Request() req: AuthenticatedRequest,
