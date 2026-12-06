@@ -796,7 +796,11 @@ model CommunicationCampaign {
   reviewNote       String?
   submittedAt      DateTime?
   reviewedAt       DateTime?
-  dispatchStartedAt DateTime?\n  dispatchCompletedAt DateTime?\n  pausedAt DateTime?\n  cancelledAt DateTime?\n  dispatchedByUserId String?\n  createdAt        DateTime @default(now())
+  dispatchStartedAt DateTime?
+  dispatchCompletedAt DateTime?
+  pausedAt DateTime?
+  cancelledAt DateTime?
+  dispatchedByUserId String?\n  createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
