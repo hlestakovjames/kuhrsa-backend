@@ -171,7 +171,7 @@ See [scanner/README.md](scanner/README.md) for container deployment, health chec
 
 ## Centralized Resend sender routing
 
-All backend email delivery must pass through `NotificationsService`; domain services must not call Resend directly or hardcode a From address. The service maps every current Prisma `NotificationType` explicitly:
+All backend email delivery must pass through `NotificationsService`; domain services must not call Resend directly or hardcode a From address. Workflows without a persisted `NotificationType` can use `sendEmailWithSender({ senderCategory, recipient, subject, html, text })`; the category is restricted to the five approved identities and sender resolution remains centralized. The service maps every current Prisma `NotificationType` explicitly:
 
 | Notification type | Sender category |
 |---|---|
