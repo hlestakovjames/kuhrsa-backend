@@ -1282,7 +1282,7 @@ model ElectoralCommissioner {
   gaDecidedBy          String?
   office                IecInternalOffice?
   officeElectedAt       DateTime?
-  officeElectionReference String?
+  officeElectionReference String?                    @db.VarChar(160)
   officeVotersPresent   Int?
   officeVotesFor        Int?
   officeVotesAgainst    Int?
