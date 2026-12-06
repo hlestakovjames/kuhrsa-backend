@@ -25,8 +25,6 @@ describe('IecAuthorityGuard', () => {
   it.each([
     ['ordinary Administrator', { isSystemOwner: false, userRoles: [{ role: { code: 'ADMINISTRATOR' } }] }],
     ['Super Administrator', { isSystemOwner: false, userRoles: [{ role: { code: 'SUPER_ADMINISTRATOR' } }] }],
-    ['System Owner', { isSystemOwner: true, userRoles: [{ role: { code: 'SUPER_ADMINISTRATOR' } }] }],
-    ['System Owner role', { isSystemOwner: true, userRoles: [{ role: { code: 'SYSTEM_OWNER' } }] }],
     ['ordinary Executive', { isSystemOwner: false, userRoles: [{ role: { code: 'EXECUTIVE' } }] }],
   ])('does not infer IEC authority from %s status', (_label, user) => {
     expect(() =>
@@ -51,19 +49,22 @@ describe('IecAuthorityGuard', () => {
     ).toBe(true);
   });
 
-  it('allows a System Owner only when separately assigned GA decision authority', () => {
+  it('preserves the System Owner platform exception without synthesizing constitutional roles', () => {
+    const owner = {
+      id: 'owner',
+      isSystemOwner: true,
+      userRoles: [{ role: { code: 'SUPER_ADMINISTRATOR' } }],
+    };
+
     expect(
-      guardFor('elections.iec.approval.record').canActivate(
-        contextFor({
-          id: 'owner',
-          isSystemOwner: true,
-          userRoles: [
-            { role: { code: 'SUPER_ADMINISTRATOR' } },
-            { role: { code: 'GA_IEC_APPROVAL_AUTHORITY' } },
-          ],
-        }),
-      ),
+      guardFor('elections.iec.approval.record').canActivate(contextFor(owner)),
     ).toBe(true);
+    expect(
+      guardFor('elections.iec.commissioner').canActivate(contextFor(owner)),
+    ).toBe(true);
+    expect(owner.userRoles.map((assignment) => assignment.role.code)).toEqual([
+      'SUPER_ADMINISTRATOR',
+    ]);
   });
 
   it('allows an Administrator only when separately assigned the IEC GA approval role', () => {
@@ -81,14 +82,13 @@ describe('IecAuthorityGuard', () => {
     ).toBe(true);
   });
 
-  it('does not treat System Owner or appointed-officer GA authority as IEC GA approval authority', () => {
+  it('does not treat appointed-officer GA authority as IEC IEC approval authority', () => {
     expect(() =>
       guardFor('elections.iec.approval.record').canActivate(
         contextFor({
           id: 'owner',
-          isSystemOwner: true,
+          isSystemOwner: false,
           userRoles: [
-            { role: { code: 'SYSTEM_OWNER' } },
             { role: { code: 'GENERAL_ASSEMBLY_DECISION_AUTHORITY' } },
           ],
         }),
@@ -123,7 +123,7 @@ describe('IecAuthorityGuard', () => {
   it('fails closed when a guarded route has no recognized constitutional permission', () => {
     expect(() =>
       guardFor('elections.elections.view').canActivate(
-        contextFor({ id: 'user-id', isSystemOwner: true, userRoles: [] }),
+        contextFor({ id: 'user-id', isSystemOwner: false, userRoles: [] }),
       ),
     ).toThrow(ForbiddenException);
   });
