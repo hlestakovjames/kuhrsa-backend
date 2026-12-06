@@ -58,7 +58,7 @@ describe('ElectionVoterRollService', () => {
         organizationId: 'org-1',
         category: 'STUDENT',
         memberCharges: [{ id: 'charge-1' }],
-        status: 'SUSPENDED',
+        status: 'ACTIVE',
         activationStatus: 'COMPLETED',
         studentEntitlementStatus: 'VERIFIED',
         user: null,
@@ -111,7 +111,7 @@ describe('ElectionVoterRollService', () => {
     expect(tx.voterRollEntry.createMany).toHaveBeenCalledWith({
       data: expect.arrayContaining([
         expect.objectContaining({ memberNumber: 'KUHRSA001', eligible: true }),
-        expect.objectContaining({ memberNumber: 'KUHRSA002', eligible: false }),
+        expect.objectContaining({ memberNumber: 'KUHRSA002', eligible: false, reasonCodes: expect.arrayContaining(['MEMBERSHIP_BALANCE_OUTSTANDING']) }),
       ]),
     });
     expect(tx.auditLog.create).toHaveBeenCalled();
