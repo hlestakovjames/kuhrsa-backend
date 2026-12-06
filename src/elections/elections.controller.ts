@@ -129,6 +129,11 @@ export class ElectionsController {
     return this.elections.getVoterRollSummary(req.user.organizationId, id, req.user.id);
   }
 
+  @Get('member/iec-commissions')
+  listMyIecCommissions(@Request() req: AuthenticatedRequest) {
+    return this.elections.listMyIecCommissions(req.user.organizationId, req.user.id);
+  }
+
   @Get('member/eligibility')
   getMemberEligibility(@Request() req: AuthenticatedRequest) {
     return this.elections.getMyEligibility(req.user.organizationId, req.user.id);
