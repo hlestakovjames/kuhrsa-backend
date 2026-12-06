@@ -309,9 +309,12 @@ export class IecEstablishmentService {
     }
 
     const replacement = await this.findVerifiedMember(organizationId, memberNumber);
-    if (commission.commissioners.some((item) =>
-      item.id !== commissionerId && item.memberId === replacement.id
-    )) {
+    if (
+      replacement.id === rejected.memberId ||
+      commission.commissioners.some((item) =>
+        item.id !== commissionerId && item.memberId === replacement.id
+      )
+    ) {
       throw new ConflictException({ code: 'IEC_DUPLICATE_MEMBER_NOMINEE' });
     }
 
