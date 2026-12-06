@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Request, UseGuards, ForbiddenException, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Request, UseGuards, Query } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Permissions } from '../auth/decorators/permissions/permissions.decorator';
 import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
@@ -65,9 +65,7 @@ export class ElectionsController {
   @UseGuards(IecAuthorityGuard, PermissionsGuard)
   @Permissions('elections.iec.approval.record')
   recordGaApproval(@Param('id') id: string, @Body() body: any, @Request() req: AuthenticatedRequest) {
-    const isSuperAdmin = !req.user.isSystemOwner && (req.user.userRoles?.some((item) => item.role.code === 'SUPER_ADMINISTRATOR') ?? false);
-    if (isSuperAdmin) throw new ForbiddenException({ code: 'SUPER_ADMIN_HAS_NO_IEC_DECISION_AUTHORITY' });
-    return this.elections.recordGaApproval(req.user.organizationId, req.user.id, id, body, isSuperAdmin);
+    return this.elections.recordGaApproval(req.user.organizationId, req.user.id, id, body);
   }
 
   @Post('commissions/:id/internal-leadership')
