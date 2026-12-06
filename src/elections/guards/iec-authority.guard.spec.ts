@@ -4,40 +4,96 @@ import { IecAuthorityGuard } from './iec-authority.guard';
 function contextFor(user: any): ExecutionContext {
   return {
     switchToHttp: () => ({ getRequest: () => ({ user }) }),
+    getHandler: () => 'handler',
+    getClass: () => 'controller',
   } as unknown as ExecutionContext;
 }
 
+function guardFor(permission: string) {
+  return new IecAuthorityGuard({
+    getAllAndOverride: () => [permission],
+  } as any);
+}
+
 describe('IecAuthorityGuard', () => {
-  const guard = new IecAuthorityGuard();
-
   it('rejects a missing authenticated principal', () => {
-    expect(() => guard.canActivate(contextFor(undefined))).toThrow(ForbiddenException);
+    expect(() =>
+      guardFor('elections.iec.commissioner').canActivate(contextFor(undefined)),
+    ).toThrow(ForbiddenException);
   });
 
-  it('does not change the protected System Owner authority', () => {
-    expect(guard.canActivate(contextFor({
-      id: 'owner', isSystemOwner: true, userRoles: [{ role: { code: 'SUPER_ADMINISTRATOR' } }],
-    }))).toBe(true);
+  it.each([
+    ['ordinary Administrator', { isSystemOwner: false, userRoles: [{ role: { code: 'ADMINISTRATOR' } }] }],
+    ['Super Administrator', { isSystemOwner: false, userRoles: [{ role: { code: 'SUPER_ADMINISTRATOR' } }] }],
+    ['System Owner', { isSystemOwner: true, userRoles: [{ role: { code: 'SUPER_ADMINISTRATOR' } }] }],
+    ['ordinary Executive', { isSystemOwner: false, userRoles: [{ role: { code: 'EXECUTIVE' } }] }],
+  ])('does not infer IEC authority from %s status', (_label, user) => {
+    expect(() =>
+      guardFor('elections.iec.commissioner').canActivate(
+        contextFor({ id: 'user-id', ...user }),
+      ),
+    ).toThrow(ForbiddenException);
   });
 
-  it('rejects Super Administrator even if the role has other platform permissions', () => {
-    expect(() => guard.canActivate(contextFor({
-      id: 'super-admin', isSystemOwner: false,
-      userRoles: [{ role: { code: 'SUPER_ADMINISTRATOR' } }],
-    }))).toThrow(ForbiddenException);
+  it('allows an Administrator who separately has approved Commissioner authority', () => {
+    expect(
+      guardFor('elections.iec.commissioner').canActivate(
+        contextFor({
+          id: 'administrator',
+          isSystemOwner: false,
+          userRoles: [
+            { role: { code: 'ADMINISTRATOR' } },
+            { role: { code: 'IEC_COMMISSIONER' } },
+          ],
+        }),
+      ),
+    ).toBe(true);
   });
 
-  it('rejects ordinary Administrator', () => {
-    expect(() => guard.canActivate(contextFor({
-      id: 'admin', isSystemOwner: false,
-      userRoles: [{ role: { code: 'ADMINISTRATOR' } }],
-    }))).toThrow(ForbiddenException);
+  it('allows a System Owner only when separately assigned GA decision authority', () => {
+    expect(
+      guardFor('elections.iec.approval.record').canActivate(
+        contextFor({
+          id: 'owner',
+          isSystemOwner: true,
+          userRoles: [
+            { role: { code: 'SUPER_ADMINISTRATOR' } },
+            { role: { code: 'GENERAL_ASSEMBLY_DECISION_AUTHORITY' } },
+          ],
+        }),
+      ),
+    ).toBe(true);
   });
 
-  it('allows ordinary authenticated principals to proceed to permission and Commissioner checks', () => {
-    expect(guard.canActivate(contextFor({
-      id: 'commissioner', isSystemOwner: false,
-      userRoles: [{ role: { code: 'EXECUTIVE' } }],
-    }))).toBe(true);
+  it('does not treat GA decision authority as Commissioner appointment', () => {
+    expect(() =>
+      guardFor('elections.iec.commissioner').canActivate(
+        contextFor({
+          id: 'ga-recorder',
+          isSystemOwner: false,
+          userRoles: [{ role: { code: 'GENERAL_ASSEMBLY_DECISION_AUTHORITY' } }],
+        }),
+      ),
+    ).toThrow(ForbiddenException);
+  });
+
+  it('does not treat Commissioner appointment as GA decision authority', () => {
+    expect(() =>
+      guardFor('elections.iec.approval.record').canActivate(
+        contextFor({
+          id: 'commissioner',
+          isSystemOwner: false,
+          userRoles: [{ role: { code: 'IEC_COMMISSIONER' } }],
+        }),
+      ),
+    ).toThrow(ForbiddenException);
+  });
+
+  it('fails closed when a guarded route has no recognized constitutional permission', () => {
+    expect(() =>
+      guardFor('elections.elections.view').canActivate(
+        contextFor({ id: 'user-id', isSystemOwner: true, userRoles: [] }),
+      ),
+    ).toThrow(ForbiddenException);
   });
 });
