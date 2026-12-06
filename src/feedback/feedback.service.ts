@@ -135,6 +135,7 @@ export class FeedbackService {
           NotificationType.GENERAL_NOTICE,
           `Feedback update: ${current.reference}`,
           response,
+          'activityNotifications',
         );
       } catch {
         // Persisted staff responses remain authoritative if notification delivery is unavailable.
