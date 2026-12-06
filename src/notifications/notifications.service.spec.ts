@@ -178,6 +178,22 @@ describe('NotificationsService member access', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the portal notification when the email counterpart fails', async () => {
+    const send = jest.spyOn(service, 'sendNotification').mockResolvedValue({
+      status: 'FAILED',
+      errorMessage: 'Resend unavailable',
+    } as any);
+
+    const result = await service.notifyMemberAccountActivated(memberId, organizationId);
+
+    expect(result).toEqual(expect.objectContaining({
+      channel: NotificationChannel.IN_APP,
+      status: 'SENT',
+    }));
+    expect(prisma.notification.create).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it('lists owned in-app notifications with safe message text but no raw metadata', async () => {
     prisma.notification.findMany.mockResolvedValue([{
       id: 'notification-1',
