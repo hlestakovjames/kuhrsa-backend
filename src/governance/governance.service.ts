@@ -1388,13 +1388,30 @@ export class GovernanceService {
     if (nomination.position.code === 'ICT_MANAGER' && !nomination.competenceEvidenceReference) {
       throw new ConflictException({ code: 'ICT_COMPETENCE_EVIDENCE_REQUIRED', message: 'ICT competence evidence is required before formal appointment.' });
     }
-    if (nomination.position.constitutionalBasis !== 'GA_ESTABLISHMENT_REQUIRED' ||
-        !nomination.position.establishmentResolutionReference ||
-        !nomination.position.establishmentResolutionDate) {
-      throw new ConflictException({ code: 'OFFICE_ESTABLISHMENT_RESOLUTION_REQUIRED', message: 'The General Assembly must have an explicit recorded resolution establishing this appointed office before formal appointment.' });
-    }
-    if (dto.constitutionalAuthorityReference.trim() !== nomination.position.establishmentResolutionReference) {
-      throw new ConflictException({ code: 'OFFICE_ESTABLISHMENT_REFERENCE_MISMATCH', message: 'The constitutional authority reference must match the recorded General Assembly office-establishment resolution.' });
+    // These five appointed offices are confirmed operational KUHRSA positions.
+    // Their operational establishment is not conditional on being expressly named
+    // in the Constitution or on a separate GA office-creation resolution. The GA
+    // still approves each nominee; Admin then formalises that approved appointment.
+    const confirmedAppointedOfficeCodes = new Set([
+      'LEGAL_REPRESENTATIVE_YEAR_1',
+      'LEGAL_REPRESENTATIVE_YEAR_2',
+      'LEGAL_REPRESENTATIVE_YEAR_3',
+      'LEGAL_REPRESENTATIVE_YEAR_4',
+      'ICT_MANAGER',
+    ]);
+    if (confirmedAppointedOfficeCodes.has(nomination.position.code)) {
+      if (dto.constitutionalAuthorityReference.trim() !== nomination.gaResolutionReference) {
+        throw new ConflictException({ code: 'APPOINTMENT_AUTHORITY_REFERENCE_MISMATCH', message: 'The appointment authority reference must match the General Assembly resolution approving this nominee.' });
+      }
+    } else {
+      if (nomination.position.constitutionalBasis !== 'GA_ESTABLISHMENT_REQUIRED' ||
+          !nomination.position.establishmentResolutionReference ||
+          !nomination.position.establishmentResolutionDate) {
+        throw new ConflictException({ code: 'OFFICE_ESTABLISHMENT_RESOLUTION_REQUIRED', message: 'The General Assembly must have an explicit recorded resolution establishing this appointed office before formal appointment.' });
+      }
+      if (dto.constitutionalAuthorityReference.trim() !== nomination.position.establishmentResolutionReference) {
+        throw new ConflictException({ code: 'OFFICE_ESTABLISHMENT_REFERENCE_MISMATCH', message: 'The constitutional authority reference must match the recorded General Assembly office-establishment resolution.' });
+      }
     }
     if (nomination.term.status !== TermStatus.ACTIVE || nomination.endsAt.getTime() !== nomination.term.endsAt.getTime()) {
       throw new ConflictException({ code: 'APPOINTMENT_TERM_INVALID', message: 'The appointment must remain within the current Executive Board term.' });
