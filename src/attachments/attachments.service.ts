@@ -104,6 +104,34 @@ export class AttachmentsService {
     };
   }
 
+  async createMemberDownloadUrl(id: string, organizationId: string, userId: string) {
+    const member = await this.prisma.member.findFirst({
+      where: { organizationId, userId, status: 'ACTIVE' },
+      select: { id: true },
+    });
+    if (!member) throw new NotFoundException('Member profile not found.');
+
+    const attachment = await this.prisma.attachment.findFirst({
+      where: {
+        id, organizationId, contextType: AttachmentContextType.CAMPAIGN,
+        status: AttachmentStatus.AVAILABLE,
+      },
+      select: { id: true, objectKey: true, contextId: true },
+    });
+    if (!attachment?.contextId) throw new NotFoundException('Available attachment not found.');
+
+    const delivered = await this.prisma.notification.findFirst({
+      where: {
+        organizationId, memberId: member.id, campaignId: attachment.contextId,
+        channel: 'IN_APP', status: 'SENT',
+      },
+      select: { id: true },
+    });
+    if (!delivered) throw new NotFoundException('Attachment not found.');
+
+    return { downloadUrl: this.storage.sign('GET', attachment.objectKey, 180), expiresInSeconds: 180 };
+  }
+
   async createDownloadUrl(id: string, organizationId: string) {
     const attachment = await this.prisma.attachment.findFirst({ where: { id, organizationId, status: AttachmentStatus.AVAILABLE } });
     if (!attachment) throw new NotFoundException('Available attachment not found.');
