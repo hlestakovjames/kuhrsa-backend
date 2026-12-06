@@ -21,6 +21,7 @@ import { FinanceModule } from './finance/finance.module';
 import { ElectionCyclesModule } from './elections/election-cycles.module';
 import { ElectionPublicationsModule } from './elections/election-publications.module';
 import { IecEstablishmentModule } from './elections/iec/iec-establishment.module';
+import { ElectionApplicationsModule } from './elections/applications/election-applications.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { IecEstablishmentModule } from './elections/iec/iec-establishment.module
     ElectionCyclesModule,
     ElectionPublicationsModule,
     IecEstablishmentModule,
+    ElectionApplicationsModule,
   ],
 
   providers: [

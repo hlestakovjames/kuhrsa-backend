@@ -93,6 +93,14 @@ export class ElectionCyclesService {
   list(organizationId: string) {
     return this.prisma.electionCycle.findMany({
       where: { organizationId },
+      include: {
+        commission: {
+          select: {
+            id: true,
+            status: true,
+          },
+        },
+      },
       orderBy: [{ createdAt: 'desc' }, { code: 'asc' }],
     });
   }

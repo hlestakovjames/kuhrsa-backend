@@ -189,6 +189,12 @@ enum PositionStatus {
   ARCHIVED
 }
 
+enum PositionSelectionMethod {
+  UNCLASSIFIED
+  ELECTIVE
+  APPOINTED
+}
+
 enum StudentEntitlementStatus {
   UNVERIFIED
   VERIFIED
@@ -302,6 +308,7 @@ model Organization {
   electionPublications   ElectionPublication[]
   electoralCommissions   ElectoralCommission[]
   electoralCommissioners ElectoralCommissioner[]
+  electionApplications ElectionApplication[]
 
   @@index([name])
 }
@@ -400,6 +407,8 @@ model Member {
   payments            Payment[]
   receipts            Receipt[]
   electoralCommissioners ElectoralCommissioner[]
+  candidateApplications ElectionApplication[] @relation("ElectionCandidate")
+  runningMateApplications ElectionApplication[] @relation("ElectionRunningMate")
 
   @@index([organizationId])
   @@index([status])
@@ -761,19 +770,23 @@ model Position {
   name        String
   code        String
   description String?
-  status      PositionStatus @default(ACTIVE)
-  isExecutive Boolean        @default(true)
+  status              PositionStatus         @default(ACTIVE)
+  isExecutive         Boolean                @default(true)
+  selectionMethod     PositionSelectionMethod @default(UNCLASSIFIED)
+  operationallyEnabled Boolean               @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   assignments  PositionAssignment[]
+  electionApplications ElectionApplication[] @relation("ElectionApplicationPosition")
 
   @@unique([organizationId, code])
   @@index([organizationId])
   @@index([status])
   @@index([isExecutive])
+  @@index([selectionMethod, operationallyEnabled])
 }
 
 model Term {
@@ -1197,6 +1210,16 @@ enum ElectionCycleStatus {
   CANCELLED
 }
 
+enum ElectionApplicationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  CLARIFICATION_REQUIRED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
 model ElectionCycle {
   id                              String             @id @default(uuid())
   organizationId                  String
@@ -1221,12 +1244,49 @@ model ElectionCycle {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   publication  ElectionPublication?
   commission   ElectoralCommission?
+  applications ElectionApplication[]
 
   @@unique([organizationId, code])
   @@index([organizationId, status])
   @@index([nominationsOpenAt, nominationsCloseAt])
 }
 
+
+model ElectionApplication {
+  id                 String                  @id @default(uuid())
+  organizationId     String
+  electionCycleId    String
+  memberId           String
+  positionId         String
+  runningMateMemberId String?
+  statement          String?                 @db.Text
+  status             ElectionApplicationStatus @default(DRAFT)
+  submittedAt        DateTime?
+  reviewedAt         DateTime?
+  reviewedBy         String?
+  reviewReason       String?                 @db.Text
+  eligibilityPolicyVersion String?
+  eligibilityEvaluatedAt DateTime?
+  eligibilityReasonCodes String[]            @default([])
+  runningMateEligibilityPolicyVersion String?
+  runningMateEligibilityEvaluatedAt DateTime?
+  runningMateEligibilityReasonCodes String[] @default([])
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  electionCycle ElectionCycle @relation(fields: [electionCycleId], references: [id], onDelete: Cascade)
+  member Member @relation("ElectionCandidate", fields: [memberId], references: [id], onDelete: Cascade)
+  runningMate Member? @relation("ElectionRunningMate", fields: [runningMateMemberId], references: [id], onDelete: Restrict)
+  position Position @relation("ElectionApplicationPosition", fields: [positionId], references: [id], onDelete: Restrict)
+
+  @@unique([electionCycleId, memberId, positionId])
+  @@unique([electionCycleId, runningMateMemberId])
+  @@index([organizationId, electionCycleId, status])
+  @@index([memberId])
+  @@index([positionId])
+  @@index([runningMateMemberId])
+}
 
 model ElectionPublication {
   id                              String                    @id @default(uuid())
