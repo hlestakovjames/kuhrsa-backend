@@ -76,7 +76,16 @@ INSERT INTO "Permission" ("id", "name", "code", "description", "createdAt", "upd
 VALUES
   (md5(random()::text || clock_timestamp()::text), 'Elections Iec Setup', 'elections.iec.setup', 'Create and prepare a non-operational IEC workspace.', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
   (md5(random()::text || clock_timestamp()::text), 'Elections Iec Approval Record', 'elections.iec.approval.record', 'Record individual General Assembly approval decisions for IEC nominees.', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-  (md5(random()::text || clock_timestamp()::text), 'Elections Iec Commissioner', 'elections.iec.commissioner', 'Access Commissioner-only internal IEC decisions after GA approval.', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+  (md5(random()::text || clock_timestamp()::text), 'Elections Iec Commissioner', 'elections.iec.commissioner', 'Access Commissioner-only internal IEC decisions after GA approval.', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (md5(random()::text || clock_timestamp()::text), 'Elections Iec Close', 'elections.iec.close', 'Close the IEC after constitutional completion and final report.', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (md5(random()::text || clock_timestamp()::text), 'Elections Voters Roll Freeze', 'elections.voters.roll.freeze', 'Freeze the approved election voter roll as an IEC Commissioner.', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (md5(random()::text || clock_timestamp()::text), 'Elections Elections View', 'elections.elections.view', 'View election cycles and records.', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (md5(random()::text || clock_timestamp()::text), 'Elections Candidates Review', 'elections.candidates.review', 'Review candidate applications as an approved IEC Commissioner.', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (md5(random()::text || clock_timestamp()::text), 'Elections Candidates Approve', 'elections.candidates.approve', 'Approve candidate applications as an approved IEC Commissioner.', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (md5(random()::text || clock_timestamp()::text), 'Elections Eligibility Manage', 'elections.eligibility.manage', 'Manage election eligibility decisions as an approved IEC Commissioner.', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (md5(random()::text || clock_timestamp()::text), 'Elections Voters Manage', 'elections.voters.manage', 'Manage the election voter register as an approved IEC Commissioner.', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (md5(random()::text || clock_timestamp()::text), 'Elections Voting Manage', 'elections.voting.manage', 'Manage election voting controls as an approved IEC Commissioner.', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (md5(random()::text || clock_timestamp()::text), 'Elections Results Finalize', 'elections.results.finalize', 'Finalize election results as an approved IEC Commissioner.', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT ("code") DO UPDATE
 SET "description" = EXCLUDED."description",
     "updatedAt" = CURRENT_TIMESTAMP;
