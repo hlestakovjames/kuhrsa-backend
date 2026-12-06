@@ -28,6 +28,10 @@ describe('NotificationsService member access', () => {
 
   beforeEach(() => {
     prisma = {
+      memberNotificationPreference: {
+        findUnique: jest.Mock;
+        upsert: jest.Mock;
+      };
       notification: {
         findUnique: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
