@@ -42,6 +42,61 @@ describe('CommunicationCampaignsService', () => {
     });
   });
 
+  it('returns real eligible recipients from the same organization with paginated results', async () => {
+    prisma.communicationCampaign.findFirst.mockResolvedValue({
+      id: 'campaign-1',
+      organizationId: 'org-1',
+      status: CommunicationCampaignStatus.DRAFT,
+      audience: { memberStatus: 'ACTIVE', categories: ['STUDENT'] },
+      subjectSnapshot: 'Hello {{firstName}}',
+      bodySnapshot: 'Member {{memberNumber}}',
+    });
+    prisma.member.count.mockResolvedValue(31);
+    prisma.member.findMany.mockResolvedValue([{
+      id: 'member-1',
+      memberNumber: 'KUHRSA-001',
+      category: 'STUDENT',
+      email: 'member@example.com',
+      user: { firstName: 'Amina', lastName: 'Otieno' },
+    }]);
+
+    const result = await service.previewCampaign('campaign-1', 'org-1', 2, 25);
+
+    expect(prisma.member.findMany).toHaveBeenCalledWith({
+      where: {
+        organizationId: 'org-1',
+        status: MemberStatus.ACTIVE,
+        email: { not: null },
+        OR: [
+          { notificationPreference: null },
+          { notificationPreference: { is: { emailEnabled: true, announcements: true } } },
+        ],
+        category: { in: ['STUDENT'] },
+      },
+      orderBy: [{ memberNumber: 'asc' }],
+      skip: 25,
+      take: 25,
+      select: {
+        id: true,
+        memberNumber: true,
+        category: true,
+        email: true,
+        user: { select: { firstName: true, lastName: true } },
+      },
+    });
+    expect(result.eligibleRecipients).toBe(31);
+    expect(result.recipients[0]).toMatchObject({
+      id: 'member-1',
+      firstName: 'Amina',
+      lastName: 'Otieno',
+      memberNumber: 'KUHRSA-001',
+      email: 'member@example.com',
+    });
+    expect(result.pagination).toEqual({ page: 2, limit: 25, totalPages: 2 });
+    expect(result.subjectPreview).toBe('Hello Amina');
+    expect(result.dispatchEnabled).toBe(false);
+  });
+
   it('does not allow a campaign author to approve their own submission', async () => {
     prisma.communicationCampaign.findFirst.mockResolvedValue({
       id: 'campaign-1',
