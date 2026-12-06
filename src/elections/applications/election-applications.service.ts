@@ -339,7 +339,7 @@ export class ElectionApplicationsService {
     });
   }
 
-  async listApplications(organizationId: string, cycleId: string) {
+  async listApplications(organizationId: string, actorUserId: string, cycleId: string) {
     const commission = await this.prisma.electoralCommission.findUnique({
       where: { electionCycleId: cycleId },
       include: { commissioners: true },
@@ -347,6 +347,18 @@ export class ElectionApplicationsService {
     if (!commission || commission.organizationId !== organizationId ||
         commission.status !== ElectoralCommissionStatus.ACTIVE) {
       throw new ForbiddenException({ code: 'ACTIVE_IEC_REQUIRED' });
+    }
+    const actorMember = await this.prisma.member.findFirst({
+      where: { organizationId, userId: actorUserId },
+      select: { id: true },
+    });
+    if (
+      !actorMember ||
+      !commission.commissioners.some((item) =>
+        item.memberId === actorMember.id && item.status === ElectoralCommissionerStatus.APPROVED,
+      )
+    ) {
+      throw new ForbiddenException({ code: 'IEC_COMMISSIONER_ONLY_FOR_THIS_ELECTION' });
     }
     return this.prisma.electionApplication.findMany({
       where: { organizationId, electionCycleId: cycleId },
