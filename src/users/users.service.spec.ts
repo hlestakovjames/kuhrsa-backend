@@ -307,6 +307,7 @@ describe('UsersService', () => {
         id: 'commissioner-member',
         userId: 'commissioner-user',
         status: 'ACTIVE',
+        activationStatus: 'COMPLETED',
         positionAssignments: [],
         commissionerNominations: [
           {
@@ -343,12 +344,13 @@ describe('UsersService', () => {
   });
 
   it.each([
-    ['a proposed Commissioner', 'PROPOSED', 'ACTIVE', 'ACTIVE', 'commissioner-user'],
-    ['an unlinked Commissioner', 'APPROVED', 'ACTIVE', 'ACTIVE', null],
-    ['a suspended member', 'APPROVED', 'ACTIVE', 'SUSPENDED', 'commissioner-user'],
-    ['a removed appointment', 'REMOVED', 'ACTIVE', 'ACTIVE', 'commissioner-user'],
-    ['a closed Commission', 'APPROVED', 'CLOSED', 'ACTIVE', 'commissioner-user'],
-  ])('does not derive IEC permissions for %s', (_label, nominationStatus, commissionStatus, memberStatus, memberUserId) => {
+    ['a proposed Commissioner', 'PROPOSED', 'ACTIVE', 'ACTIVE', 'COMPLETED', 'commissioner-user'],
+    ['an unlinked Commissioner', 'APPROVED', 'ACTIVE', 'ACTIVE', 'COMPLETED', null],
+    ['a suspended member', 'APPROVED', 'ACTIVE', 'SUSPENDED', 'COMPLETED', 'commissioner-user'],
+    ['an unverified member account', 'APPROVED', 'ACTIVE', 'ACTIVE', 'PENDING', 'commissioner-user'],
+    ['a removed appointment', 'REMOVED', 'ACTIVE', 'ACTIVE', 'COMPLETED', 'commissioner-user'],
+    ['a closed Commission', 'APPROVED', 'CLOSED', 'ACTIVE', 'COMPLETED', 'commissioner-user'],
+  ])('does not derive IEC permissions for %s', (_label, nominationStatus, commissionStatus, memberStatus, activationStatus, memberUserId) => {
     const user = {
       id: 'commissioner-user',
       status: 'ACTIVE',
@@ -357,6 +359,7 @@ describe('UsersService', () => {
         id: 'commissioner-member',
         userId: memberUserId,
         status: memberStatus,
+        activationStatus,
         positionAssignments: [],
         commissionerNominations: [
           {
