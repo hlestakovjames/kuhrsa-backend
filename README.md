@@ -133,3 +133,14 @@ The selected environment variable is required for that category. Missing or blan
 The approved `EMAIL_FROM_VERIFICATION` and `EMAIL_FROM_SUPPORT` values remain configured in `.env.example`, but the current Prisma notification enum and inspected backend source do not yet contain a dedicated registration-verification or support-message delivery workflow. They are therefore not represented as active routes and must not be described as operational. Implement those workflows and their explicit sender-category mappings before using either identity. `EMAIL_REPLY_TO_SUPPORT` remains optional and is not currently passed to Resend because no support-message workflow or monitored reply path has been established.
 
 The exact approved variable names are `EMAIL_FROM_GENERAL`, `EMAIL_FROM_VERIFICATION`, `EMAIL_FROM_NOTIFICATIONS`, `EMAIL_FROM_SECURITY`, `EMAIL_FROM_SUPPORT`, and optional `EMAIL_REPLY_TO_SUPPORT`. Do not rename them. Production values are configured separately in the deployment environment; this README and `.env.example` do not prove that live values are configured.
+
+
+## Central Communication & Notifications
+
+KUHRSA uses one shared NotificationsService for member-facing in-app notifications and email delivery. Domain modules persist in-app notifications first, then send an email counterpart through the existing central Resend integration. Email failure does not remove an already-created portal notification. Member inbox responses expose safe plain-text message content only; raw metadata, provider details and email HTML are not returned.
+
+The service provides organization-scoped notification administration, member inbox/unread counts, read and read-all actions, delivery status and retry handling. Email sender identities are centrally selected from the approved `EMAIL_FROM_GENERAL`, `EMAIL_FROM_VERIFICATION`, `EMAIL_FROM_NOTIFICATIONS`, `EMAIL_FROM_SECURITY` and `EMAIL_FROM_SUPPORT` settings. Missing sender configuration fails closed. No domain module should hardcode a From address or create its own Resend integration.
+
+Public registration sends the existing activation welcome message after its registration transaction commits. Existing activation eligibility, identity checks and activation decisions remain unchanged. The existing membership resend action reports email delivery separately from regenerated activation credentials; migrated-member resend uses the verification email channel without sending SMS.
+
+Event lifecycle notifications use a persisted deduplication key to prevent duplicate deliveries during retries. The central service remains the single notification entry point for future KUHRSA modules.

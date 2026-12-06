@@ -13,6 +13,7 @@ describe('NotificationsService member access', () => {
   let service: NotificationsService;
   let prisma: {
     notification: {
+      findUnique: jest.Mock;
       findMany: jest.Mock;
       count: jest.Mock;
       updateMany: jest.Mock;
@@ -27,6 +28,7 @@ describe('NotificationsService member access', () => {
   beforeEach(() => {
     prisma = {
       notification: {
+        findUnique: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -53,7 +55,66 @@ describe('NotificationsService member access', () => {
     service = new NotificationsService(prisma as any, {} as any);
   });
 
-  it('creates an in-app account activation notification for the linked member', async () => {
+  it('creates the in-app event notification even when the member has no email address', async () => {
+    prisma.member.findFirst.mockResolvedValue({
+      id: memberId, memberNumber: 'KUHRSA-001', category: 'STUDENT', email: null,
+      phone: null, registrationNumber: null, nationalId: null, staffNumber: null,
+      organizationId, source: 'MANUAL_ENTRY', user: { id: userId, firstName: 'Test', lastName: 'Member' },
+    });
+    await expect(service.notifyMemberEvent(memberId, organizationId, 'event-1', 'registration-1', 'Confirmed', 'You are registered.'))
+      .resolves.toEqual({ status: 'IN_APP_CREATED', emailStatus: 'SKIPPED', reason: 'MEMBER_EMAIL_UNAVAILABLE' });
+    expect(prisma.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        channel: NotificationChannel.IN_APP,
+        userId,
+        memberId,
+        metadata: { message: 'You are registered.' },
+      }),
+    });
+  });
+
+  it('does not create a duplicate event email when its idempotency key already exists', async () => {
+    prisma.notification.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'existing-notification', status: 'SENT' });
+    await expect(service.notifyMemberEvent(memberId, organizationId, 'event-1', 'registration-1', 'Confirmed', 'You are registered.'))
+      .resolves.toEqual({ notificationId: 'existing-notification', status: 'SENT', duplicate: true });
+    expect(prisma.notification.create).toHaveBeenCalledTimes(1);
+    expect(prisma.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ channel: NotificationChannel.IN_APP }),
+    });
+  });
+
+  it('atomically reclaims a failed event email for a bounded retry', async () => {
+    prisma.notification.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'existing-notification', status: 'FAILED', attempts: 1 });
+    prisma.notification.updateMany.mockResolvedValue({ count: 1 });
+    const send = jest.spyOn(service, 'sendNotification').mockResolvedValue({ status: 'SENT' } as any);
+
+    await expect(service.notifyMemberEvent(memberId, organizationId, 'event-1', 'registration-1', 'Confirmed', 'You are registered.'))
+      .resolves.toEqual({ status: 'SENT' });
+    expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+      where: { id: 'existing-notification', status: 'FAILED', attempts: { lt: 3 } },
+      data: { status: 'PENDING', failedAt: null, errorMessage: null },
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry a failed event email after three attempts', async () => {
+    prisma.notification.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'existing-notification', status: 'FAILED', attempts: 3 })
+      .mockResolvedValueOnce({ id: 'existing-notification', status: 'FAILED', attempts: 3 });
+    const send = jest.spyOn(service, 'sendNotification');
+    await expect(service.notifyMemberEvent(memberId, organizationId, 'event-1', 'registration-1', 'Confirmed', 'You are registered.'))
+      .resolves.toEqual({ notificationId: 'existing-notification', status: 'FAILED', duplicate: true, retryExhausted: true });
+    expect(prisma.notification.updateMany).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('creates an in-app account activation notification and queues its email counterpart', async () => {
+    const send = jest.spyOn(service, 'sendNotification').mockResolvedValue({ status: 'SENT' } as any);
     const result = await service.notifyMemberAccountActivated(memberId, organizationId);
 
     expect(prisma.member.findFirst).toHaveBeenCalledWith(
@@ -70,13 +131,30 @@ describe('NotificationsService member access', () => {
         channel: NotificationChannel.IN_APP,
         status: 'SENT',
         subject: 'Your KUHRSA account has been activated successfully.',
+        metadata: { message: 'Your KUHRSA account has been activated successfully.' },
         sentAt: expect.any(Date),
       }),
     });
+    expect(prisma.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        organizationId,
+        memberId,
+        userId,
+        type: NotificationType.ACCOUNT_ACTIVATED,
+        channel: NotificationChannel.EMAIL,
+        recipient: 'member@example.com',
+        templateKey: 'member-notification-email',
+        metadata: expect.objectContaining({
+          text: 'Your KUHRSA account has been activated successfully.',
+        }),
+      }),
+    });
+    expect(send).toHaveBeenCalledTimes(1);
     expect(result.id).toBe('notification-1');
   });
 
-  it('creates an in-app payment confirmation with the confirmed amount', async () => {
+  it('creates an in-app payment confirmation with the confirmed amount and sends the same message by email', async () => {
+    const send = jest.spyOn(service, 'sendNotification').mockResolvedValue({ status: 'SENT' } as any);
     await service.notifyMemberPaymentConfirmed(memberId, organizationId, '250', 'KES');
 
     expect(prisma.notification.create).toHaveBeenCalledWith({
@@ -90,10 +168,46 @@ describe('NotificationsService member access', () => {
         subject: 'Payment received: KES 250.00.',
       }),
     });
+    expect(prisma.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        channel: NotificationChannel.EMAIL,
+        recipient: 'member@example.com',
+        subject: 'Payment received: KES 250.00.',
+      }),
+    });
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it('lists only in-app notifications owned by the authenticated user or linked member', async () => {
-    await service.findMine(userId, organizationId, memberId, {});
+  it('keeps the portal notification when the email counterpart fails', async () => {
+    const send = jest.spyOn(service, 'sendNotification').mockResolvedValue({
+      status: 'FAILED',
+      errorMessage: 'Resend unavailable',
+    } as any);
+
+    const result = await service.notifyMemberAccountActivated(memberId, organizationId);
+
+    expect(result).toEqual(expect.objectContaining({
+      channel: NotificationChannel.IN_APP,
+      status: 'SENT',
+    }));
+    expect(prisma.notification.create).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists owned in-app notifications with safe message text but no raw metadata', async () => {
+    prisma.notification.findMany.mockResolvedValue([{
+      id: 'notification-1',
+      type: NotificationType.GENERAL_NOTICE,
+      channel: NotificationChannel.IN_APP,
+      status: 'SENT',
+      subject: 'Event update',
+      createdAt: new Date(),
+      sentAt: new Date(),
+      readAt: null,
+      metadata: { message: 'The event venue has changed.', html: '<script>not exposed</script>' },
+    }]);
+
+    const result = await service.findMine(userId, organizationId, memberId, {});
 
     expect(prisma.notification.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -107,13 +221,17 @@ describe('NotificationsService member access', () => {
           type: true,
           channel: true,
           readAt: true,
+          metadata: true,
         }),
       }),
     );
-
+    expect(result.data[0]).toEqual(expect.objectContaining({
+      id: 'notification-1',
+      message: 'The event venue has changed.',
+    }));
+    expect(result.data[0]).not.toHaveProperty('metadata');
     const select = prisma.notification.findMany.mock.calls[0][0].select;
     expect(select).not.toHaveProperty('recipient');
-    expect(select).not.toHaveProperty('metadata');
     expect(select).not.toHaveProperty('errorMessage');
   });
 
@@ -292,4 +410,45 @@ describe('NotificationsService member access', () => {
       type: NotificationType.GENERAL_NOTICE,
     });
   });
+  
+  it('sends the existing member activation welcome email for a public registration source', async () => {
+    prisma.member.findFirst.mockResolvedValue({
+      id: memberId,
+      memberNumber: 'KUHRSA-REG-001',
+      category: 'STUDENT',
+      email: 'new-member@example.com',
+      phone: '254712345678',
+      registrationNumber: 'STU-123',
+      nationalId: null,
+      staffNumber: null,
+      organizationId,
+      source: 'REGISTRATION',
+      user: { id: userId, firstName: 'New', lastName: 'Member' },
+    });
+    const send = jest.spyOn(service, 'sendNotification').mockResolvedValue({
+      notificationId: 'welcome-1',
+      status: 'SENT',
+    } as any);
+
+    await expect(service.sendMemberWelcome(memberId)).resolves.toEqual(
+      expect.objectContaining({ status: 'SENT' }),
+    );
+
+    expect(prisma.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        organizationId,
+        memberId,
+        type: NotificationType.MEMBER_WELCOME,
+        channel: NotificationChannel.EMAIL,
+        recipient: 'new-member@example.com',
+        templateKey: 'member-welcome',
+        subject: 'Welcome to KUHRSA — Activate Your Account',
+        metadata: expect.objectContaining({
+          text: expect.stringContaining('/login?mode=activate'),
+        }),
+      }),
+    });
+    expect(send).toHaveBeenCalledWith('notification-1');
+  });
+
 });
