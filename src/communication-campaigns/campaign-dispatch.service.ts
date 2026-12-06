@@ -330,6 +330,16 @@ export class CampaignDispatchService {
       await this.prisma.notification.count({ where: { campaignId: id, organizationId, status } }),
     ] as const));
     const total = counts.reduce((sum, [, count]) => sum + count, 0);
+    const channelTotals = {
+      IN_APP: Object.fromEntries(await Promise.all(statuses.map(async (status) => [
+        status,
+        await this.prisma.notification.count({ where: { campaignId: id, organizationId, channel: NotificationChannel.IN_APP, status } }),
+      ]))),
+      EMAIL: Object.fromEntries(await Promise.all(statuses.map(async (status) => [
+        status,
+        await this.prisma.notification.count({ where: { campaignId: id, organizationId, channel: NotificationChannel.EMAIL, status } }),
+      ]))),
+    };
     const records = await this.prisma.notification.findMany({
       where: { campaignId: id, organizationId },
       orderBy: [{ createdAt: 'asc' }],
@@ -347,6 +357,7 @@ export class CampaignDispatchService {
         pausedAt: campaign.pausedAt, cancelledAt: campaign.cancelledAt,
       },
       totals: Object.fromEntries(counts),
+      channelTotals,
       totalRecipients: total,
       pagination: { page: safePage, limit: safeLimit, totalPages: Math.ceil(total / safeLimit) },
       recipients: records.map((record) => ({
