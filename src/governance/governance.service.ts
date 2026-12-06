@@ -1653,7 +1653,7 @@ export class GovernanceService {
         if (memberConflict) throw new ConflictException({ code: 'MEMBER_ALREADY_ASSIGNED', memberId: row.memberId });
       }
 
-      const created = [];
+      const created: Prisma.PositionAssignmentGetPayload<{}>[] = [];
       for (const row of assignmentRows) {
         const assignment = await tx.positionAssignment.create({
           data: {
