@@ -94,7 +94,6 @@ describe('MembersService', () => {
     prisma.member.findFirst.mockResolvedValue(member(source));
     notifications.sendMigrationWelcome.mockResolvedValue([
       { status: 'SENT', recipient: 'member@example.org' },
-      { status: 'FAILED', recipient: '+254700000000' },
     ]);
 
     const result = await service.resendActivation('member-1', 'org-1', 'admin-1');
@@ -102,11 +101,12 @@ describe('MembersService', () => {
     expect(notifications.sendMigrationWelcome).toHaveBeenCalledWith(
       'member-1',
       'org-1',
+      { email: true, sms: false },
     );
     expect(notifications.sendMemberWelcome).not.toHaveBeenCalled();
     expect(result.activationGenerated).toBe(true);
     expect(result.notificationDelivery.email.status).toBe('SENT');
-    expect(result.notificationDelivery.sms.status).toBe('FAILED');
+    expect(result.notificationDelivery.sms.status).toBe('SKIPPED');
   });
 
   it('reports failed email delivery without undoing regenerated activation credentials', async () => {
@@ -122,6 +122,6 @@ describe('MembersService', () => {
     expect(result.notificationDelivery.email.errorMessage).toBe(
       'Email provider unavailable',
     );
-    expect(result.notificationDelivery.sms.status).toBe('FAILED');
+    expect(result.notificationDelivery.sms.status).toBe('SKIPPED');
   });
 });
