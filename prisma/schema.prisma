@@ -439,6 +439,7 @@ model Member {
   candidateApplications ElectionApplication[] @relation("ElectionCandidate")
   runningMateApplications ElectionApplication[] @relation("ElectionRunningMate")
   attendanceRecords AttendanceRecord[]
+  voterRollEntries VoterRollEntry[]
 
   @@index([organizationId])
   @@index([status])
