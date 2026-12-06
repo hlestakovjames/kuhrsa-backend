@@ -13,12 +13,14 @@ import { AuthGuard } from '@nestjs/passport';
 import { Permissions } from '../auth/decorators/permissions/permissions.decorator';
 import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
 import { AuthenticatedRequest } from '../auth/types/authenticated-request';
+import { SuperAdministratorGuard } from '../auth/guards/super-administrator.guard';
 
 import { MemberSource } from '../../generated/prisma/client';
 
 import { CreateMemberDto } from './dto/create-member.dto';
 import { LinkMemberAccountDto } from './dto/link-member-account.dto';
 import { UpdateMemberDto } from './dto/update-member.dto';
+import { VerifyStudentEntitlementDto } from './dto/verify-student-entitlement.dto';
 import { MembersService } from './members.service';
 
 @Controller('members')
@@ -83,6 +85,21 @@ export class MembersController {
     @Request() req: AuthenticatedRequest,
   ) {
     return this.membersService.linkAccount(
+      id,
+      req.user.organizationId,
+      req.user.id,
+      dto,
+    );
+  }
+
+  @Post(':id/student-entitlement/verify')
+  @UseGuards(SuperAdministratorGuard)
+  async verifyStudentEntitlement(
+    @Param('id') id: string,
+    @Body() dto: VerifyStudentEntitlementDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.membersService.verifyStudentEntitlement(
       id,
       req.user.organizationId,
       req.user.id,

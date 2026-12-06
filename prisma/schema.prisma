@@ -189,6 +189,13 @@ enum PositionStatus {
   ARCHIVED
 }
 
+enum StudentEntitlementStatus {
+  UNVERIFIED
+  VERIFIED
+  LIMIT_REACHED
+  NOT_APPLICABLE
+}
+
 enum TermStatus {
   DRAFT
   ACTIVE
@@ -366,6 +373,12 @@ model Member {
   county  String?
 
   status MemberStatus @default(PENDING)
+
+  studentEntitlementStatus StudentEntitlementStatus @default(UNVERIFIED)
+  studentEntitlementEvidenceReference String?
+  studentEntitlementVerifiedAt DateTime?
+  studentEntitlementVerifiedBy String?
+  studentEntitlementVerificationNotes String?
 
   source           MemberSource           @default(REGISTRATION)
   activationStatus MemberActivationStatus @default(PENDING)
