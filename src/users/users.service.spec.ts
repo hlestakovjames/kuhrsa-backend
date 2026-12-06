@@ -286,6 +286,131 @@ describe('UsersService', () => {
       },
     ]);
   });
+
+  it('derives operational IEC permissions only from an approved Commissioner linked to an active member account', () => {
+    const approvedAt = new Date('2026-12-01T09:00:00.000Z');
+    const user = {
+      id: 'commissioner-user',
+      status: 'ACTIVE',
+      userRoles: [],
+      member: {
+        id: 'commissioner-member',
+        userId: 'commissioner-user',
+        status: 'ACTIVE',
+        positionAssignments: [],
+        commissionerNominations: [
+          {
+            id: 'approved-nomination',
+            memberId: 'commissioner-member',
+            status: 'APPROVED',
+            updatedAt: approvedAt,
+            commission: {
+              id: 'active-commission',
+              status: 'ACTIVE',
+              approvedAt,
+            },
+          },
+        ],
+      },
+    };
+
+    const result = (service as any).withEffectiveRoles(user);
+    const commissionerRole = result.userRoles.find(
+      (assignment: any) => assignment.role.code === 'IEC_COMMISSIONER',
+    );
+
+    expect(commissionerRole).toBeDefined();
+    expect(
+      commissionerRole.role.rolePermissions.map(
+        (item: any) => item.permission.code,
+      ).sort(),
+    ).toEqual([
+      'elections.candidates.review',
+      'elections.iec.close',
+      'elections.iec.commissioner',
+      'elections.voters.roll.freeze',
+    ]);
+  });
+
+  it.each([
+    ['a proposed Commissioner', 'PROPOSED', 'ACTIVE', 'ACTIVE', 'commissioner-user'],
+    ['an unlinked Commissioner', 'APPROVED', 'ACTIVE', 'ACTIVE', null],
+    ['a suspended member', 'APPROVED', 'ACTIVE', 'SUSPENDED', 'commissioner-user'],
+    ['a removed appointment', 'REMOVED', 'ACTIVE', 'ACTIVE', 'commissioner-user'],
+    ['a closed Commission', 'APPROVED', 'CLOSED', 'ACTIVE', 'commissioner-user'],
+  ])('does not derive IEC permissions for %s', (_label, nominationStatus, commissionStatus, memberStatus, memberUserId) => {
+    const user = {
+      id: 'commissioner-user',
+      status: 'ACTIVE',
+      userRoles: [],
+      member: {
+        id: 'commissioner-member',
+        userId: memberUserId,
+        status: memberStatus,
+        positionAssignments: [],
+        commissionerNominations: [
+          {
+            id: 'nomination',
+            memberId: 'commissioner-member',
+            status: nominationStatus,
+            updatedAt: new Date('2026-12-01T09:00:00.000Z'),
+            commission: {
+              id: 'commission',
+              status: commissionStatus,
+              approvedAt: new Date('2026-12-01T09:00:00.000Z'),
+            },
+          },
+        ],
+      },
+    };
+
+    const result = (service as any).withEffectiveRoles(user);
+
+    expect(
+      result.userRoles.some(
+        (assignment: any) => assignment.role.code === 'IEC_COMMISSIONER',
+      ),
+    ).toBe(false);
+  });
+
+  it('retains only IEC closure permission while a Commission is pending closure', () => {
+    const approvedAt = new Date('2026-12-01T09:00:00.000Z');
+    const user = {
+      id: 'commissioner-user',
+      status: 'ACTIVE',
+      userRoles: [],
+      member: {
+        id: 'commissioner-member',
+        userId: 'commissioner-user',
+        status: 'ACTIVE',
+        positionAssignments: [],
+        commissionerNominations: [
+          {
+            id: 'approved-nomination',
+            memberId: 'commissioner-member',
+            status: 'APPROVED',
+            updatedAt: approvedAt,
+            commission: {
+              id: 'commission-pending-closure',
+              status: 'CLOSURE_PENDING',
+              approvedAt,
+            },
+          },
+        ],
+      },
+    };
+
+    const result = (service as any).withEffectiveRoles(user);
+    const commissionerRole = result.userRoles.find(
+      (assignment: any) => assignment.role.code === 'IEC_COMMISSIONER',
+    );
+
+    expect(
+      commissionerRole.role.rolePermissions.map(
+        (item: any) => item.permission.code,
+      ),
+    ).toEqual(['elections.iec.close']);
+  });
 });
 
 
