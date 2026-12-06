@@ -80,6 +80,23 @@ export class CampaignDispatchService {
       throw new BadRequestException('Only independently approved campaigns can be dispatched.');
     }
 
+    const campaignAttachments = await this.prisma.attachment.findMany({
+      where: {
+        organizationId,
+        contextType: 'CAMPAIGN',
+        contextId: campaign.id,
+        status: { not: 'DELETED' },
+      },
+      select: { id: true, originalName: true, status: true },
+    });
+    if (campaignAttachments.length) {
+      const unavailable = campaignAttachments.filter((attachment) => attachment.status !== 'AVAILABLE');
+      if (unavailable.length) {
+        throw new BadRequestException('This campaign has attachments that are still quarantined or rejected. Complete malware scanning or remove those files before dispatch.');
+      }
+      throw new BadRequestException('Campaign attachment delivery is not enabled yet. The campaign has been kept approved and no messages were sent. Remove attachments to dispatch without files.');
+    }
+
     const selectedChannels = this.channels(campaign.audience);
     const members = await this.prisma.member.findMany({
       where: this.audienceWhere(organizationId, this.categories(campaign.audience)),
