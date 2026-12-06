@@ -235,6 +235,7 @@ export class NotificationsService {
     ) return null;
 
     if (templateKey === 'event-lifecycle') return 'eventReminders';
+    if (templateKey === 'membership-reminder') return 'membershipReminders';
     if (templateKey === 'activity-notification') return 'activityNotifications';
     if (templateKey === 'finance-notice') return 'financeNotifications';
     if (type === NotificationType.MEMBERSHIP_RENEWAL) return 'membershipReminders';
@@ -824,7 +825,9 @@ export class NotificationsService {
         ? 'finance-notice'
         : preferenceCategory === 'eventReminders'
           ? 'event-lifecycle'
-          : 'member-in-app';
+          : preferenceCategory === 'membershipReminders'
+            ? 'membership-reminder'
+            : 'member-in-app';
 
     let inAppNotification: Awaited<ReturnType<typeof this.createNotification>> | null = null;
     if (allowPortal) {
