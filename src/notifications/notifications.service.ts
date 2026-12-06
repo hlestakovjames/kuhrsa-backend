@@ -915,7 +915,7 @@ export class NotificationsService {
 
     if (!allowEmail || !member.email) {
       return {
-        status: allowInApp ? 'IN_APP_CREATED' : 'EMAIL_ONLY',
+        status: allowInApp ? 'IN_APP_CREATED' : 'SKIPPED',
         emailStatus: 'SKIPPED',
         reason: allowEmail ? 'MEMBER_EMAIL_UNAVAILABLE' : 'MEMBER_PREFERENCE_DISABLED',
       };
