@@ -136,6 +136,19 @@ enum NotificationStatus {
   CANCELLED
 }
 
+enum CommunicationTemplateStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum CommunicationCampaignStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
 enum ConversationStatus {
   OPEN
   CLOSED
@@ -336,6 +349,8 @@ model Organization {
   electionApplications ElectionApplication[]
   attendanceSessions AttendanceSession[]
   attendanceRecords AttendanceRecord[]
+  communicationTemplates CommunicationTemplate[]
+  communicationCampaigns CommunicationCampaign[]
 
   @@index([name])
 }
@@ -365,6 +380,11 @@ model User {
   notifications Notification[]
   sentMessages  Message[]
   assignedSupportCases SupportCase[] @relation("SupportCaseAssignee")
+  createdCommunicationTemplates CommunicationTemplate[] @relation("CommunicationTemplateCreator")
+  updatedCommunicationTemplates CommunicationTemplate[] @relation("CommunicationTemplateUpdater")
+  createdCommunicationTemplateVersions CommunicationTemplateVersion[] @relation("CommunicationTemplateVersionCreator")
+  createdCommunicationCampaigns CommunicationCampaign[] @relation("CommunicationCampaignCreator")
+  reviewedCommunicationCampaigns CommunicationCampaign[] @relation("CommunicationCampaignReviewer")
 
   @@index([organizationId])
   @@index([status])
@@ -707,6 +727,76 @@ model Notification {
   @@index([channel])
   @@index([status])
   @@index([createdAt])
+}
+
+model CommunicationTemplate {
+  id              String @id @default(uuid())
+  organizationId  String
+  key             String
+  name            String
+  description     String?
+  currentVersion  Int @default(1)
+  status          CommunicationTemplateStatus @default(ACTIVE)
+  createdByUserId String
+  updatedByUserId String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy User @relation("CommunicationTemplateCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy User @relation("CommunicationTemplateUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  versions CommunicationTemplateVersion[]
+  campaigns CommunicationCampaign[]
+
+  @@unique([organizationId, key])
+  @@index([organizationId, status, updatedAt])
+}
+
+model CommunicationTemplateVersion {
+  id              String @id @default(uuid())
+  templateId      String
+  version         Int
+  subject         String
+  bodyText        String @db.Text
+  createdByUserId String
+  createdAt       DateTime @default(now())
+
+  template CommunicationTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  createdBy User @relation("CommunicationTemplateVersionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  campaigns CommunicationCampaign[]
+
+  @@unique([templateId, version])
+  @@index([templateId, createdAt])
+}
+
+model CommunicationCampaign {
+  id               String @id @default(uuid())
+  organizationId   String
+  title            String
+  templateId       String?
+  templateVersionId String?
+  templateVersion  Int
+  subjectSnapshot  String
+  bodySnapshot     String @db.Text
+  audience         Json
+  status           CommunicationCampaignStatus @default(DRAFT)
+  createdByUserId  String
+  reviewedByUserId String?
+  reviewNote       String?
+  submittedAt      DateTime?
+  reviewedAt       DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  template CommunicationTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  templateVersionRecord CommunicationTemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: SetNull)
+  createdBy User @relation("CommunicationCampaignCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  reviewedBy User? @relation("CommunicationCampaignReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status, updatedAt])
+  @@index([templateId])
+  @@index([templateVersionId])
 }
 
 model Conversation {

@@ -23,6 +23,7 @@ import { ElectionPublicationsModule } from './elections/election-publications.mo
 import { IecEstablishmentModule } from './elections/iec/iec-establishment.module';
 import { ElectionApplicationsModule } from './elections/applications/election-applications.module';
 import { AttendanceModule } from './attendance/attendance.module';
+import { CommunicationCampaignsModule } from './communication-campaigns/communication-campaigns.module';
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { AttendanceModule } from './attendance/attendance.module';
     IecEstablishmentModule,
     ElectionApplicationsModule,
     AttendanceModule,
+    CommunicationCampaignsModule,
   ],
 
   providers: [
