@@ -355,7 +355,12 @@ export class ElectionResultsService {
         select: { id: true },
       }),
       this.prisma.electionApplication.findFirst({
-        where: { organizationId, electionCycleId: cycleId, memberId: member.id, status: 'APPROVED' },
+        where: {
+          organizationId,
+          electionCycleId: cycleId,
+          status: 'APPROVED',
+          OR: [{ memberId: member.id }, { runningMateMemberId: member.id }],
+        },
         select: { id: true },
       }),
     ]);
@@ -574,7 +579,12 @@ export class ElectionResultsService {
         select: { id: true },
       });
       const candidate = await this.prisma.electionApplication.findFirst({
-        where: { organizationId, electionCycleId: cycle.id, memberId: member.id, status: 'APPROVED' },
+        where: {
+          organizationId,
+          electionCycleId: cycle.id,
+          status: 'APPROVED',
+          OR: [{ memberId: member.id }, { runningMateMemberId: member.id }],
+        },
         select: { id: true },
       });
       const declaredAt = cycle.tally?.declaredAt;
