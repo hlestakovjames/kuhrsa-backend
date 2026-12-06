@@ -1,4 +1,12 @@
 ALTER TABLE "ElectionCycle"
+  ADD COLUMN "ballotMethod" TEXT NOT NULL DEFAULT 'NOT_CONFIGURED',
+  ADD COLUMN "ballotMethodIecResolutionReference" TEXT,
+  ADD COLUMN "ballotMethodUniversityApprovalReference" TEXT,
+  ADD COLUMN "ballotMethodUniversityApprovedAt" TIMESTAMP(3),
+  ADD COLUMN "ballotMethodConfiguredAt" TIMESTAMP(3),
+  ADD COLUMN "ballotMethodConfiguredBy" TEXT;
+
+ALTER TABLE "ElectionCycle"
   ADD COLUMN "finalResultsResolutionReference" TEXT,
   ADD COLUMN "finalResultsAt" TIMESTAMP(3),
   ADD COLUMN "petitionsClosedAt" TIMESTAMP(3);
