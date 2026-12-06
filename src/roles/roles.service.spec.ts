@@ -446,6 +446,41 @@ describe('RolesService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it('allows the System Owner custodian to revoke GA IEC authority and records revocation', async () => {
+    role.code = 'GA_IEC_APPROVAL_AUTHORITY';
+    role.name = 'GA IEC Approval Authority';
+    role.isSystemRole = true;
+    tx.userRole.findUnique.mockResolvedValue({
+      id: 'ga-iec-assignment',
+      userId,
+      roleId,
+      assignedAt: new Date('2026-12-01T09:00:00.000Z'),
+      revokedAt: null,
+    });
+
+    await expect(
+      service.removeUser(roleId, userId, organizationId, actorUserId),
+    ).resolves.toEqual(expect.objectContaining({ id: roleId }));
+
+    expect(tx.userRole.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'ga-iec-assignment',
+          revokedAt: null,
+        }),
+        data: { revokedAt: expect.any(Date) },
+      }),
+    );
+    expect(tx.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'ROLE_CHANGE',
+          entityType: 'UserRole',
+        }),
+      }),
+    );
+  });
+
   it('serializes general role assignments and checks for overlapping assignments inside the transaction', async () => {
     role.code = 'REPORT_VIEWER';
     role.name = 'Report Viewer';
