@@ -337,10 +337,12 @@ describe('UsersService', () => {
     const approvedAt = new Date('2026-12-01T09:00:00.000Z');
     const user = {
       id: 'commissioner-user',
+      organizationId: 'org-1',
       status: 'ACTIVE',
       userRoles: [],
       member: {
         id: 'commissioner-member',
+        organizationId: 'org-1',
         userId: 'commissioner-user',
         status: 'ACTIVE',
         activationStatus: 'COMPLETED',
@@ -348,6 +350,7 @@ describe('UsersService', () => {
         commissionerNominations: [
           {
             id: 'approved-nomination',
+            organizationId: 'org-1',
             memberId: 'commissioner-member',
             status: 'APPROVED',
             updatedAt: approvedAt,
@@ -389,6 +392,7 @@ describe('UsersService', () => {
   ])('does not derive IEC permissions for %s', (_label, nominationStatus, commissionStatus, memberStatus, activationStatus, memberUserId) => {
     const user = {
       id: 'commissioner-user',
+      organizationId: 'org-1',
       status: 'ACTIVE',
       userRoles: [],
       member: {
@@ -400,6 +404,7 @@ describe('UsersService', () => {
         commissionerNominations: [
           {
             id: 'nomination',
+            organizationId: 'org-1',
             memberId: 'commissioner-member',
             status: nominationStatus,
             updatedAt: new Date('2026-12-01T09:00:00.000Z'),
@@ -422,14 +427,56 @@ describe('UsersService', () => {
     ).toBe(false);
   });
 
-  it('retains only IEC closure permission while a Commission is pending closure', () => {
+  it('does not derive Commissioner authority across organization boundaries', () => {
     const approvedAt = new Date('2026-12-01T09:00:00.000Z');
     const user = {
       id: 'commissioner-user',
+      organizationId: 'org-1',
       status: 'ACTIVE',
       userRoles: [],
       member: {
         id: 'commissioner-member',
+        organizationId: 'org-2',
+        userId: 'commissioner-user',
+        status: 'ACTIVE',
+        activationStatus: 'COMPLETED',
+        positionAssignments: [],
+        commissionerNominations: [
+          {
+            id: 'cross-organization-nomination',
+            organizationId: 'org-2',
+            memberId: 'commissioner-member',
+            status: 'APPROVED',
+            updatedAt: approvedAt,
+            commission: {
+              id: 'other-organization-commission',
+              status: 'ACTIVE',
+              approvedAt,
+            },
+          },
+        ],
+      },
+    };
+
+    const result = (service as any).withEffectiveRoles(user);
+
+    expect(
+      result.userRoles.some(
+        (assignment: any) => assignment.role.code === 'IEC_COMMISSIONER',
+      ),
+    ).toBe(false);
+  });
+
+  it('retains only IEC closure permission while a Commission is pending closure', () => {
+    const approvedAt = new Date('2026-12-01T09:00:00.000Z');
+    const user = {
+      id: 'commissioner-user',
+      organizationId: 'org-1',
+      status: 'ACTIVE',
+      userRoles: [],
+      member: {
+        id: 'commissioner-member',
+        organizationId: 'org-1',
         userId: 'commissioner-user',
         status: 'ACTIVE',
         activationStatus: 'COMPLETED',
@@ -437,6 +484,7 @@ describe('UsersService', () => {
         commissionerNominations: [
           {
             id: 'approved-nomination',
+            organizationId: 'org-1',
             memberId: 'commissioner-member',
             status: 'APPROVED',
             updatedAt: approvedAt,
