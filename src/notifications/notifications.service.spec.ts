@@ -516,4 +516,38 @@ describe('NotificationsService member access', () => {
     expect(send).toHaveBeenCalledWith('notification-1');
   });
 
+
+  it('cancels an optional email already queued before a member opts out', async () => {
+    prisma.notification.findUnique.mockResolvedValue({
+      id: 'queued-email',
+      memberId,
+      type: NotificationType.GENERAL_NOTICE,
+      channel: NotificationChannel.EMAIL,
+      templateKey: 'member-in-app',
+      recipient: 'member@example.com',
+    });
+    prisma.memberNotificationPreference.findUnique.mockResolvedValue({
+      portalEnabled: true,
+      emailEnabled: false,
+      membershipReminders: true,
+      eventReminders: true,
+      financeNotifications: true,
+      announcements: true,
+      activityNotifications: true,
+    });
+
+    await expect(service.sendNotification('queued-email')).resolves.toEqual(
+      expect.objectContaining({
+        status: NotificationStatus.CANCELLED,
+        skipped: true,
+        reason: 'MEMBER_PREFERENCE_DISABLED',
+      }),
+    );
+
+    expect(prisma.notification.update).toHaveBeenCalledWith({
+      where: { id: 'queued-email' },
+      data: { status: NotificationStatus.CANCELLED, errorMessage: null },
+    });
+  });
+
 });
