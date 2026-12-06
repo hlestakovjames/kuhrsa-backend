@@ -97,6 +97,7 @@ export class ElectionCyclesService {
     });
   }
 
+
   async create(organizationId: string, actorUserId: string, input: ElectionCycleDto) {
     const data = this.parseInput(input);
     const existing = await this.prisma.electionCycle.findUnique({

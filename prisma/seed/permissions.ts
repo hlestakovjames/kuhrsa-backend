@@ -514,4 +514,15 @@ export const canonicalPermissions: PermissionDefinition[] = [
 
 export const allSeedPermissions = [
   ...canonicalPermissions,
+  permission('elections', 'iec', 'setup', 'Create and prepare a non-operational IEC workspace.'),
+  permission('elections', 'iec', 'approval.record', 'Record individual General Assembly approval decisions for IEC nominees.'),
+  permission('elections', 'iec', 'commissioner', 'Access Commissioner-only decisions after individual GA approval.'),
+  permission('elections', 'candidates', 'review', 'Review candidate applications as an approved IEC Commissioner.'),
+  permission('elections', 'candidates', 'approve', 'Approve candidate applications as an approved IEC Commissioner.'),
+  permission('elections', 'eligibility', 'manage', 'Manage election eligibility decisions as an approved IEC Commissioner.'),
+  permission('elections', 'voters', 'manage', 'Manage the election voter register as an approved IEC Commissioner.'),
+  permission('elections', 'voters.roll', 'freeze', 'Freeze the approved election voter roll as an IEC Commissioner.'),
+  permission('elections', 'voting', 'manage', 'Manage election voting controls as an approved IEC Commissioner.'),
+  permission('elections', 'results', 'finalize', 'Finalize election results as an approved IEC Commissioner.'),
+  permission('elections', 'iec', 'close', 'Close the IEC after constitutional completion and final report.'),
 ];

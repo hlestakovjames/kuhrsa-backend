@@ -20,6 +20,14 @@ function isProtectedCustomRolePermission(code: string) {
   return (
     code.startsWith('users.') ||
     code.startsWith('system.') ||
+    code.startsWith('elections.iec.') ||
+    code === 'elections.voters.roll.freeze' ||
+    code === 'elections.candidates.review' ||
+    code === 'elections.candidates.approve' ||
+    code === 'elections.eligibility.manage' ||
+    code === 'elections.voters.manage' ||
+    code === 'elections.voting.manage' ||
+    code === 'elections.results.finalize' ||
     PROTECTED_CUSTOM_ROLE_PERMISSION_CODES.has(code)
   );
 }

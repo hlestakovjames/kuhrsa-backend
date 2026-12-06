@@ -15,6 +15,8 @@ const GOVERNANCE_ROLE_CODES = {
   EXECUTIVE: 'EXECUTIVE',
   MEMBER: 'MEMBER',
   SYSTEM_OWNER: 'SYSTEM_OWNER',
+  GENERAL_ASSEMBLY_DECISION_AUTHORITY: 'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+  IEC_COMMISSIONER: 'IEC_COMMISSIONER',
 } as const;
 
 const ROLE_LIMITS = {
@@ -298,6 +300,71 @@ export class RolesService {
       );
     }
 
+    if (role.code === GOVERNANCE_ROLE_CODES.IEC_COMMISSIONER) {
+      throw new ForbiddenException({
+        code: 'IEC_COMMISSIONER_ROLE_IS_SYSTEM_MANAGED',
+        message: 'IEC Commissioner access is assigned only by the successful General Assembly approval workflow.',
+      });
+    }
+
+    if (role.code === GOVERNANCE_ROLE_CODES.GENERAL_ASSEMBLY_DECISION_AUTHORITY) {
+      if (user.status !== 'ACTIVE') {
+        throw new ForbiddenException({
+          code: 'GA_DECISION_AUTHORITY_REQUIRES_ACTIVE_USER',
+          message: 'Only an active user account may be granted General Assembly Decision Authority.',
+        });
+      }
+      const activeMember = await this.prisma.member.findFirst({
+        where: {
+          organizationId,
+          userId: user.id,
+          status: 'ACTIVE',
+          activationStatus: 'COMPLETED',
+          membershipPeriods: {
+            some: {
+              status: 'ACTIVE',
+              startsAt: { lte: new Date() },
+              endsAt: { gte: new Date() },
+            },
+          },
+        },
+        select: { id: true },
+      });
+      if (!activeMember) {
+        throw new ForbiddenException({
+          code: 'GA_DECISION_AUTHORITY_REQUIRES_ACTIVE_MEMBER',
+          message: 'General Assembly Decision Authority may only be assigned to an active, verified KUHRSA member.',
+        });
+      }
+      const now = new Date();
+      const activePlatformRole = await this.prisma.userRole.findFirst({
+        where: {
+          userId: user.id,
+          revokedAt: null,
+          startsAt: { lte: now },
+          OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+          role: { is: { code: { in: ['ADMINISTRATOR', 'SUPER_ADMINISTRATOR'] } } },
+        },
+        select: { id: true },
+      });
+      if (activePlatformRole) {
+        throw new ForbiddenException({
+          code: 'PLATFORM_ADMIN_CANNOT_HOLD_GA_DECISION_AUTHORITY',
+          message: 'Platform Administrator appointments and General Assembly decision authority must remain separate.',
+        });
+      }
+      const actor = await this.prisma.user.findFirst({
+        where: { id: actorUserId, organizationId },
+        select: { isSystemOwner: true },
+      });
+      if (!actor?.isSystemOwner) {
+        throw new ForbiddenException({
+          code: 'GA_DECISION_AUTHORITY_ASSIGNMENT_REQUIRES_SYSTEM_OWNER',
+          message: 'Only the protected System Owner may assign the General Assembly Decision Authority role.',
+        });
+      }
+    }
+
     if (
       role.code === GOVERNANCE_ROLE_CODES.SUPER_ADMINISTRATOR ||
       role.code === GOVERNANCE_ROLE_CODES.ADMINISTRATOR
@@ -397,6 +464,26 @@ export class RolesService {
       throw new ForbiddenException(
         `${role.code} is reserved for its seeded system role and cannot be changed through ordinary role management.`,
       );
+    }
+
+    if (role.code === GOVERNANCE_ROLE_CODES.IEC_COMMISSIONER) {
+      throw new ForbiddenException({
+        code: 'IEC_COMMISSIONER_ROLE_IS_SYSTEM_MANAGED',
+        message: 'IEC Commissioner access can only be changed by the constitutional IEC lifecycle workflow.',
+      });
+    }
+
+    if (role.code === GOVERNANCE_ROLE_CODES.GENERAL_ASSEMBLY_DECISION_AUTHORITY) {
+      const actor = await this.prisma.user.findFirst({
+        where: { id: actorUserId, organizationId },
+        select: { isSystemOwner: true },
+      });
+      if (!actor?.isSystemOwner) {
+        throw new ForbiddenException({
+          code: 'GA_DECISION_AUTHORITY_ASSIGNMENT_REQUIRES_SYSTEM_OWNER',
+          message: 'Only the protected System Owner may revoke the General Assembly Decision Authority role.',
+        });
+      }
     }
 
     if (
