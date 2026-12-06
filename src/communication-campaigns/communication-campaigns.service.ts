@@ -35,21 +35,6 @@ export class CommunicationCampaignsService {
     }
   }
 
-  private async audit(
-    organizationId: string,
-    actorUserId: string,
-    action: AuditAction,
-    entityType: string,
-    entityId: string,
-    oldValue: Prisma.InputJsonValue | null,
-    newValue: Prisma.InputJsonValue | null,
-    reason: string,
-  ) {
-    await this.prisma.auditLog.create({
-      data: { organizationId, actorUserId, action, entityType, entityId, oldValue: oldValue ?? Prisma.JsonNull, newValue: newValue ?? Prisma.JsonNull, reason },
-    });
-  }
-
   async listTemplates(organizationId: string) {
     return this.prisma.communicationTemplate.findMany({
       where: { organizationId },
@@ -246,7 +231,6 @@ export class CommunicationCampaignsService {
   async createCampaign(organizationId: string, userId: string, dto: CreateCommunicationCampaignDto) {
     const template = await this.prisma.communicationTemplate.findFirst({
       where: { id: dto.templateId, organizationId, status: CommunicationTemplateStatus.ACTIVE },
-      include: { versions: { where: { version: { equals: 1 } }, take: 1 } },
     });
     if (!template) throw new NotFoundException('Active communication template not found.');
     const version = await this.prisma.communicationTemplateVersion.findFirst({
