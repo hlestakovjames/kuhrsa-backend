@@ -355,6 +355,9 @@ model Organization {
   @@index([name])
   voterRollSnapshots VoterRollSnapshot[]
   voterRollEntries VoterRollEntry[]
+  electionTallies ElectionTally[]
+  electionPetitions ElectionPetition[]
+  electionPetitionConflicts ElectionPetitionConflict[]
 }
 
 model User {
@@ -469,6 +472,7 @@ model Member {
   @@index([financialStatus])
   @@index([disciplinaryStatus])
   voterRollEntries VoterRollEntry[]
+  electionPetitions ElectionPetition[]
 }
 
 model MemberActivation {
@@ -1317,6 +1321,12 @@ enum IecInternalOffice {
   SECRETARY
 }
 
+enum ElectionBallotMethod {
+  NOT_CONFIGURED
+  PHYSICAL
+  ELECTRONIC
+}
+
 enum ElectionCycleStatus {
   DRAFT
   ANNOUNCED
@@ -1363,11 +1373,22 @@ model ElectionCycle {
   createdBy                       String
   createdAt                       DateTime           @default(now())
   updatedAt                       DateTime           @updatedAt
+  ballotMethod ElectionBallotMethod @default(NOT_CONFIGURED)
+  ballotMethodIecResolutionReference String?
+  ballotMethodUniversityApprovalReference String?
+  ballotMethodUniversityApprovedAt DateTime?
+  ballotMethodConfiguredAt DateTime?
+  ballotMethodConfiguredBy String?
+  finalResultsResolutionReference String?
+  finalResultsAt                  DateTime?
+  petitionsClosedAt               DateTime?
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   publication  ElectionPublication?
   commission   ElectoralCommission?
   applications ElectionApplication[]
+  tally ElectionTally?
+  petitions ElectionPetition[]
 
   @@unique([organizationId, code])
   @@index([organizationId, status])
@@ -1490,6 +1511,7 @@ model ElectoralCommissioner {
   commission   ElectoralCommission @relation(fields: [commissionId], references: [id], onDelete: Cascade)
   organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   member       Member              @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  petitionConflicts ElectionPetitionConflict[]
 
   @@unique([commissionId, memberId])
   @@index([organizationId, status])
@@ -1584,4 +1606,66 @@ model VoterRollEntry {
   @@unique([snapshotId, memberId])
   @@index([organizationId, memberNumber])
   @@index([snapshotId, eligible])
+}
+
+model ElectionTally {
+  id String @id @default(uuid())
+  organizationId String
+  electionCycleId String @unique
+  results Json
+  eligibleVoterCount Int
+  evidenceReference String
+  iecResolutionReference String
+  declaredAt DateTime
+  declaredBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  electionCycle ElectionCycle @relation(fields: [electionCycleId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, declaredAt])
+}
+
+model ElectionPetition {
+  id String @id @default(uuid())
+  organizationId String
+  electionCycleId String
+  filerMemberId String
+  filerRole String
+  grounds String @db.Text
+  evidenceReference String
+  status String @default("FILED")
+  decisionText String? @db.Text
+  decisionResolutionReference String?
+  decidedAt DateTime?
+  recordedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  electionCycle ElectionCycle @relation(fields: [electionCycleId], references: [id], onDelete: Cascade)
+  filer Member @relation(fields: [filerMemberId], references: [id], onDelete: Restrict)
+  conflicts ElectionPetitionConflict[]
+
+  @@index([organizationId, electionCycleId, status])
+  @@index([filerMemberId, createdAt])
+}
+
+model ElectionPetitionConflict {
+  id String @id @default(uuid())
+  organizationId String
+  petitionId String
+  commissionerId String
+  declaration String
+  reason String?
+  declaredAt DateTime @default(now())
+  declaredBy String
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  petition ElectionPetition @relation(fields: [petitionId], references: [id], onDelete: Cascade)
+  commissioner ElectoralCommissioner @relation(fields: [commissionerId], references: [id], onDelete: Cascade)
+
+  @@unique([petitionId, commissionerId])
+  @@index([organizationId, petitionId])
 }

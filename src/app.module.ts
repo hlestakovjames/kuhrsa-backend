@@ -25,6 +25,7 @@ import { ElectionApplicationsModule } from './elections/applications/election-ap
 import { AttendanceModule } from './attendance/attendance.module';
 import { CommunicationCampaignsModule } from './communication-campaigns/communication-campaigns.module';
 import { ElectionVoterRollModule } from './elections/voters/election-voter-roll.module';
+import { ElectionResultsModule } from './elections/results/election-results.module';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { ElectionVoterRollModule } from './elections/voters/election-voter-roll.
     AttendanceModule,
     CommunicationCampaignsModule,
     ElectionVoterRollModule,
+    ElectionResultsModule,
   ],
 
   providers: [
