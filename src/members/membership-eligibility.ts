@@ -31,6 +31,8 @@ export type EligibilityReasonCode =
   | 'ALUMNI_GRADUATION_UNCONFIRMED'
   | 'POLICY_REVIEW_REQUIRED'
   | 'DISCIPLINARY_CASE_PRESENT'
+  | 'OUTSTANDING_DEBT'
+  | 'MEMBERSHIP_BALANCE_OUTSTANDING'
   | 'SOURCE_DATA_INCONSISTENT';
 
 export interface EligibilityMembershipPeriod {
@@ -52,6 +54,8 @@ export interface EligibilityMemberSnapshot {
   /** Graduation confirmation, not merely a graduation year value. */
   graduationStatus: 'CONFIRMED' | 'UNCONFIRMED' | 'NOT_APPLICABLE';
   disciplinaryStatus?: 'CLEAR' | 'UNDER_REVIEW' | 'SANCTIONED';
+  hasOutstandingDebt?: boolean;
+  hasOutstandingMembershipBalance?: boolean;
   membershipPeriods: EligibilityMembershipPeriod[];
 }
 
@@ -206,6 +210,9 @@ export function evaluateMembershipEligibility(
     }
 
     if (input.purpose === 'ELECTIVE_CANDIDACY') {
+      if (member.hasOutstandingDebt === true) {
+        addReason(reasons, 'OUTSTANDING_DEBT');
+      }
       if (member.disciplinaryStatus !== 'CLEAR') {
         addReason(reasons, 'DISCIPLINARY_CASE_PRESENT');
       }
