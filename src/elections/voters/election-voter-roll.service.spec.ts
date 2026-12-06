@@ -13,7 +13,7 @@ describe('ElectionVoterRollService', () => {
 
   const tx = {
     voterRollSnapshot: {
-      create: jest.fn().mockResolvedValue({ id: 'snapshot-1' }),
+      create: jest.fn().mockImplementation(({ data }) => ({ id: 'snapshot-1', ...data })),
     },
     voterRollEntry: { createMany: jest.fn().mockResolvedValue({ count: 2 }) },
     auditLog: { create: jest.fn().mockResolvedValue({ id: 'audit-1' }) },
@@ -67,7 +67,7 @@ describe('ElectionVoterRollService', () => {
         }],
       },
     ]);
-    tx.voterRollSnapshot.create.mockResolvedValue({ id: 'snapshot-1' });
+    tx.voterRollSnapshot.create.mockImplementation(({ data }) => ({ id: 'snapshot-1', ...data }));
   });
 
   it('requires an active IEC before freezing the voter roll', async () => {
