@@ -363,27 +363,29 @@ export class ElectionResultsService {
     if (!input.grounds?.trim() || !input.evidenceReference?.trim()) {
       throw new ConflictException({ code: 'PETITION_GROUNDS_AND_EVIDENCE_REQUIRED' });
     }
-    const petition = await this.prisma.electionPetition.create({
-      data: {
-        organizationId,
-        electionCycleId: cycleId,
-        filerMemberId: member.id,
-        filerRole: voter && candidate ? 'CANDIDATE_AND_VOTER' : candidate ? 'CANDIDATE' : 'VOTER',
-        grounds: input.grounds.trim(),
-        evidenceReference: input.evidenceReference.trim(),
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const petition = await tx.electionPetition.create({
+        data: {
+          organizationId,
+          electionCycleId: cycleId,
+          filerMemberId: member.id,
+          filerRole: voter && candidate ? 'CANDIDATE_AND_VOTER' : candidate ? 'CANDIDATE' : 'VOTER',
+          grounds: input.grounds.trim(),
+          evidenceReference: input.evidenceReference.trim(),
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId,
+          action: 'CREATE',
+          entityType: 'ElectionPetition',
+          entityId: petition.id,
+          newValue: { electionCycleId: cycleId, filerRole: petition.filerRole, status: petition.status },
+        },
+      });
+      return petition;
     });
-    await this.prisma.auditLog.create({
-      data: {
-        organizationId,
-        actorUserId,
-        action: 'CREATE',
-        entityType: 'ElectionPetition',
-        entityId: petition.id,
-        newValue: { electionCycleId: cycleId, filerRole: petition.filerRole, status: petition.status },
-      },
-    });
-    return petition;
   }
 
   async listPetitions(organizationId: string, cycleId: string) {
@@ -538,7 +540,13 @@ export class ElectionResultsService {
 
   async listMemberPetitionCycles(organizationId: string, actorUserId: string) {
     const member = await this.prisma.member.findFirst({
-      where: { organizationId, userId: actorUserId, status: 'ACTIVE', activationStatus: 'COMPLETED' },
+      where: {
+        organizationId,
+        userId: actorUserId,
+        status: 'ACTIVE',
+        activationStatus: 'COMPLETED',
+        user: { is: { status: 'ACTIVE' } },
+      },
       select: { id: true },
     });
     if (!member) return [];
