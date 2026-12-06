@@ -253,7 +253,7 @@ describe('GovernanceService appointed-officer constitutional safeguards', () => 
       id: 'nomination-id', status: 'GA_APPROVED', gaResolutionReference: 'GA-MIN-2026-03',
       positionId: 'position-id', memberId: 'member-id', termId: 'term-id',
       startsAt: new Date(), endsAt: termEnd,
-      position: { id: 'position-id', code: 'LEGAL_REPRESENTATIVE_YEAR_1', constitutionalBasis: 'GA_ESTABLISHMENT_REQUIRED', establishmentResolutionReference: null, establishmentResolutionDate: null },
+      position: { id: 'position-id', code: 'LEGAL_REPRESENTATIVE_YEAR_1', constitutionalBasis: 'NOT_EXPRESSLY_LISTED', establishmentResolutionReference: null, establishmentResolutionDate: null },
       member: { category: 'STUDENT', constitutionalCategory: 'ORDINARY', status: 'ACTIVE', goodStandingStatus: 'GOOD_STANDING', financialStatus: 'PAID', disciplinaryStatus: 'CLEAR', yearOfStudy: 1 },
       term: { status: 'ACTIVE', endsAt: termEnd },
     });
