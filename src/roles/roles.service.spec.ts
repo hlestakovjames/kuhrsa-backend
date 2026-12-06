@@ -195,6 +195,7 @@ describe('RolesService', () => {
     'EXECUTIVE',
     'MEMBER',
     'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+    'IEC_COMMISSIONER',
   ])('rejects creation of the reserved %s role code', async (code) => {
     await expect(
       service.create(organizationId, actorUserId, {
@@ -213,6 +214,7 @@ describe('RolesService', () => {
     'EXECUTIVE',
     'MEMBER',
     'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+    'IEC_COMMISSIONER',
   ])('rejects assigning a custom role using reserved code %s', async (code) => {
     role.code = code;
     role.isSystemRole = false;
@@ -230,6 +232,7 @@ describe('RolesService', () => {
     'EXECUTIVE',
     'MEMBER',
     'GENERAL_ASSEMBLY_DECISION_AUTHORITY',
+    'IEC_COMMISSIONER',
   ])('rejects revoking a custom role using reserved code %s', async (code) => {
     role.code = code;
     role.isSystemRole = false;
