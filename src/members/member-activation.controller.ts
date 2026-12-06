@@ -46,6 +46,17 @@ export class MemberActivationController {
     return this.membersService.activateByToken(dto.token, dto.password);
   }
 
+  @Post(':id/revoke')
+  @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+  @Permissions('membership.activation.process')
+  async revoke(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.membersService.revokeActivation(
+      id,
+      req.user.organizationId,
+      req.user.id,
+    );
+  }
+
   @Post(':id/resend')
   @UseGuards(AuthGuard('jwt'), PermissionsGuard)
   @Permissions('membership.activation.process')
