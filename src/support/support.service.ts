@@ -125,7 +125,7 @@ export class SupportService {
 
   async replyMine(id: string, userId: string, organizationId: string, memberId: string | null | undefined, dto: CreateSupportMessageDto) {
     const supportCase = await this.findMineOrThrow(id, userId, organizationId, memberId);
-    if ([SupportCaseStatus.RESOLVED, SupportCaseStatus.CLOSED].includes(supportCase.status)) {
+    if (supportCase.status === SupportCaseStatus.RESOLVED || supportCase.status === SupportCaseStatus.CLOSED) {
       throw new BadRequestException('This support request is resolved or closed. Open a new request if you need further help.');
     }
     const body = dto.body.trim();
