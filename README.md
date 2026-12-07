@@ -171,4 +171,4 @@ The additive Prisma migration is `20261206180000_add_member_feedback`. It create
 
 ## Secure file attachments
 
-The backend includes a private Cloudflare R2 attachment API. See [docs/attachments.md](docs/attachments.md) for configuration, upload flow, limits and current security boundaries.
+The backend includes a private Neon Object Storage attachment API. See [docs/attachments.md](docs/attachments.md) for configuration, upload flow, limits and current security boundaries.
