@@ -12,7 +12,7 @@ import {
 } from '../../generated/prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service';
-import { R2StorageService } from '../attachments/r2-storage.service';
+import { ObjectStorageService } from '../attachments/object-storage.service';
 
 import { NotificationQueryDto } from './dto/notification-query.dto';
 import { SmsService } from './sms/sms.service';
@@ -61,7 +61,7 @@ export class NotificationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly smsService: SmsService,
-    private readonly storage?: R2StorageService,
+    private readonly storage?: ObjectStorageService,
   ) {
     const apiKey = process.env.RESEND_API_KEY?.trim();
 
