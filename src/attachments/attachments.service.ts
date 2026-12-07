@@ -4,7 +4,7 @@ import { AttachmentContextType, AttachmentStatus, AuditAction } from '../../gene
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAttachmentIntentDto } from './dto/create-attachment-intent.dto';
 import { AttachmentScannerService } from './attachment-scanner.service';
-import { R2StorageService } from './r2-storage.service';
+import { ObjectStorageService } from './object-storage.service';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set([
@@ -19,7 +19,7 @@ const ALLOWED_TYPES = new Set([
 export class AttachmentsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly storage: R2StorageService,
+    private readonly storage: ObjectStorageService,
     private readonly scanner: AttachmentScannerService,
   ) {}
 
