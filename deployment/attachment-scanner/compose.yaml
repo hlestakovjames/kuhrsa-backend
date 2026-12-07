@@ -1,0 +1,31 @@
+services:
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    expose:
+      - "3310"
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 3"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+
+  attachment-scanner:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      clamav:
+        condition: service_healthy
+    environment:
+      PORT: "8080"
+      CLAMD_HOST: clamav
+      CLAMD_PORT: "3310"
+      ATTACHMENT_SCANNER_TOKEN: ${ATTACHMENT_SCANNER_TOKEN:?Set a long random scanner token}
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  clamav-signatures:
