@@ -1,6 +1,6 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { AttachmentScannerService } from './attachment-scanner.service';
-import { R2StorageService } from './r2-storage.service';
+import { ObjectStorageService } from './object-storage.service';
 
 describe('AttachmentScannerService', () => {
   let scanner: AttachmentScannerService;
@@ -10,7 +10,7 @@ describe('AttachmentScannerService', () => {
     delete process.env.ATTACHMENT_SCANNER_URL;
     delete process.env.ATTACHMENT_SCANNER_TOKEN;
     storage = { downloadObject: jest.fn().mockResolvedValue(Buffer.from('test-file')) };
-    scanner = new AttachmentScannerService(storage as unknown as R2StorageService);
+    scanner = new AttachmentScannerService(storage as unknown as ObjectStorageService);
   });
 
   afterEach(() => {
