@@ -17,7 +17,7 @@ const ALLOWED_TYPES = new Set([
   'image/jpeg', 'image/png', 'image/webp', 'text/plain',
 ]);
 
-function matchesFileSignature(bytes: Buffer, contentType: string): boolean {
+export function matchesFileSignature(bytes: Buffer, contentType: string): boolean {
   if (bytes.length === 0) return false;
   switch (contentType) {
     case 'application/pdf':
