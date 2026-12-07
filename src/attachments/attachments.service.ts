@@ -23,10 +23,10 @@ export function matchesFileSignature(bytes: Buffer, contentType: string): boolea
     case 'application/pdf':
       return bytes.subarray(0, 5).toString('ascii') === '%PDF-';
     case 'application/msword':
+    case 'application/vnd.ms-excel':
       return bytes.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
     case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
     case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
-    case 'application/vnd.ms-excel':
       return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b &&
         [0x03, 0x05, 0x07].includes(bytes[2]) && [0x04, 0x06, 0x08].includes(bytes[3]);
     case 'image/jpeg':
