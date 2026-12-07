@@ -157,6 +157,7 @@ enum CommunicationCampaignStatus {
 enum AttachmentStatus {
   PENDING_UPLOAD
   PENDING_SCAN
+  SCANNING
   AVAILABLE
   REJECTED
   DELETED
