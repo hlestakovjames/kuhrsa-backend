@@ -1,11 +1,11 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { R2StorageService } from './r2-storage.service';
+import { ObjectStorageService } from './object-storage.service';
 
 export type AttachmentScanResult = 'CLEAN' | 'INFECTED' | 'UNAVAILABLE';
 
 @Injectable()
 export class AttachmentScannerService {
-  constructor(private readonly storage: R2StorageService) {}
+  constructor(private readonly storage: ObjectStorageService) {}
 
   isConfigured() {
     return Boolean(process.env.ATTACHMENT_SCANNER_URL?.trim() && process.env.ATTACHMENT_SCANNER_TOKEN?.trim());
