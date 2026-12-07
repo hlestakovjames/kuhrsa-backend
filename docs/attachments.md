@@ -35,10 +35,10 @@ The storage project currently has a private bucket. It is separate from the KUHR
 
 - Maximum 10 MiB per file.
 - Allowed types: PDF, DOC/DOCX, XLS/XLSX, JPEG, PNG, WebP and plain text.
-- MIME declarations are not a substitute for file-signature validation. Before production enablement, verify file magic bytes, calculate and persist SHA-256, and add tests for concurrent upload limits and scan/delete races.
+- MIME declarations are not a substitute for file-signature validation. The current campaign adapter validates supported file signatures and persists SHA-256 after reading the verified object bytes. Upload-intent quota checks use serializable database transactions; scan promotion and deletion use conditional state transitions.
 - Campaigns currently allow up to five files and 20 MiB total.
 - Campaign email delivery rechecks that all attached files are clean and available before sending.
-- Email provider payload limits must be enforced against the fully encoded message size; do not assume the raw 20 MiB file limit is safe for email.
+- Campaign email delivery checks the base64-encoded attachment payload against a 30 MiB application limit; the raw object limit alone is not used as a proxy for encoded message size.
 - SMS attachments are not supported.
 
 ## Malware scanning
