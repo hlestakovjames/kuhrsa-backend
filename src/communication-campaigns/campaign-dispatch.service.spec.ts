@@ -11,6 +11,7 @@ describe('CampaignDispatchService', () => {
   const prisma = {
     communicationCampaign: { findFirst: jest.fn(), updateMany: jest.fn(), update: jest.fn() },
     member: { findMany: jest.fn(), findFirst: jest.fn() },
+    attachment: { findMany: jest.fn().mockResolvedValue([]) },
     notification: { createMany: jest.fn(), findMany: jest.fn(), count: jest.fn(), updateMany: jest.fn() },
     auditLog: { create: jest.fn() },
     $transaction: jest.fn(),
@@ -20,6 +21,7 @@ describe('CampaignDispatchService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.attachment.findMany.mockResolvedValue([]);
     prisma.$transaction.mockImplementation(async (callback: (tx: typeof prisma) => unknown) => callback(prisma));
     service = new CampaignDispatchService(
       prisma as unknown as PrismaService,
@@ -31,6 +33,22 @@ describe('CampaignDispatchService', () => {
     prisma.communicationCampaign.findFirst.mockResolvedValue({
       id: 'campaign-1', organizationId: 'org-1', status: CommunicationCampaignStatus.PENDING_APPROVAL,
     });
+    await expect(service.startDispatch('campaign-1', 'org-1', 'admin-1'))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.member.findMany).not.toHaveBeenCalled();
+    expect(prisma.notification.createMany).not.toHaveBeenCalled();
+    expect(notifications.sendNotification).not.toHaveBeenCalled();
+  });
+
+  it('does not dispatch when a campaign has attachments that are not available', async () => {
+    prisma.communicationCampaign.findFirst.mockResolvedValue({
+      id: 'campaign-1', organizationId: 'org-1', status: CommunicationCampaignStatus.APPROVED,
+      audience: { categories: [], channels: ['EMAIL'] },
+    });
+    prisma.attachment.findMany.mockResolvedValue([
+      { id: 'attachment-1', originalName: 'notice.pdf', status: 'PENDING_SCAN' },
+    ]);
+
     await expect(service.startDispatch('campaign-1', 'org-1', 'admin-1'))
       .rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.member.findMany).not.toHaveBeenCalled();

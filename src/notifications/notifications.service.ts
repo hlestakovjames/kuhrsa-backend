@@ -2,6 +2,8 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Resend } from 'resend';
 
 import {
+  AttachmentContextType,
+  AttachmentStatus,
   MemberSource,
   NotificationChannel,
   NotificationStatus,
@@ -10,6 +12,7 @@ import {
 } from '../../generated/prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service';
+import { ObjectStorageService } from '../attachments/object-storage.service';
 
 import { NotificationQueryDto } from './dto/notification-query.dto';
 import { SmsService } from './sms/sms.service';
@@ -58,6 +61,7 @@ export class NotificationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly smsService: SmsService,
+    private readonly storage?: ObjectStorageService,
   ) {
     const apiKey = process.env.RESEND_API_KEY?.trim();
 
@@ -422,6 +426,43 @@ export class NotificationsService {
           : 'This is a KUHRSA notification.';
 
       const subject = notification.subject || 'KUHRSA Notification';
+      const campaignId = typeof metadata.campaignId === 'string' ? metadata.campaignId : null;
+      let providerAttachments: { filename: string; content: string }[] = [];
+      if (campaignId) {
+        const campaignFiles = await this.prisma.attachment.findMany({
+          where: {
+            organizationId: notification.organizationId,
+            contextType: AttachmentContextType.CAMPAIGN,
+            contextId: campaignId,
+            status: { not: AttachmentStatus.DELETED },
+          },
+          orderBy: { createdAt: 'asc' },
+          select: { objectKey: true, originalName: true, sizeBytes: true, status: true },
+        });
+        if (campaignFiles.some((file) => file.status !== AttachmentStatus.AVAILABLE)) {
+          throw new Error('Campaign contains an attachment that has not passed malware scanning.');
+        }
+        const totalBytes = campaignFiles.reduce((total, file) => total + file.sizeBytes, 0);
+        if (campaignFiles.length > 5 || totalBytes > 20 * 1024 * 1024) {
+          throw new Error('Campaign attachments exceed the delivery limits (5 files / 20 MB total).');
+        }
+        if (campaignFiles.length && !this.storage) {
+          throw new Error('Private attachment storage is unavailable for campaign email delivery.');
+        }
+        providerAttachments = await Promise.all(campaignFiles.map(async (file) => ({
+          filename: file.originalName,
+          content: (await this.storage!.downloadObject(file.objectKey)).toString('base64'),
+        })));
+        const encodedAttachmentBytes = providerAttachments.reduce(
+          (total, file) => total + Buffer.byteLength(file.content, 'utf8'),
+          0,
+        );
+        // Keep base64 payload comfortably below common provider message limits;
+        // raw object size alone understates the size sent in the JSON request.
+        if (encodedAttachmentBytes > 30 * 1024 * 1024) {
+          throw new Error('Campaign attachments exceed the email delivery payload limit.');
+        }
+      }
 
       const result = await this.resend.emails.send({
         from: this.getEmailFrom(notification.type),
@@ -429,6 +470,7 @@ export class NotificationsService {
         subject,
         html,
         text,
+        ...(providerAttachments.length ? { attachments: providerAttachments } : {}),
       });
 
       if (result.error) {
@@ -1098,7 +1140,16 @@ export class NotificationsService {
           message:
             typeof metadata.message === 'string'
               ? metadata.message
-              : null,
+              : typeof metadata.text === 'string'
+                ? metadata.text
+                : null,
+          attachments: Array.isArray(metadata.attachments)
+            ? metadata.attachments.filter((item): item is { id: string; fileName: string } =>
+                !!item && typeof item === 'object' && !Array.isArray(item) &&
+                typeof (item as Record<string, unknown>).id === 'string' &&
+                typeof (item as Record<string, unknown>).fileName === 'string',
+              )
+            : [],
         };
       }),
       pagination: {

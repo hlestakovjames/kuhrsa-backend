@@ -29,6 +29,9 @@ describe('NotificationsService member access', () => {
     member: {
       findFirst: jest.Mock;
     };
+    attachment: {
+      findMany: jest.Mock;
+    };
   };
 
   beforeEach(() => {
@@ -46,6 +49,9 @@ describe('NotificationsService member access', () => {
         update: jest.fn().mockResolvedValue({}),
         findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockImplementation(async ({ data }) => ({ id: 'notification-1', ...data })),
+      },
+      attachment: {
+        findMany: jest.fn().mockResolvedValue([]),
       },
       member: {
         findFirst: jest.fn().mockResolvedValue({
@@ -65,6 +71,41 @@ describe('NotificationsService member access', () => {
     };
 
     service = new NotificationsService(prisma as any, {} as any);
+  });
+
+  it('includes clean campaign files as Resend email attachments', async () => {
+    process.env.EMAIL_FROM_GENERAL = 'KUHRSA <notices@example.test>';
+    prisma.notification.findUnique.mockResolvedValue({
+      id: 'campaign-email-1',
+      organizationId,
+      channel: NotificationChannel.EMAIL,
+      recipient: 'member@example.com',
+      type: NotificationType.GENERAL_NOTICE,
+      subject: 'Campaign notice',
+      metadata: { campaignId: 'campaign-1', html: '<p>Notice</p>', text: 'Notice' },
+    });
+    prisma.attachment.findMany.mockResolvedValue([{
+      objectKey: 'org/file/notice.pdf',
+      originalName: 'notice.pdf',
+      sizeBytes: 3,
+      status: 'AVAILABLE',
+    }]);
+    const downloadObject = jest.fn().mockResolvedValue(Buffer.from('pdf'));
+    (service as any).storage = { downloadObject };
+    const send = jest.fn().mockResolvedValue({ data: { id: 'resend-1' }, error: null });
+    (service as any).resend = { emails: { send } };
+
+    await service.sendNotification('campaign-email-1');
+
+    expect(downloadObject).toHaveBeenCalledWith('org/file/notice.pdf');
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({
+      to: 'member@example.com',
+      attachments: [{ filename: 'notice.pdf', content: Buffer.from('pdf').toString('base64') }],
+    }));
+    expect(prisma.notification.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'campaign-email-1' },
+      data: expect.objectContaining({ status: NotificationStatus.SENT }),
+    }));
   });
 
   it('creates the in-app event notification even when the member has no email address', async () => {

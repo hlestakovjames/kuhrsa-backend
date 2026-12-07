@@ -154,6 +154,23 @@ enum CommunicationCampaignStatus {
   CANCELLED
 }
 
+enum AttachmentStatus {
+  PENDING_UPLOAD
+  PENDING_SCAN
+  SCANNING
+  AVAILABLE
+  REJECTED
+  DELETED
+}
+
+enum AttachmentContextType {
+  CAMPAIGN
+  MESSAGE
+  SUPPORT_CASE
+  FEEDBACK
+  GENERAL
+}
+
 enum ConversationStatus {
   OPEN
   CLOSED
@@ -356,6 +373,7 @@ model Organization {
   attendanceRecords AttendanceRecord[]
   communicationTemplates CommunicationTemplate[]
   communicationCampaigns CommunicationCampaign[]
+  attachments Attachment[]
 
   @@index([name])
   voterRollSnapshots VoterRollSnapshot[]
@@ -392,6 +410,7 @@ model User {
   createdCommunicationTemplateVersions CommunicationTemplateVersion[] @relation("CommunicationTemplateVersionCreator")
   createdCommunicationCampaigns CommunicationCampaign[] @relation("CommunicationCampaignCreator")
   reviewedCommunicationCampaigns CommunicationCampaign[] @relation("CommunicationCampaignReviewer")
+  uploadedAttachments Attachment[]
 
   @@index([organizationId])
   @@index([status])
@@ -1598,4 +1617,30 @@ model VoterRollEntry {
   @@unique([snapshotId, memberId])
   @@index([organizationId, memberNumber])
   @@index([snapshotId, eligible])
+}
+
+model Attachment {
+  id               String @id @default(uuid())
+  organizationId   String
+  uploadedByUserId String
+  contextType      AttachmentContextType
+  contextId        String?
+  objectKey        String @unique
+  originalName     String
+  contentType      String
+  sizeBytes        Int
+  checksumSha256   String?
+  status           AttachmentStatus @default(PENDING_UPLOAD)
+  scanStatus       String @default("NOT_CONFIGURED")
+  createdAt        DateTime @default(now())
+  uploadedAt       DateTime?
+  verifiedAt       DateTime?
+  deletedAt        DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedBy User @relation(fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, contextType, contextId, createdAt])
+  @@index([organizationId, status, createdAt])
+  @@index([uploadedByUserId, createdAt])
 }
