@@ -8,11 +8,11 @@ The storage service is designed as a shared platform capability, not a campaign-
 
 Configure these backend-only variables in the backend deployment environment:
 
-- `NEON_STORAGE_ENDPOINT` — branch S3 endpoint from the Neon Object Storage settings.
-- `NEON_STORAGE_REGION=eu-central-1`
+- `AWS_ENDPOINT_URL_S3=https://br-orange-rice-bhylgrsh.storage.c-10.eu-central-1.aws.neon.tech` — branch S3 endpoint.
+- `AWS_REGION=eu-central-1`
 - `NEON_STORAGE_BUCKET=kuhrsa-attachments`
-- `NEON_STORAGE_ACCESS_KEY_ID` — scoped Neon storage credential token ID.
-- `NEON_STORAGE_SECRET_ACCESS_KEY` — S3 secret returned once when the scoped credential is issued.
+- `AWS_ACCESS_KEY_ID` — scoped Neon storage credential token ID.
+- `AWS_SECRET_ACCESS_KEY` — S3 secret returned once when the scoped credential is issued.
 - `ATTACHMENT_SCANNER_URL`
 - `ATTACHMENT_SCANNER_TOKEN`
 
