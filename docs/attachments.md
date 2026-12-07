@@ -1,6 +1,6 @@
 # KUHRSA platform-wide file attachments
 
-KUHRSA stores file bytes in the private `kuhrsa-attachments` Neon Object Storage bucket and attachment metadata in the existing KUHRSA production PostgreSQL database. The storage project is separate because the existing `kuhrsa-db` project is in AWS London (`aws-eu-west-2)), where Neon Object Storage is not yet available. The dedicated storage project is in AWS Frankfurt (`aws-eu-central-1`).
+KUHRSA stores file bytes in the private `kuhrsa-attachments` Neon Object Storage bucket and attachment metadata in the existing KUHRSA production PostgreSQL database. The storage project is separate because the existing `kuhrsa-db` project is in AWS London (`aws-eu-west-2`), where Neon Object Storage is not yet available. The dedicated storage project is in AWS Frankfurt (`aws-eu-central-1`).
 
 The storage service is designed as a shared platform capability, not a campaign-only feature. Domain modules must authorize their own records before calling the shared attachment service. A generic context identifier is never sufficient authorization.
 
