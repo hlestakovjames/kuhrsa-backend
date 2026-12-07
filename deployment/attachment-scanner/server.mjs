@@ -74,13 +74,15 @@ const server = http.createServer(async (req, res) => {
     if (size > MAX_BYTES) {
       tooLarge = true;
       parts.length = 0;
-      req.destroy();
       return;
     }
     parts.push(part);
   });
   req.on("end", async () => {
-    if (tooLarge) return;
+    if (tooLarge) {
+      res.writeHead(413).end(JSON.stringify({ error: "File exceeds the 10 MiB scanner limit" }));
+      return;
+    }
     try {
       const status = await scanWithClamAV(Buffer.concat(parts));
       res.writeHead(200).end(JSON.stringify({ status }));
