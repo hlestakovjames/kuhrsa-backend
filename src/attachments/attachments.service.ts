@@ -75,7 +75,7 @@ export class AttachmentsService {
 
     // Serializable isolation prevents concurrent upload-intent requests from
     // both passing the campaign's file-count and aggregate-size limits.
-    let attachment: Awaited<ReturnType<PrismaService['attachment']['create']>>;
+    let attachment: Awaited<ReturnType<PrismaService['attachment']['create']>> | null = null;
     let lastError: unknown;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
@@ -118,7 +118,7 @@ export class AttachmentsService {
         if ((error as { code?: string })?.code !== 'P2034' || attempt === 2) throw error;
       }
     }
-    if (!attachment!) throw lastError;
+    if (!attachment) throw lastError;
 
     const uploadUrl = this.storage.sign('PUT', objectKey, 300);
     return {
