@@ -30,6 +30,7 @@ async function scanWithClamAV(bytes) {
     };
     socket.setTimeout(45_000, () => finish(new Error("ClamAV scan timed out.")));
     socket.on("error", (error) => finish(error));
+    socket.on("close", () => finish(new Error("ClamAV closed the scan connection without a result.")));
     socket.on("data", (chunk) => {
       chunks.push(chunk);
       const response = Buffer.concat(chunks).toString("utf8");
