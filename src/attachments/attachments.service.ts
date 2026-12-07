@@ -72,6 +72,8 @@ export class AttachmentsService {
     const id = randomUUID();
     const safeName = dto.fileName.normalize('NFKC').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) || 'attachment';
     const objectKey = `organizations/${organizationId}/attachments/${id}/${safeName}`;
+    // Validate storage configuration before reserving quota or creating metadata.
+    const uploadUrl = this.storage.sign('PUT', objectKey, 300);
 
     // Serializable isolation prevents concurrent upload-intent requests from
     // both passing the campaign's file-count and aggregate-size limits.
@@ -120,7 +122,6 @@ export class AttachmentsService {
     }
     if (!attachment) throw lastError;
 
-    const uploadUrl = this.storage.sign('PUT', objectKey, 300);
     return {
       attachment: {
         id: attachment.id, fileName: attachment.originalName, contentType,
