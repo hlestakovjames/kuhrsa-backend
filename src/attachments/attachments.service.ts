@@ -87,12 +87,35 @@ export class AttachmentsService {
     });
     if (!attachment) throw new NotFoundException('Pending attachment not found.');
     await this.storage.verifyObject(attachment.objectKey, attachment.sizeBytes, attachment.contentType);
-    await this.prisma.attachment.update({
-      where: { id }, data: { status: AttachmentStatus.PENDING_SCAN, uploadedAt: new Date(), scanStatus: 'PENDING' },
+    const claim = await this.prisma.attachment.updateMany({
+      where: {
+        id, organizationId, status: attachment.status,
+        ...(attachment.status === AttachmentStatus.PENDING_UPLOAD ? { uploadedByUserId: userId } : {}),
+      },
+      data: {
+        status: AttachmentStatus.SCANNING,
+        uploadedAt: attachment.uploadedAt ?? new Date(),
+        scanStatus: 'SCANNING',
+      },
     });
+    if (claim.count !== 1) throw new NotFoundException('Attachment is already being processed or is no longer available.');
 
-    const scan = await this.scanner.scan(attachment.objectKey, attachment.originalName, attachment.contentType);
+    let scan: Awaited<ReturnType<AttachmentScannerService['scan']>>;
+    try {
+      scan = await this.scanner.scan(attachment.objectKey, attachment.originalName, attachment.contentType);
+    } catch (error) {
+      await this.prisma.attachment.updateMany({
+        where: { id, organizationId, status: AttachmentStatus.SCANNING },
+        data: { status: AttachmentStatus.PENDING_SCAN, scanStatus: 'UNAVAILABLE' },
+      });
+      throw error;
+    }
+
     if (scan === 'UNAVAILABLE') {
+      await this.prisma.attachment.updateMany({
+        where: { id, organizationId, status: AttachmentStatus.SCANNING },
+        data: { status: AttachmentStatus.PENDING_SCAN, scanStatus: 'UNAVAILABLE' },
+      });
       return {
         id: attachment.id, fileName: attachment.originalName, contentType: attachment.contentType,
         sizeBytes: attachment.sizeBytes, status: AttachmentStatus.PENDING_SCAN,
@@ -101,27 +124,34 @@ export class AttachmentsService {
     }
     if (scan === 'INFECTED') {
       await this.storage.deleteObject(attachment.objectKey);
-      await this.prisma.attachment.update({
-        where: { id }, data: { status: AttachmentStatus.REJECTED, scanStatus: 'INFECTED' },
+      const rejected = await this.prisma.attachment.updateMany({
+        where: { id, organizationId, status: AttachmentStatus.SCANNING },
+        data: { status: AttachmentStatus.REJECTED, scanStatus: 'INFECTED' },
       });
-      await this.prisma.auditLog.create({ data: {
-        organizationId, actorUserId: userId, action: AuditAction.UPDATE, entityType: 'Attachment', entityId: id,
-        oldValue: { status: AttachmentStatus.PENDING_SCAN },
-        newValue: { status: AttachmentStatus.REJECTED, scanStatus: 'INFECTED' },
-        reason: 'Attachment rejected by malware scanner and removed from private object storage.',
-      } });
+      if (rejected.count === 1) {
+        await this.prisma.auditLog.create({ data: {
+          organizationId, actorUserId: userId, action: AuditAction.UPDATE, entityType: 'Attachment', entityId: id,
+          oldValue: { status: AttachmentStatus.SCANNING },
+          newValue: { status: AttachmentStatus.REJECTED, scanStatus: 'INFECTED' },
+          reason: 'Attachment rejected by malware scanner and removed from private object storage.',
+        } });
+      }
       return {
         id: attachment.id, fileName: attachment.originalName, status: AttachmentStatus.REJECTED,
         note: 'The file was rejected by malware scanning and removed from object storage.',
       };
     }
 
-    const updated = await this.prisma.attachment.update({
-      where: { id }, data: { status: AttachmentStatus.AVAILABLE, scanStatus: 'CLEAN', verifiedAt: new Date() },
+    const promoted = await this.prisma.attachment.updateMany({
+      where: { id, organizationId, status: AttachmentStatus.SCANNING },
+      data: { status: AttachmentStatus.AVAILABLE, scanStatus: 'CLEAN', verifiedAt: new Date() },
     });
+    if (promoted.count !== 1) {
+      throw new NotFoundException('Attachment was deleted or changed while scanning; it was not made available.');
+    }
     return {
-      id: updated.id, fileName: updated.originalName, contentType: updated.contentType,
-      sizeBytes: updated.sizeBytes, status: updated.status,
+      id: attachment.id, fileName: attachment.originalName, contentType: attachment.contentType,
+      sizeBytes: attachment.sizeBytes, status: AttachmentStatus.AVAILABLE,
       note: 'Upload verified and malware scan passed.',
     };
   }
