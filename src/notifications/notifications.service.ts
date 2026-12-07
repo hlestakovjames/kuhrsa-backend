@@ -453,6 +453,15 @@ export class NotificationsService {
           filename: file.originalName,
           content: (await this.storage!.downloadObject(file.objectKey)).toString('base64'),
         })));
+        const encodedAttachmentBytes = providerAttachments.reduce(
+          (total, file) => total + Buffer.byteLength(file.content, 'utf8'),
+          0,
+        );
+        // Keep base64 payload comfortably below common provider message limits;
+        // raw object size alone understates the size sent in the JSON request.
+        if (encodedAttachmentBytes > 30 * 1024 * 1024) {
+          throw new Error('Campaign attachments exceed the email delivery payload limit.');
+        }
       }
 
       const result = await this.resend.emails.send({
