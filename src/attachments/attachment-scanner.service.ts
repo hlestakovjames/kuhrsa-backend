@@ -1,17 +1,14 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { ObjectStorageService } from './object-storage.service';
 
 export type AttachmentScanResult = 'CLEAN' | 'INFECTED' | 'UNAVAILABLE';
 
 @Injectable()
 export class AttachmentScannerService {
-  constructor(private readonly storage: ObjectStorageService) {}
-
   isConfigured() {
     return Boolean(process.env.ATTACHMENT_SCANNER_URL?.trim() && process.env.ATTACHMENT_SCANNER_TOKEN?.trim());
   }
 
-  async scan(objectKey: string, fileName: string, contentType: string): Promise<AttachmentScanResult> {
+  async scan(bytes: Buffer, fileName: string, contentType: string): Promise<AttachmentScanResult> {
     const endpoint = process.env.ATTACHMENT_SCANNER_URL?.trim();
     const token = process.env.ATTACHMENT_SCANNER_TOKEN?.trim();
     if (!endpoint || !token) return 'UNAVAILABLE';
@@ -24,11 +21,11 @@ export class AttachmentScannerService {
     }
     const isLocalHttp = parsed.protocol === 'http:' &&
       (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
-    if (parsed.protocol !== 'https:' && !isLocalHttp) {
-      throw new ServiceUnavailableException('Attachment scanner must use HTTPS outside localhost.');
+    if ((parsed.protocol !== 'https:' && !isLocalHttp) || parsed.username || parsed.password ||
+        parsed.search || parsed.hash) {
+      throw new ServiceUnavailableException('Attachment scanner must use HTTPS outside localhost and must not contain URL credentials or query parameters.');
     }
 
-    const bytes = await this.storage.downloadObject(objectKey);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30_000);
     try {
