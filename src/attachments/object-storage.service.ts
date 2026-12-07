@@ -1,6 +1,8 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { createHash, createHmac } from 'node:crypto';
 
+const MAX_OBJECT_BYTES = 10 * 1024 * 1024;
+
 @Injectable()
 export class ObjectStorageService {
   private config() {
@@ -60,7 +62,7 @@ export class ObjectStorageService {
     };
     const query = Object.keys(params)
       .map((key) => [this.awsEncode(key), this.awsEncode(params[key])] as const)
-      .sort(([left], [right]) => left.localeCompare(right))
+      .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
       .map(([key, value]) => `${key}=${value}`)
       .join('&');
     const canonicalRequest = [
@@ -99,9 +101,31 @@ export class ObjectStorageService {
   async downloadObject(objectKey: string): Promise<Buffer> {
     const response = await fetch(this.sign('GET', objectKey, 60));
     if (!response.ok) throw new Error('Uploaded object could not be retrieved from Neon Object Storage.');
-    const bytes = Buffer.from(await response.arrayBuffer());
-    if (bytes.byteLength > 10 * 1024 * 1024) throw new Error('Attachment exceeds the scanning size limit.');
-    return bytes;
+    const declaredLength = Number(response.headers.get('content-length'));
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_OBJECT_BYTES) {
+      await response.body?.cancel();
+      throw new Error('Attachment exceeds the scanning size limit.');
+    }
+    if (!response.body) throw new Error('Uploaded object response did not contain a readable body.');
+
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_OBJECT_BYTES) {
+          await reader.cancel();
+          throw new Error('Attachment exceeds the scanning size limit.');
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    return Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)), total);
   }
 
   async deleteObject(objectKey: string) {
