@@ -6,11 +6,11 @@ const MAX_OBJECT_BYTES = 10 * 1024 * 1024;
 @Injectable()
 export class ObjectStorageService {
   private config() {
-    const endpointValue = process.env.NEON_STORAGE_ENDPOINT?.trim();
+    const endpointValue = process.env.AWS_ENDPOINT_URL_S3?.trim();
     const bucket = process.env.NEON_STORAGE_BUCKET?.trim();
-    const accessKey = process.env.NEON_STORAGE_ACCESS_KEY_ID?.trim();
-    const secretKey = process.env.NEON_STORAGE_SECRET_ACCESS_KEY?.trim();
-    const region = process.env.NEON_STORAGE_REGION?.trim();
+    const accessKey = process.env.AWS_ACCESS_KEY_ID?.trim();
+    const secretKey = process.env.AWS_SECRET_ACCESS_KEY?.trim();
+    const region = process.env.AWS_REGION?.trim();
 
     if (!endpointValue || !bucket || !accessKey || !secretKey || !region) {
       throw new ServiceUnavailableException('Neon Object Storage is not configured.');
