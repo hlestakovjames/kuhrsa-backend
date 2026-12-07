@@ -1,16 +1,14 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { AttachmentScannerService } from './attachment-scanner.service';
-import { ObjectStorageService } from './object-storage.service';
 
 describe('AttachmentScannerService', () => {
   let scanner: AttachmentScannerService;
-  let storage: { downloadObject: jest.Mock };
+  const bytes = Buffer.from('%PDF-1.7 test document');
 
   beforeEach(() => {
     delete process.env.ATTACHMENT_SCANNER_URL;
     delete process.env.ATTACHMENT_SCANNER_TOKEN;
-    storage = { downloadObject: jest.fn().mockResolvedValue(Buffer.from('test-file')) };
-    scanner = new AttachmentScannerService(storage as unknown as ObjectStorageService);
+    scanner = new AttachmentScannerService();
   });
 
   afterEach(() => {
@@ -21,19 +19,17 @@ describe('AttachmentScannerService', () => {
 
   it('keeps scanning unavailable when scanner credentials are not configured', async () => {
     expect(scanner.isConfigured()).toBe(false);
-    await expect(scanner.scan('org/file', 'file.pdf', 'application/pdf')).resolves.toBe('UNAVAILABLE');
-    expect(storage.downloadObject).not.toHaveBeenCalled();
+    await expect(scanner.scan(bytes, 'file.pdf', 'application/pdf')).resolves.toBe('UNAVAILABLE');
   });
 
-  it('sends the complete object to the authenticated scanner and accepts only a clean result', async () => {
+  it('sends the verified bytes to the authenticated scanner and accepts only a clean result', async () => {
     process.env.ATTACHMENT_SCANNER_URL = 'https://scanner.example.test/scan';
     process.env.ATTACHMENT_SCANNER_TOKEN = 'test-token';
     const fetch = jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ status: 'clean' }), { status: 200 }),
     );
 
-    await expect(scanner.scan('org/file', 'notice.pdf', 'application/pdf')).resolves.toBe('CLEAN');
-    expect(storage.downloadObject).toHaveBeenCalledWith('org/file');
+    await expect(scanner.scan(bytes, 'notice.pdf', 'application/pdf')).resolves.toBe('CLEAN');
     expect(fetch).toHaveBeenCalledWith(
       new URL('https://scanner.example.test/scan'),
       expect.objectContaining({
@@ -43,7 +39,7 @@ describe('AttachmentScannerService', () => {
           'Content-Type': 'application/octet-stream',
           'X-Attachment-Content-Type': 'application/pdf',
         }),
-        body: Buffer.from('test-file'),
+        body: new Uint8Array(bytes),
       }),
     );
   });
@@ -55,7 +51,7 @@ describe('AttachmentScannerService', () => {
       new Response(JSON.stringify({ status: 'infected' }), { status: 200 }),
     );
 
-    await expect(scanner.scan('org/file', 'notice.pdf', 'application/pdf')).resolves.toBe('INFECTED');
+    await expect(scanner.scan(bytes, 'notice.pdf', 'application/pdf')).resolves.toBe('INFECTED');
   });
 
   it('fails closed for unknown scanner results and HTTP errors', async () => {
@@ -64,16 +60,22 @@ describe('AttachmentScannerService', () => {
     jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ status: 'maybe' }), { status: 200 }),
     );
-    await expect(scanner.scan('org/file', 'notice.pdf', 'application/pdf')).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(scanner.scan(bytes, 'notice.pdf', 'application/pdf')).rejects.toBeInstanceOf(ServiceUnavailableException);
 
     jest.restoreAllMocks();
     jest.spyOn(global, 'fetch').mockResolvedValue(new Response('unavailable', { status: 503 }));
-    await expect(scanner.scan('org/file', 'notice.pdf', 'application/pdf')).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(scanner.scan(bytes, 'notice.pdf', 'application/pdf')).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('rejects a non-HTTPS remote scanner endpoint', async () => {
     process.env.ATTACHMENT_SCANNER_URL = 'http://scanner.example.test/scan';
     process.env.ATTACHMENT_SCANNER_TOKEN = 'test-token';
-    await expect(scanner.scan('org/file', 'notice.pdf', 'application/pdf')).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(scanner.scan(bytes, 'notice.pdf', 'application/pdf')).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('rejects scanner URLs containing credentials or query parameters', async () => {
+    process.env.ATTACHMENT_SCANNER_URL = 'https://user:pass@scanner.example.test/scan?debug=1';
+    process.env.ATTACHMENT_SCANNER_TOKEN = 'test-token';
+    await expect(scanner.scan(bytes, 'notice.pdf', 'application/pdf')).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 });
