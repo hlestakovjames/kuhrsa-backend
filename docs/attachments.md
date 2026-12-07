@@ -1,46 +1,76 @@
-# Private file attachments
+# KUHRSA platform-wide file attachments
 
-KUHRSA stores file bytes in a private Cloudflare R2 bucket and metadata in PostgreSQL. The API issues short-lived signed URLs; the bucket must not be public.
+KUHRSA stores file bytes in the private `kuhrsa-attachments` Neon Object Storage bucket and attachment metadata in the existing KUHRSA production PostgreSQL database. The storage project is separate because the existing `kuhrsa-db` project is in AWS London (`aws-eu-west-2)), where Neon Object Storage is not yet available. The dedicated storage project is in AWS Frankfurt (`aws-eu-central-1`).
 
-## Required backend environment
-- `CLOUDFLARE_R2_ACCOUNT_ID`
-- `CLOUDFLARE_R2_BUCKET`
-- `CLOUDFLARE_R2_ACCESS_KEY_ID`
-- `CLOUDFLARE_R2_SECRET_ACCESS_KEY`
+The storage service is designed as a shared platform capability, not a campaign-only feature. Domain modules must authorize their own records before calling the shared attachment service. A generic context identifier is never sufficient authorization.
+
+## Neon storage environment
+
+Configure these backend-only variables in the backend deployment environment:
+
+- `NEON_STORAGE_ENDPOINT` — branch S3 endpoint from the Neon Object Storage settings.
+- `NEON_STORAGE_REGION=eu-central-1`
+- `NEON_STORAGE_BUCKET=kuhrsa-attachments`
+- `NEON_STORAGE_ACCESS_KEY_ID` — scoped Neon storage credential token ID.
+- `NEON_STORAGE_SECRET_ACCESS_KEY` — S3 secret returned once when the scoped credential is issued.
 - `ATTACHMENT_SCANNER_URL`
 - `ATTACHMENT_SCANNER_TOKEN`
 
-Configure these values in the backend deployment environment only. Never commit credentials. Until R2 and scanner configuration is available, uploads cannot complete into a downloadable state.
+Never commit credentials, expose them to the browser, or log presigned URLs. The storage credential should be scoped to storage read/write on the dedicated storage project's production branch. Rotate it if exposed or when operational policy requires.
 
-## Upload flow
-1. An authenticated staff member requests `POST /attachments/upload-intent`.
-2. The API validates the filename, MIME type, context and size (maximum 10 MiB per file), creates a pending record and returns a five-minute signed PUT URL.
-3. The browser uploads directly to R2 with the returned Content-Type header.
-4. The browser calls `POST /attachments/:id/complete`; the API verifies object size and content type.
-5. The API downloads the object from R2 and submits its bytes to the configured malware scanner.
-6. Only a scanner response of `{"status":"clean"}` promotes the file to `AVAILABLE`. A response of `{"status":"infected"}` rejects and removes the object. Missing or unavailable scanner configuration leaves the file quarantined as `PENDING_SCAN`; calling complete again after scanner configuration retries the scan.
+The storage project currently has a private bucket. It is separate from the KUHRSA database project, so object data does not automatically branch with database preview branches. Use a separate storage project/branch for non-production test data; production uploads must remain isolated from test workflows.
 
-## Scanner contract
-- `ATTACHMENT_SCANNER_URL`: private HTTPS endpoint accepting a POST of raw file bytes.
+## Shared attachment lifecycle
+
+1. An authenticated user requests an upload intent through the owning module's authorized endpoint.
+2. The domain adapter validates that the target record exists, belongs to the authenticated organization, and is writable by that user.
+3. The shared service checks file policy, creates metadata, and returns a short-lived signed PUT URL.
+4. The browser uploads directly to private Neon Object Storage. S3 credentials never reach the browser.
+5. The caller completes the upload; the API verifies object metadata and claims the record for scanning.
+6. The scanner inspects the actual bytes. Only an explicit clean result promotes the file to `AVAILABLE`.
+7. Downloads are issued as short-lived signed GET URLs only after the owning domain's access rules pass.
+8. Deletion is audited and coordinated with the attachment lifecycle; files are not made public.
+
+## File policy
+
+- Maximum 10 MiB per file.
+- Allowed types: PDF, DOC/DOCX, XLS/XLSX, JPEG, PNG, WebP and plain text.
+- MIME declarations are not a substitute for file-signature validation. Before production enablement, verify file magic bytes, calculate and persist SHA-256, and add tests for concurrent upload limits and scan/delete races.
+- Campaigns currently allow up to five files and 20 MiB total.
+- Campaign email delivery rechecks that all attached files are clean and available before sending.
+- Email provider payload limits must be enforced against the fully encoded message size; do not assume the raw 20 MiB file limit is safe for email.
+- SMS attachments are not supported.
+
+## Malware scanning
+
+The scanner is a separate long-running service (ClamAV adapter in `deployment/attachment-scanner`). It must be hosted on an always-available, secured runtime. Vercel serverless functions are not suitable for hosting the ClamAV daemon.
+
+- `ATTACHMENT_SCANNER_URL`: HTTPS endpoint accepting a POST of raw file bytes.
 - `ATTACHMENT_SCANNER_TOKEN`: bearer token shared with the scanner.
 
-Requests include `Content-Type: application/octet-stream`, `X-Attachment-Name` (URL-encoded) and `X-Attachment-Content-Type`. The scanner must return JSON with exactly `status: "clean"` or `status: "infected"`. It must inspect the complete byte stream, not trust the supplied MIME type or filename, and fail closed on timeout or scanner errors. The endpoint should be a self-hosted ClamAV-backed service or another approved scanner; do not expose it publicly without authentication and network restrictions.
+The scanner must inspect the complete byte stream, not trust the supplied MIME type or filename, and fail closed on timeout or errors. Missing scanner configuration leaves files quarantined and unavailable.
 
-## Campaign use and delivery
-- `GET /attachments/campaign/:campaignId` lists files for an organization-scoped campaign.
-- Draft campaign attachments are shown in the existing administration campaign workspace.
-- A campaign can contain up to five files and 20 MiB total; each file is limited to 10 MiB.
-- Dispatch is blocked while any attached file is pending scan or rejected.
-- Clean campaign attachments are included as actual file attachments in campaign emails.
-- In-app campaign notifications carry attachment references. A member can download only if they have an active member profile and received that exact campaign's in-app notification.
-- Member download endpoint: `GET /attachments/member/:id/download`. It returns a short-lived signed URL after checking campaign delivery ownership.
-- Email delivery rechecks that all campaign files are still available and within limits before calling Resend.
+## Platform integration model
 
-## Download and deletion
-- Staff: `GET /attachments/:id/download` returns a three-minute signed GET URL only for AVAILABLE records in the caller's organization.
-- Members: use the member-specific endpoint above; organization membership alone is not enough.
-- `DELETE /attachments/:id` removes the object and writes an audit record.
-- Keep bucket public access disabled. Restrict bucket CORS to the KUHRSA portal origin, PUT and Content-Type.
+The attachment service owns object storage, metadata, scan state, checksums, lifecycle and signed transfer operations. Each domain owns target-record authorization and business rules.
 
-## Current boundaries
-Campaign and general contexts are supported. Message, support-case and feedback contexts are reserved but rejected until their domain-specific authorization checks are implemented. SMS attachments are not supported. No production migration or production files are uploaded by CI.
+Planned integrations:
+
+- Membership: member applications, verification evidence and membership records (AI-02 owns domain authorization).
+- Finance: receipts, invoices, payment evidence and finance records (AI-03 owns finance records).
+- Communication: campaign assets, message attachments, support-case evidence and feedback attachments (AI-03).
+- Events & Activities: event documents, schedules, attendance evidence and activity reports (AI-03).
+- Governance: meeting papers, minutes, resolutions and governance records (AI-02 owns domain authorization).
+- Resources & Documents: shared resources and document library (AI-03).
+- Reports & Analytics: generated report exports and supporting evidence (AI-03).
+- ICT & System Services: system operational records, approved exports and technical evidence (AI-03, with AI-01 for shared platform controls).
+
+These integrations must be delivered through domain-specific adapters/permissions. Do not enable arbitrary `contextType/contextId` values before the relevant module has a real authorization check. The current implementation enables campaign attachments first; broader module integrations are phased work.
+
+## Separate Document Management layer
+
+A future Document Management Service will build on the same private storage and attachment lifecycle. It will provide standalone organisational documents, folders, versions, metadata, controlled sharing and approval workflows. It is intentionally separate from record attachments so that uploading evidence to a payment, event or support case does not automatically create a library document.
+
+## Current deployment boundary
+
+The bucket is provisioned in the dedicated Neon storage project. Backend credentials, Vercel environment variables, scanner hosting and the production database migration are not configured by this source change. Do not enable live uploads until those steps and the security checks above are complete. No campaign has been dispatched and no member email/SMS has been sent as part of this work.
