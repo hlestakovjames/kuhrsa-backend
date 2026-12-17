@@ -49,7 +49,7 @@ The scanner is a separate long-running service in deployment/attachment-scanner.
 - ATTACHMENT_SCANNER_TOKEN: bearer token shared with the scanner.
 - The scanner inspects the complete byte stream, does not trust MIME type or filename, and fails closed on timeout or errors.
 - Missing scanner configuration leaves files quarantined and unavailable.
-- Render Free is not a suitable production host for this workload: its 512 MB memory limit and sleep-on-idle behavior are not dependable for ClamAV scanning. Use an always-on host with adequate memory (plan for at least 2 GB and validate with load tests), or obtain explicit approval for a suitable paid instance. Do not create a paid resource without approval.
+- Render Free is not a suitable production host for this workload: its 512 MB memory limit and sleep-on-idle behavior are not dependable for ClamAV scanning. Use an always-on host with adequate memory (plan for at least 3 GiB RAM (4 GiB preferred) and validate with load tests), or obtain explicit approval for a suitable paid instance. Do not create a paid resource without approval.
 
 ## Platform integration model
 
