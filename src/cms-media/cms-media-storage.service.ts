@@ -115,7 +115,7 @@ export class CmsMediaStorageService {
     const response = await fetch(this.sign('PUT', publicBucket, publicKey, 300), {
       method: 'PUT',
       headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=31536000, immutable' },
-      body: bytes,
+      body: new Uint8Array(bytes),
     });
     if (!response.ok) throw new Error('Could not publish image to the public media bucket.');
     return endpoint.origin + '/' + this.encodePath(publicBucket) + '/' + this.encodePath(publicKey);
