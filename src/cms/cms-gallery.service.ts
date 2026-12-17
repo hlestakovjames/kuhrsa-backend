@@ -268,6 +268,76 @@ export class CmsGalleryService {
     });
   }
 
+
+  async publicList(organizationCode: string, category?: string) {
+    if (!organizationCode?.trim()) throw new BadRequestException('An organization code is required.');
+    const galleries = await this.prisma.cmsGalleryCollection.findMany({
+      where: {
+        organization: { code: organizationCode.trim() },
+        status: { not: CmsGalleryStatus.ARCHIVED },
+        publishedRevisionNumber: { not: null },
+      },
+      orderBy: [{ featured: 'desc' }, { publishedAt: 'desc' }],
+      select: { id: true, publishedRevisionNumber: true, publishedAt: true },
+    });
+    const published = await Promise.all(galleries.map(gallery => this.publicGallery(gallery.id, gallery.publishedRevisionNumber!, gallery.publishedAt)));
+    return category?.trim() ? published.filter(gallery => gallery.category?.toLowerCase() === category.trim().toLowerCase()) : published;
+  }
+
+  async publicGet(organizationCode: string, slug: string) {
+    if (!organizationCode?.trim()) throw new BadRequestException('An organization code is required.');
+    const revision = await this.prisma.cmsGalleryRevision.findFirst({
+      where: {
+        slug,
+        gallery: {
+          organization: { code: organizationCode.trim() },
+          status: { not: CmsGalleryStatus.ARCHIVED },
+          publishedRevisionNumber: { not: null },
+        },
+      },
+      include: { gallery: { select: { id: true, publishedRevisionNumber: true, publishedAt: true } } },
+    });
+    if (!revision || revision.gallery.publishedRevisionNumber !== revision.revisionNumber) {
+      throw new NotFoundException('Published gallery not found.');
+    }
+    return this.projectPublicRevision(revision, revision.gallery.publishedAt);
+  }
+
+  private async publicGallery(galleryId: string, revisionNumber: number, publishedAt: Date | null) {
+    const revision = await this.prisma.cmsGalleryRevision.findFirst({ where: { galleryId, revisionNumber } });
+    if (!revision) throw new NotFoundException('Published gallery revision not found.');
+    return this.projectPublicRevision(revision, publishedAt);
+  }
+
+  private async projectPublicRevision(revision: {
+    title: string; slug: string; description: string | null; category: string | null;
+    coverMediaAssetId: string | null; featured: boolean; items: Prisma.JsonValue;
+  }, publishedAt: Date | null) {
+    const cover = revision.coverMediaAssetId
+      ? await this.prisma.cmsMediaAsset.findFirst({
+          where: { id: revision.coverMediaAssetId, status: CmsMediaStatus.PUBLISHED },
+          select: { publicUrl: true, altText: true },
+        })
+      : null;
+    const items = Array.isArray(revision.items) ? revision.items.filter((item): item is Prisma.JsonObject =>
+      typeof item === 'object' && item !== null && !Array.isArray(item) &&
+      typeof item.publicUrl === 'string' && !!item.publicUrl
+    ).map(item => ({
+      mediaAssetId: typeof item.mediaAssetId === 'string' ? item.mediaAssetId : '',
+      fileName: typeof item.fileName === 'string' ? item.fileName : '',
+      kind: item.kind === 'VIDEO' ? 'VIDEO' : 'IMAGE',
+      publicUrl: item.publicUrl as string,
+      caption: typeof item.caption === 'string' ? item.caption : null,
+      altText: typeof item.altText === 'string' ? item.altText : null,
+    })) : [];
+    return {
+      title: revision.title, slug: revision.slug, description: revision.description,
+      category: revision.category, featured: revision.featured, publishedAt,
+      coverImageUrl: cover?.publicUrl ?? items.find(item => item.kind === 'IMAGE')?.publicUrl ?? null,
+      coverImageAlt: cover?.altText ?? revision.title, items,
+    };
+  }
+
   private normalizeSlug(value: string) {
     const slug = value.trim().toLowerCase();
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new BadRequestException('Use a lowercase URL slug with letters, numbers and hyphens.');
