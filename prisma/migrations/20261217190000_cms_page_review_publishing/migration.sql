@@ -40,6 +40,7 @@ CREATE TABLE "CmsPreviewGrant" (
   CONSTRAINT "CmsPreviewGrant_pkey" PRIMARY KEY ("id")
 );
 
+CREATE UNIQUE INDEX "CmsPage_organizationId_publishedSlug_key" ON "CmsPage"("organizationId", "publishedSlug");
 CREATE UNIQUE INDEX "CmsPreviewGrant_tokenHash_key" ON "CmsPreviewGrant"("tokenHash");
 CREATE INDEX "CmsPageReview_pageId_revisionNumber_createdAt_idx" ON "CmsPageReview"("pageId", "revisionNumber", "createdAt");
 CREATE INDEX "CmsPageReview_reviewerUserId_createdAt_idx" ON "CmsPageReview"("reviewerUserId", "createdAt");
