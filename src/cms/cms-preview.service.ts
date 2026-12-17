@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
-import { CmsArticleStatus, CmsGalleryStatus, CmsPageStatus, CmsPreviewContentType } from '../../generated/prisma/client';
+import { CmsArticleStatus, CmsBannerStatus, CmsGalleryStatus, CmsPageStatus, CmsPreviewContentType } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 const PREVIEW_TTL_MS = 30 * 60 * 1000;
@@ -41,6 +41,16 @@ export class CmsPreviewService {
       if (!gallery) throw new NotFoundException('Content not found.');
       revision = await this.prisma.cmsGalleryRevision.findFirst({
         where: { galleryId: contentId }, orderBy: { revisionNumber: 'desc' },
+        select: { id: true, revisionNumber: true },
+      });
+    } else if (contentType === CmsPreviewContentType.BANNER) {
+      const banner = await this.prisma.cmsBanner.findFirst({
+        where: { id: contentId, organizationId, status: { not: CmsBannerStatus.ARCHIVED } },
+        select: { id: true },
+      });
+      if (!banner) throw new NotFoundException('Content not found.');
+      revision = await this.prisma.cmsBannerRevision.findFirst({
+        where: { bannerId: contentId }, orderBy: { revisionNumber: 'desc' },
         select: { id: true, revisionNumber: true },
       });
     } else {
@@ -186,6 +196,24 @@ export class CmsPreviewService {
           coverImageUrl: cover?.publicUrl ?? null, coverImageAlt: cover?.altText ?? revision.title,
           featured: revision.featured, items: revision.items,
         },
+      };
+    }
+
+    if (grant.contentType === CmsPreviewContentType.BANNER) {
+      const banner = await this.prisma.cmsBanner.findFirst({
+        where: { id: grant.contentId, organizationId: grant.organizationId, status: { not: CmsBannerStatus.ARCHIVED } },
+        select: { id: true },
+      });
+      if (!banner) throw new NotFoundException(unavailable);
+      const revision = await this.prisma.cmsBannerRevision.findFirst({
+        where: { id: grant.revisionId, bannerId: grant.contentId, revisionNumber: grant.revisionNumber },
+      });
+      if (!revision || !revision.snapshot || typeof revision.snapshot !== 'object' || Array.isArray(revision.snapshot)) {
+        throw new NotFoundException(unavailable);
+      }
+      return {
+        contentType: grant.contentType, revisionId: revision.id, revisionNumber: revision.revisionNumber,
+        expiresAt: grant.expiresAt, preview: true, content: revision.snapshot,
       };
     }
 
