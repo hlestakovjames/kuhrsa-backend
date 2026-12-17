@@ -1,6 +1,6 @@
 # KUHRSA platform-wide file attachments
 
-KUHRSA stores file bytes in the private `kuhrsa-attachments` Neon Object Storage bucket and attachment metadata in the existing KUHRSA production PostgreSQL database. The storage project is separate because the existing `kuhrsa-db` project is in AWS London (`aws-eu-west-2`), where Neon Object Storage is not yet available. The dedicated storage project is in AWS Frankfurt (`aws-eu-central-1`).
+KUHRSA stores file bytes in the private kuhrsa-attachments Neon Object Storage bucket and attachment metadata in the existing KUHRSA production PostgreSQL database. The storage project is separate because the existing kuhrsa-db project is in AWS London (aws-eu-west-2), where Neon Object Storage is not yet available. The dedicated storage project is in AWS Frankfurt (aws-eu-central-1).
 
 The storage service is designed as a shared platform capability, not a campaign-only feature. Domain modules must authorize their own records before calling the shared attachment service. A generic context identifier is never sufficient authorization.
 
@@ -8,13 +8,13 @@ The storage service is designed as a shared platform capability, not a campaign-
 
 Configure these backend-only variables in the backend deployment environment:
 
-- `AWS_ENDPOINT_URL_S3=https://br-orange-rice-bhylgrsh.storage.c-10.eu-central-1.aws.neon.tech` — branch S3 endpoint.
-- `AWS_REGION=eu-central-1`
-- `NEON_STORAGE_BUCKET=kuhrsa-attachments`
-- `AWS_ACCESS_KEY_ID` — scoped Neon storage credential token ID.
-- `AWS_SECRET_ACCESS_KEY` — S3 secret returned once when the scoped credential is issued.
-- `ATTACHMENT_SCANNER_URL`
-- `ATTACHMENT_SCANNER_TOKEN`
+- AWS_ENDPOINT_URL_S3=https://br-orange-rice-bhylgrsh.storage.c-10.eu-central-1.aws.neon.tech — branch S3 endpoint.
+- AWS_REGION=eu-central-1
+- NEON_STORAGE_BUCKET=kuhrsa-attachments
+- AWS_ACCESS_KEY_ID — scoped Neon storage credential token ID.
+- AWS_SECRET_ACCESS_KEY — S3 secret returned once when the scoped credential is issued.
+- ATTACHMENT_SCANNER_URL
+- ATTACHMENT_SCANNER_TOKEN
 
 Never commit credentials, expose them to the browser, or log presigned URLs. The storage credential should be scoped to storage read/write on the dedicated storage project's production branch. Rotate it if exposed or when operational policy requires.
 
@@ -27,7 +27,7 @@ The storage project currently has a private bucket. It is separate from the KUHR
 3. The shared service checks file policy, creates metadata, and returns a short-lived signed PUT URL.
 4. The browser uploads directly to private Neon Object Storage. S3 credentials never reach the browser.
 5. The caller completes the upload; the API verifies object metadata and claims the record for scanning.
-6. The scanner inspects the actual bytes. Only an explicit clean result promotes the file to `AVAILABLE`.
+6. The scanner inspects the actual bytes. Only an explicit clean result promotes the file to AVAILABLE.
 7. Downloads are issued as short-lived signed GET URLs only after the owning domain's access rules pass.
 8. Deletion is audited and coordinated with the attachment lifecycle; files are not made public.
 
@@ -43,12 +43,13 @@ The storage project currently has a private bucket. It is separate from the KUHR
 
 ## Malware scanning
 
-The scanner is a separate long-running service (ClamAV adapter in `deployment/attachment-scanner`). It must be hosted on an always-available, secured runtime. Vercel serverless functions are not suitable for hosting the ClamAV daemon.
+The scanner is a separate long-running service in deployment/attachment-scanner. Its single-container image includes the HTTP adapter and ClamAV daemon; the ClamAV TCP listener is restricted to container loopback.
 
-- `ATTACHMENT_SCANNER_URL`: HTTPS endpoint accepting a POST of raw file bytes.
-- `ATTACHMENT_SCANNER_TOKEN`: bearer token shared with the scanner.
-
-The scanner must inspect the complete byte stream, not trust the supplied MIME type or filename, and fail closed on timeout or errors. Missing scanner configuration leaves files quarantined and unavailable.
+- ATTACHMENT_SCANNER_URL: HTTPS endpoint accepting a POST of raw file bytes.
+- ATTACHMENT_SCANNER_TOKEN: bearer token shared with the scanner.
+- The scanner inspects the complete byte stream, does not trust MIME type or filename, and fails closed on timeout or errors.
+- Missing scanner configuration leaves files quarantined and unavailable.
+- Render Free is not a suitable production host for this workload: its 512 MB memory limit and sleep-on-idle behavior are not dependable for ClamAV scanning. Use an always-on host with adequate memory (plan for at least 2 GB and validate with load tests), or obtain explicit approval for a suitable paid instance. Do not create a paid resource without approval.
 
 ## Platform integration model
 
@@ -65,7 +66,7 @@ Planned integrations:
 - Reports & Analytics: generated report exports and supporting evidence (AI-03).
 - ICT & System Services: system operational records, approved exports and technical evidence (AI-03, with AI-01 for shared platform controls).
 
-These integrations must be delivered through domain-specific adapters/permissions. Do not enable arbitrary `contextType/contextId` values before the relevant module has a real authorization check. The current implementation enables campaign attachments first; broader module integrations are phased work.
+These integrations must be delivered through domain-specific adapters/permissions. Do not enable arbitrary contextType/contextId values before the relevant module has a real authorization check. The current implementation enables campaign attachments first; broader module integrations are phased work.
 
 ## Separate Document Management layer
 
