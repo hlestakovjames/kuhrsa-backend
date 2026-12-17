@@ -25,6 +25,7 @@ enum CmsPreviewContentType {
   PAGE
   ARTICLE
   GALLERY
+  BANNER
 }
 
 enum CmsArticleStatus {
@@ -429,6 +430,7 @@ model Organization {
   cmsTaxonomies CmsTaxonomy[]
   cmsMediaAssets CmsMediaAsset[]
   cmsGalleries CmsGalleryCollection[]
+  cmsBanners CmsBanner[]
   platformFileAssets PlatformFileAsset[]
 
   @@index([name])
@@ -483,6 +485,11 @@ model User {
   publishedCmsGalleries CmsGalleryCollection[] @relation("CmsGalleryPublisher")
   createdCmsGalleryRevisions CmsGalleryRevision[] @relation("CmsGalleryRevisionCreator")
   reviewedCmsGalleries CmsGalleryReview[] @relation("CmsGalleryReviewer")
+  createdCmsBanners CmsBanner[] @relation("CmsBannerCreator")
+  updatedCmsBanners CmsBanner[] @relation("CmsBannerUpdater")
+  publishedCmsBanners CmsBanner[] @relation("CmsBannerPublisher")
+  createdCmsBannerRevisions CmsBannerRevision[] @relation("CmsBannerRevisionCreator")
+  reviewedCmsBanners CmsBannerReview[] @relation("CmsBannerReviewer")
   uploadedPlatformFileAssets PlatformFileAsset[] @relation("PlatformFileUploader")
   reviewedCommunicationCampaigns CommunicationCampaign[] @relation("CommunicationCampaignReviewer")
 
@@ -1987,6 +1994,7 @@ model CmsMediaAsset {
   uploadedBy   User         @relation("CmsMediaUploader", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
   galleryItems CmsGalleryItem[]
   galleryCovers CmsGalleryCollection[] @relation("CmsGalleryCover")
+  bannerImages CmsBanner[] @relation("CmsBannerMedia")
 
   @@index([organizationId, status, createdAt])
   @@index([organizationId, kind, status, createdAt])
@@ -2006,6 +2014,26 @@ enum CmsGalleryStatus {
 enum CmsGalleryReviewDecision {
   APPROVED
   CHANGES_REQUESTED
+}
+
+enum CmsBannerStatus {
+  DRAFT
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CmsBannerReviewDecision {
+  APPROVED
+  CHANGES_REQUESTED
+}
+
+enum CmsBannerPlacement {
+  HOMEPAGE_HERO
+  PAGE_SECTION
+  NEWS_HIGHLIGHT
 }
 
 model CmsGalleryCollection {
@@ -2094,5 +2122,75 @@ model CmsGalleryReview {
   reviewer User                 @relation("CmsGalleryReviewer", fields: [reviewerUserId], references: [id], onDelete: Restrict)
 
   @@index([galleryId, revisionNumber, createdAt])
+  @@index([reviewerUserId, createdAt])
+}
+
+
+model CmsBanner {
+  id                      String           @id @default(uuid())
+  organizationId          String
+  title                   String
+  eyebrow                 String?
+  message                 String
+  mediaAssetId            String
+  placement               CmsBannerPlacement @default(HOMEPAGE_HERO)
+  ctaLabel                String?
+  ctaUrl                  String?
+  priority                Int              @default(0)
+  startAt                 DateTime?
+  endAt                   DateTime?
+  status                  CmsBannerStatus  @default(DRAFT)
+  approvedRevisionNumber  Int?
+  publishedRevisionNumber Int?
+  publishedAt             DateTime?
+  publishedByUserId       String?
+  createdByUserId         String
+  updatedByUserId         String
+  createdAt               DateTime         @default(now())
+  updatedAt               DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  mediaAsset   CmsMediaAsset @relation("CmsBannerMedia", fields: [mediaAssetId], references: [id], onDelete: Restrict)
+  createdBy    User @relation("CmsBannerCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy    User @relation("CmsBannerUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  publishedBy  User? @relation("CmsBannerPublisher", fields: [publishedByUserId], references: [id], onDelete: SetNull)
+  revisions    CmsBannerRevision[]
+  reviews      CmsBannerReview[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, status, placement, priority])
+  @@index([organizationId, publishedRevisionNumber, publishedAt])
+  @@index([mediaAssetId])
+}
+
+model CmsBannerRevision {
+  id              String   @id @default(uuid())
+  bannerId        String
+  revisionNumber  Int
+  snapshot        Json
+  changeNote      String?
+  createdByUserId String
+  createdAt       DateTime @default(now())
+
+  banner    CmsBanner @relation(fields: [bannerId], references: [id], onDelete: Cascade)
+  createdBy User @relation("CmsBannerRevisionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([bannerId, revisionNumber])
+  @@index([bannerId, createdAt])
+}
+
+model CmsBannerReview {
+  id             String @id @default(uuid())
+  bannerId       String
+  revisionNumber Int
+  decision       CmsBannerReviewDecision
+  notes          String?
+  reviewerUserId String
+  createdAt      DateTime @default(now())
+
+  banner   CmsBanner @relation(fields: [bannerId], references: [id], onDelete: Cascade)
+  reviewer User @relation("CmsBannerReviewer", fields: [reviewerUserId], references: [id], onDelete: Restrict)
+
+  @@index([bannerId, revisionNumber, createdAt])
   @@index([reviewerUserId, createdAt])
 }
