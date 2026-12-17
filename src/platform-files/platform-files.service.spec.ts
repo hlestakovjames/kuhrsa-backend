@@ -20,9 +20,9 @@ describe('PlatformFilesService', () => {
       auditLog: { create: jest.fn().mockResolvedValue({ id: 'audit-1' }) },
     };
     storage = {
-      ensureStagingCors: jest.fn().mockResolvedValue(undefined),
+      ensurePrivateFilesCors: jest.fn().mockResolvedValue(undefined),
       uploadUrl: jest.fn().mockReturnValue('https://storage.example/upload'),
-      stagingBucket: jest.fn().mockReturnValue('kuhrsa-media-staging'),
+      privateFilesBucketName: jest.fn().mockReturnValue('kuhrsa-media-staging'),
       verifyUpload: jest.fn().mockResolvedValue(undefined),
       read: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.7\nbody\n%%EOF')),
       sign: jest.fn().mockReturnValue('https://storage.example/private-download'),
