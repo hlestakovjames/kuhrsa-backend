@@ -76,8 +76,8 @@ export class PlatformFilesService {
 
     const id = randomUUID();
     const objectKey = 'platform-files/' + organizationId + '/' + id + '/' + safeFileName(dto.fileName);
-    await this.storage.ensureStagingCors();
-    const uploadUrl = this.storage.uploadUrl(this.storage.stagingBucket(), objectKey);
+    await this.storage.ensurePrivateFilesCors();
+    const uploadUrl = this.storage.uploadUrl(this.storage.privateFilesBucketName(), objectKey);
     const asset = await this.prisma.platformFileAsset.create({
       data: {
         id, organizationId, uploadedByUserId: userId,
@@ -96,10 +96,10 @@ export class PlatformFilesService {
     });
     if (!asset) throw new NotFoundException('Pending file upload not found.');
     try {
-      await this.storage.verifyUpload(this.storage.stagingBucket(), asset.objectKey, asset.sizeBytes, asset.contentType);
-      const bytes = await this.storage.read(this.storage.stagingBucket(), asset.objectKey, MAX_FILE_BYTES);
+      await this.storage.verifyUpload(this.storage.privateFilesBucketName(), asset.objectKey, asset.sizeBytes, asset.contentType);
+      const bytes = await this.storage.read(this.storage.privateFilesBucketName(), asset.objectKey, MAX_FILE_BYTES);
       if (bytes.length !== asset.sizeBytes || !matchesFileSignature(bytes, asset.contentType)) {
-        await this.storage.delete(this.storage.stagingBucket(), asset.objectKey);
+        await this.storage.delete(this.storage.privateFilesBucketName(), asset.objectKey);
         await this.prisma.platformFileAsset.update({ where: { id }, data: { status: PlatformFileStatus.REJECTED } });
         throw new BadRequestException('The uploaded content does not match the permitted file format.');
       }
@@ -130,7 +130,7 @@ export class PlatformFilesService {
     if (asset.access === PlatformFileAccess.RESTRICTED && asset.uploadedByUserId !== userId && !canManage && !isSystemOwner) {
       throw new ForbiddenException('You do not have access to this restricted file.');
     }
-    const downloadUrl = this.storage.sign('GET', this.storage.stagingBucket(), asset.objectKey, 120);
+    const downloadUrl = this.storage.sign('GET', this.storage.privateFilesBucketName(), asset.objectKey, 120);
     await this.prisma.auditLog.create({
       data: {
         organizationId, actorUserId: userId, action: 'OTHER',
