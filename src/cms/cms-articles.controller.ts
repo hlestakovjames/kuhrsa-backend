@@ -8,6 +8,7 @@ import { CmsArticlesService } from './cms-articles.service';
 import { CreateCmsArticleDto } from './dto/create-cms-article.dto';
 import { UpdateCmsArticleDto } from './dto/update-cms-article.dto';
 import { CreateCmsTaxonomyDto } from './dto/create-cms-taxonomy.dto';
+import { CmsArticleReviewDto } from './dto/cms-article-review.dto';
 
 @Controller('cms/articles')
 @UseGuards(AuthGuard('jwt'), PermissionsGuard)
@@ -36,7 +37,7 @@ export class CmsArticlesController {
   submit(@Param('id') id: string, @Request() req: AuthenticatedRequest) { return this.articles.submitForReview(req.user.organizationId, req.user.id, id); }
 
   @Post(':id/review') @Permissions('content.publishing.review')
-  review(@Param('id') id: string, @Body() body: { decision: CmsArticleReviewDecision; notes?: string }, @Request() req: AuthenticatedRequest) { return this.articles.review(req.user.organizationId, req.user.id, id, body.decision, body.notes); }
+  review(@Param('id') id: string, @Body() body: CmsArticleReviewDto, @Request() req: AuthenticatedRequest) { return this.articles.review(req.user.organizationId, req.user.id, id, body.decision, body.notes); }
 
   @Post(':id/publish') @Permissions('content.publishing.publish')
   publish(@Param('id') id: string, @Request() req: AuthenticatedRequest) { return this.articles.publish(req.user.organizationId, req.user.id, id); }
