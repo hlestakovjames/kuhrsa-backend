@@ -238,7 +238,7 @@ export class CmsService {
 
   async getPublishedPage(organizationCode: string, slug: string) {
     const page = await this.prisma.cmsPage.findFirst({
-      where: { slug, status: CmsPageStatus.PUBLISHED, organization: { code: organizationCode } },
+      where: { slug, status: { not: CmsPageStatus.ARCHIVED }, publishedRevisionNumber: { not: null }, organization: { code: organizationCode } },
       select: { id: true, publishedRevisionNumber: true, publishedAt: true },
     });
     if (!page?.publishedRevisionNumber) throw new NotFoundException('Published page not found.');
