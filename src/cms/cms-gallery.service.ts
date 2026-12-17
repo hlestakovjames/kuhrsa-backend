@@ -276,12 +276,12 @@ export class CmsGalleryService {
         organization: { code: organizationCode.trim() },
         status: { not: CmsGalleryStatus.ARCHIVED },
         publishedRevisionNumber: { not: null },
-        ...(category?.trim() ? { revisions: { some: { revisionNumber: { gt: 0 }, category: category.trim() } } } : {}),
       },
       orderBy: [{ featured: 'desc' }, { publishedAt: 'desc' }],
       select: { id: true, publishedRevisionNumber: true, publishedAt: true },
     });
-    return Promise.all(galleries.map(gallery => this.publicGallery(gallery.id, gallery.publishedRevisionNumber!, gallery.publishedAt)));
+    const published = await Promise.all(galleries.map(gallery => this.publicGallery(gallery.id, gallery.publishedRevisionNumber!, gallery.publishedAt)));
+    return category?.trim() ? published.filter(gallery => gallery.category?.toLowerCase() === category.trim().toLowerCase()) : published;
   }
 
   async publicGet(organizationCode: string, slug: string) {
