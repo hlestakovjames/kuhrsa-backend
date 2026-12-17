@@ -9,7 +9,16 @@ datasource db {
 
 enum CmsPageStatus {
   DRAFT
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
   ARCHIVED
+}
+
+enum CmsPageReviewDecision {
+  APPROVED
+  CHANGES_REQUESTED
 }
 
 enum UserStatus {
@@ -362,6 +371,8 @@ model Organization {
   communicationTemplates CommunicationTemplate[]
   communicationCampaigns CommunicationCampaign[]
   cmsPages CmsPage[]
+  cmsPageReviews CmsPageReview[]
+  cmsPreviewGrants CmsPreviewGrant[]
 
   @@index([name])
   voterRollSnapshots VoterRollSnapshot[]
@@ -400,6 +411,9 @@ model User {
   createdCmsPages CmsPage[] @relation("CmsPageCreator")
   updatedCmsPages CmsPage[] @relation("CmsPageUpdater")
   createdCmsPageRevisions CmsPageRevision[] @relation("CmsPageRevisionCreator")
+  reviewedCmsPages CmsPageReview[] @relation("CmsPageReviewer")
+  createdCmsPreviewGrants CmsPreviewGrant[] @relation("CmsPreviewGrantCreator")
+  publishedCmsPages CmsPage[] @relation("CmsPagePublisher")
   reviewedCommunicationCampaigns CommunicationCampaign[] @relation("CommunicationCampaignReviewer")
 
   @@index([organizationId])
@@ -1620,6 +1634,10 @@ model CmsPage {
   seoTitle       String?
   seoDescription String?
   status         CmsPageStatus @default(DRAFT)
+  approvedRevisionNumber Int?
+  publishedRevisionNumber Int?
+  publishedAt DateTime?
+  publishedByUserId String?
   createdByUserId String
   updatedByUserId String
   createdAt      DateTime      @default(now())
@@ -1628,7 +1646,10 @@ model CmsPage {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdBy    User         @relation("CmsPageCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
   updatedBy    User         @relation("CmsPageUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  publishedBy  User?        @relation("CmsPagePublisher", fields: [publishedByUserId], references: [id], onDelete: Restrict)
   revisions    CmsPageRevision[]
+  reviews      CmsPageReview[]
+  previewGrants CmsPreviewGrant[]
 
   @@unique([organizationId, slug])
   @@index([organizationId, status, updatedAt])
@@ -1653,4 +1674,38 @@ model CmsPageRevision {
 
   @@unique([pageId, revisionNumber])
   @@index([pageId, createdAt])
+}
+
+
+model CmsPageReview {
+  id              String @id @default(uuid())
+  pageId          String
+  revisionNumber  Int
+  decision        CmsPageReviewDecision
+  notes           String?
+  reviewerUserId  String
+  createdAt       DateTime @default(now())
+
+  page     CmsPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  reviewer User    @relation("CmsPageReviewer", fields: [reviewerUserId], references: [id], onDelete: Restrict)
+
+  @@index([pageId, revisionNumber, createdAt])
+  @@index([reviewerUserId, createdAt])
+}
+
+model CmsPreviewGrant {
+  id              String @id @default(uuid())
+  pageId          String
+  revisionNumber  Int
+  tokenHash       String @unique
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  createdByUserId String
+  createdAt       DateTime @default(now())
+
+  page      CmsPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("CmsPreviewGrantCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@index([pageId, revisionNumber])
+  @@index([expiresAt, revokedAt])
 }
