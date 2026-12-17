@@ -13,6 +13,7 @@ describe('CmsPreviewService', () => {
       cmsPageRevision: { findFirst: jest.fn().mockResolvedValue({ id: 'page-rev-2', revisionNumber: 2 }) },
       cmsArticle: { findFirst: jest.fn().mockResolvedValue({ id: 'article-1' }) },
       cmsGalleryCollection: { findFirst: jest.fn().mockResolvedValue({ id: 'gallery-1' }) },
+      cmsMediaAsset: { findFirst: jest.fn().mockResolvedValue({ publicUrl: 'https://media.example/cover.jpg', altText: 'Gallery cover' }) },
       cmsGalleryRevision: { findFirst: jest.fn().mockResolvedValue({ id: 'gallery-rev-1', revisionNumber: 1, title: 'Community gallery', slug: 'community', description: 'Moments', category: 'Community', coverMediaAssetId: 'media-1', featured: true, items: [{ publicUrl: 'https://media.example/1.jpg' }] }) },
       cmsArticleRevision: {
         findFirst: jest.fn().mockResolvedValue({
@@ -104,7 +105,7 @@ describe('CmsPreviewService', () => {
     });
     expect(result).toMatchObject({
       contentType: CmsPreviewContentType.GALLERY,
-      content: { title: 'Community gallery', items: [{ publicUrl: 'https://media.example/1.jpg' }] },
+      content: { title: 'Community gallery', coverImageUrl: 'https://media.example/cover.jpg', items: [{ publicUrl: 'https://media.example/1.jpg' }] },
     });
   });
 
