@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Permissions } from '../auth/decorators/permissions/permissions.decorator';
 import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
@@ -59,5 +59,25 @@ export class CmsGalleryController {
   @Permissions('content.gallery.manage')
   update(@Param('id') id: string, @Body() dto: UpdateCmsGalleryDto, @Request() req: AuthenticatedRequest) {
     return this.galleries.update(req.user.organizationId, req.user.id, id, dto);
+  }
+}
+
+
+@Controller('cms/public/galleries')
+export class CmsGalleryPublicController {
+  constructor(private readonly galleries: CmsGalleryService) {}
+
+  @Get()
+  @Header('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=30')
+  @Header('X-Robots-Tag', 'index, follow')
+  list(@Query('organizationCode') organizationCode: string, @Query('category') category?: string) {
+    return this.galleries.publicList(organizationCode, category);
+  }
+
+  @Get(':slug')
+  @Header('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=30')
+  @Header('X-Robots-Tag', 'index, follow')
+  get(@Param('slug') slug: string, @Query('organizationCode') organizationCode: string) {
+    return this.galleries.publicGet(organizationCode, slug);
   }
 }
