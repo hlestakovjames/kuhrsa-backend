@@ -32,7 +32,7 @@ describe('CmsService editorial workflow', () => {
 
     expect(prisma.cmsPage.findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
-        slug: 'about-kuhrsa',
+        publishedSlug: 'about-kuhrsa',
         publishedRevisionNumber: { not: null },
         organization: { code: 'KUHRSA' },
       }),
