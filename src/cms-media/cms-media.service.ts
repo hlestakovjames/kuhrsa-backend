@@ -20,6 +20,9 @@ export type CreateCmsMediaDto = {
   height?: number;
   durationSeconds?: number;
   tags?: string[];
+  licenseName?: string;
+  rightsHolder?: string;
+  licenseExpiresAt?: string;
 };
 
 export type UpdateCmsMediaDto = {
@@ -130,6 +133,7 @@ export class CmsMediaService {
     }
     if (kind === CmsMediaKind.IMAGE && dto.durationSeconds !== undefined) throw new BadRequestException('Image assets cannot have a video duration.');
     const tags = normalizeTags(dto.tags);
+    if (dto.licenseExpiresAt && Number.isNaN(new Date(dto.licenseExpiresAt).getTime())) throw new BadRequestException('Enter a valid license expiry date.');
     const id = randomUUID();
     const fileName = safeFileName(dto.fileName);
     const stagingObjectKey = 'cms-media/' + organizationId + '/' + id + '/' + fileName;
@@ -142,6 +146,8 @@ export class CmsMediaService {
         altText: dto.altText?.trim() || null, caption: dto.caption?.trim() || null,
         credit: dto.credit?.trim() || null, width: dto.width ?? null, height: dto.height ?? null,
         durationSeconds: dto.durationSeconds ?? null, tags: tags ?? [],
+        licenseName: dto.licenseName?.trim() || null, rightsHolder: dto.rightsHolder?.trim() || null,
+        licenseExpiresAt: dto.licenseExpiresAt ? new Date(dto.licenseExpiresAt) : null,
         status: CmsMediaStatus.PENDING_UPLOAD,
       },
       select: { id: true, fileName: true, contentType: true, kind: true, sizeBytes: true, status: true },
@@ -169,7 +175,7 @@ export class CmsMediaService {
         select: {
           id: true, fileName: true, contentType: true, kind: true, sizeBytes: true,
           altText: true, caption: true, credit: true, width: true, height: true,
-          durationSeconds: true, tags: true, status: true,
+          durationSeconds: true, tags: true, licenseName: true, rightsHolder: true, licenseExpiresAt: true, status: true,
         },
       });
     } catch (error) {
