@@ -1,7 +1,7 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { createHash, createHmac } from 'node:crypto';
 
-const MAX_MEDIA_BYTES = 12 * 1024 * 1024;
+const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
 
 @Injectable()
 export class CmsMediaStorageService {
@@ -157,7 +157,7 @@ export class CmsMediaStorageService {
 
   async verifyUpload(bucket: string, key: string, sizeBytes: number, contentType: string) {
     const response = await fetch(this.sign('HEAD', bucket, key, 60), { method: 'HEAD' });
-    if (!response.ok) throw new Error('Uploaded image could not be verified in Neon Object Storage.');
+    if (!response.ok) throw new Error('Uploaded media could not be verified in Neon Object Storage.');
     const size = Number(response.headers.get('content-length'));
     const type = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
     if (size !== sizeBytes || type !== contentType.toLowerCase()) {
@@ -167,11 +167,11 @@ export class CmsMediaStorageService {
 
   async read(bucket: string, key: string, maxBytes = MAX_MEDIA_BYTES): Promise<Buffer> {
     const response = await fetch(this.sign('GET', bucket, key, 60));
-    if (!response.ok || !response.body) throw new Error('Image could not be read from Neon Object Storage.');
+    if (!response.ok || !response.body) throw new Error('Media could not be read from Neon Object Storage.');
     const declaredLength = Number(response.headers.get('content-length'));
     if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
       await response.body.cancel();
-      throw new Error('Image exceeds the CMS media size limit.');
+      throw new Error('Media exceeds the CMS media size limit.');
     }
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
@@ -183,7 +183,7 @@ export class CmsMediaStorageService {
         total += result.value.byteLength;
         if (total > maxBytes) {
           await reader.cancel();
-          throw new Error('Image exceeds the CMS media size limit.');
+          throw new Error('Media exceeds the CMS media size limit.');
         }
         chunks.push(result.value);
       }
@@ -191,15 +191,15 @@ export class CmsMediaStorageService {
     return Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)), total);
   }
 
-  async promoteToPublic(stagingKey: string, publicKey: string, contentType: string) {
+  async promoteToPublic(stagingKey: string, publicKey: string, contentType: string, maxBytes = MAX_MEDIA_BYTES) {
     const { stagingBucket, publicBucket, endpoint } = this.config();
-    const bytes = await this.read(stagingBucket, stagingKey);
+    const bytes = await this.read(stagingBucket, stagingKey, maxBytes);
     const response = await fetch(this.sign('PUT', publicBucket, publicKey, 300), {
       method: 'PUT',
       headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=31536000, immutable' },
       body: new Uint8Array(bytes),
     });
-    if (!response.ok) throw new Error('Could not publish image to the public media bucket.');
+    if (!response.ok) throw new Error('Could not publish media to the public media bucket.');
     return endpoint.origin + '/' + this.encodePath(publicBucket) + '/' + this.encodePath(publicKey);
   }
 

@@ -48,6 +48,11 @@ enum CmsTaxonomyType {
   TAG
 }
 
+enum CmsMediaKind {
+  IMAGE
+  VIDEO
+}
+
 enum CmsMediaStatus {
   PENDING_UPLOAD
   DRAFT
@@ -1946,12 +1951,15 @@ model CmsMediaAsset {
   uploadedByUserId String
   fileName         String
   contentType      String
+  kind             CmsMediaKind   @default(IMAGE)
   sizeBytes        Int
   altText          String?
   caption          String?
   credit           String?
   width            Int?
   height           Int?
+  durationSeconds  Int?
+  tags             String[]       @default([])
   checksumSha256   String?
   stagingObjectKey String         @unique
   publicObjectKey  String?        @unique
@@ -1967,5 +1975,6 @@ model CmsMediaAsset {
   uploadedBy   User         @relation("CmsMediaUploader", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
 
   @@index([organizationId, status, createdAt])
+  @@index([organizationId, kind, status, createdAt])
   @@index([uploadedByUserId, createdAt])
 }

@@ -1,9 +1,9 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
 import { Permissions } from '../auth/decorators/permissions/permissions.decorator';
 import { AuthenticatedRequest } from '../auth/types/authenticated-request';
-import { CmsMediaService, CreateCmsMediaDto, UpdateCmsMediaDto } from './cms-media.service';
+import { CmsMediaService, CreateCmsMediaDto, ListCmsMediaQuery, UpdateCmsMediaDto } from './cms-media.service';
 
 @Controller('cms/media')
 @UseGuards(AuthGuard('jwt'), PermissionsGuard)
@@ -12,8 +12,8 @@ export class CmsMediaController {
 
   @Get()
   @Permissions('content.media.view')
-  list(@Request() req: AuthenticatedRequest) {
-    return this.media.list(req.user.organizationId);
+  list(@Request() req: AuthenticatedRequest, @Query() query: ListCmsMediaQuery) {
+    return this.media.list(req.user.organizationId, query);
   }
 
   @Post('upload-intent')
