@@ -72,7 +72,7 @@ export class CmsBannerService {
       mediaAssetId,
       placement: dto.placement ?? existing.placement,
       ctaLabel: dto.ctaLabel === undefined ? existing.ctaLabel : dto.ctaLabel?.trim() || null,
-      ctaUrl: dto.ctaUrl === undefined ? existing.ctaUrl : dto.ctaUrl?.trim() || null,
+      ctaUrl: dto.ctaUrl === undefined ? existing.ctaUrl : this.normalizeCta(dto.ctaUrl),
       priority: dto.priority ?? existing.priority,
       startAt, endAt,
     };
@@ -188,7 +188,7 @@ export class CmsBannerService {
     if (!organizationCode?.trim()) throw new BadRequestException('An organization code is required.');
     const banners = await this.prisma.cmsBanner.findMany({
       where: { organization: { code: organizationCode.trim() }, status: { not: CmsBannerStatus.ARCHIVED }, publishedRevisionNumber: { not: null },
-        ...(placement ? { placement } : {}) },
+        },
       select: { id: true, publishedRevisionNumber: true, publishedAt: true },
       orderBy: [{ priority: 'asc' }, { publishedAt: 'desc' }],
     });
@@ -201,9 +201,11 @@ export class CmsBannerService {
       const endAt = typeof snapshot.endAt === 'string' ? Date.parse(snapshot.endAt) : null;
       if (startAt !== null && startAt > now) return null;
       if (endAt !== null && endAt <= now) return null;
-      return this.project(snapshot, banner.publishedAt);
+      const projected = this.project(snapshot, banner.publishedAt);
+      return !placement || projected.placement === placement ? projected : null;
     }));
-    return results.filter((item): item is NonNullable<typeof item> => item !== null);
+    return results.filter((item): item is NonNullable<typeof item> => item !== null)
+      .sort((a, b) => a.priority - b.priority || new Date(b.publishedAt ?? 0).getTime() - new Date(a.publishedAt ?? 0).getTime());
   }
 
   private async validateMedia(organizationId: string, mediaAssetId: string) {
