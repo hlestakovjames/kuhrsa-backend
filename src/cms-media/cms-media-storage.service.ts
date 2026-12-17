@@ -154,11 +154,11 @@ export class CmsMediaStorageService {
     }
   }
 
-  async read(bucket: string, key: string): Promise<Buffer> {
+  async read(bucket: string, key: string, maxBytes = MAX_MEDIA_BYTES): Promise<Buffer> {
     const response = await fetch(this.sign('GET', bucket, key, 60));
     if (!response.ok || !response.body) throw new Error('Image could not be read from Neon Object Storage.');
     const declaredLength = Number(response.headers.get('content-length'));
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_MEDIA_BYTES) {
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
       await response.body.cancel();
       throw new Error('Image exceeds the CMS media size limit.');
     }
@@ -170,7 +170,7 @@ export class CmsMediaStorageService {
         const result = await reader.read();
         if (result.done) break;
         total += result.value.byteLength;
-        if (total > MAX_MEDIA_BYTES) {
+        if (total > maxBytes) {
           await reader.cancel();
           throw new Error('Image exceeds the CMS media size limit.');
         }
