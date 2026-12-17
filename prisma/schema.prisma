@@ -21,6 +21,28 @@ enum CmsPageReviewDecision {
   CHANGES_REQUESTED
 }
 
+enum CmsArticleStatus {
+  DRAFT
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CmsArticleReviewDecision {
+  APPROVED
+  CHANGES_REQUESTED
+}
+
+enum CmsTaxonomyType {
+  CATEGORY
+  TOPIC
+  SERIES
+  CONTRIBUTOR
+  TAG
+}
+
 enum CmsMediaStatus {
   PENDING_UPLOAD
   DRAFT
@@ -391,6 +413,8 @@ model Organization {
   communicationTemplates CommunicationTemplate[]
   communicationCampaigns CommunicationCampaign[]
   cmsPages CmsPage[]
+  cmsArticles CmsArticle[]
+  cmsTaxonomies CmsTaxonomy[]
   cmsMediaAssets CmsMediaAsset[]
   platformFileAssets PlatformFileAsset[]
 
@@ -429,6 +453,11 @@ model User {
   createdCommunicationTemplateVersions CommunicationTemplateVersion[] @relation("CommunicationTemplateVersionCreator")
   createdCommunicationCampaigns CommunicationCampaign[] @relation("CommunicationCampaignCreator")
   createdCmsPages CmsPage[] @relation("CmsPageCreator")
+  createdCmsArticles CmsArticle[] @relation("CmsArticleCreator")
+  updatedCmsArticles CmsArticle[] @relation("CmsArticleUpdater")
+  publishedCmsArticles CmsArticle[] @relation("CmsArticlePublisher")
+  createdCmsArticleRevisions CmsArticleRevision[] @relation("CmsArticleRevisionCreator")
+  reviewedCmsArticles CmsArticleReview[] @relation("CmsArticleReviewer")
   updatedCmsPages CmsPage[] @relation("CmsPageUpdater")
   createdCmsPageRevisions CmsPageRevision[] @relation("CmsPageRevisionCreator")
   reviewedCmsPages CmsPageReview[] @relation("CmsPageReviewer")
@@ -1645,6 +1674,123 @@ model VoterRollEntry {
   @@index([snapshotId, eligible])
 }
 
+
+model CmsArticle {
+  id                      String           @id @default(uuid())
+  organizationId          String
+  slug                    String
+  title                   String
+  subtitle                String?
+  excerpt                 String?
+  introduction            String?
+  body                    Json
+  coverImageUrl           String?
+  coverImageAlt           String?
+  authorName              String
+  readingTime             String?
+  featured                Boolean          @default(false)
+  editorPick              Boolean          @default(false)
+  seoTitle                String?
+  seoDescription          String?
+  status                  CmsArticleStatus @default(DRAFT)
+  approvedRevisionNumber  Int?
+  publishedRevisionNumber Int?
+  publishedSlug           String?
+  publishedAt             DateTime?
+  scheduledAt             DateTime?
+  publishedByUserId       String?
+  createdByUserId         String
+  updatedByUserId         String
+  createdAt               DateTime         @default(now())
+  updatedAt               DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User         @relation("CmsArticleCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy    User         @relation("CmsArticleUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  publishedBy  User?        @relation("CmsArticlePublisher", fields: [publishedByUserId], references: [id], onDelete: Restrict)
+  revisions    CmsArticleRevision[]
+  reviews      CmsArticleReview[]
+  taxonomies   CmsArticleTaxonomy[]
+
+  @@unique([organizationId, slug])
+  @@unique([organizationId, publishedSlug])
+  @@index([organizationId, status, updatedAt])
+  @@index([organizationId, publishedAt])
+}
+
+model CmsArticleRevision {
+  id              String   @id @default(uuid())
+  articleId       String
+  revisionNumber  Int
+  title           String
+  slug            String
+  subtitle        String?
+  excerpt         String?
+  introduction    String?
+  body            Json
+  coverImageUrl   String?
+  coverImageAlt   String?
+  authorName      String
+  readingTime     String?
+  featured        Boolean
+  editorPick      Boolean
+  seoTitle        String?
+  seoDescription  String?
+  changeNote      String?
+  createdByUserId String
+  createdAt       DateTime @default(now())
+
+  article   CmsArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  createdBy User       @relation("CmsArticleRevisionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([articleId, revisionNumber])
+  @@index([articleId, createdAt])
+}
+
+model CmsArticleReview {
+  id              String                    @id @default(uuid())
+  articleId       String
+  revisionNumber  Int
+  decision        CmsArticleReviewDecision
+  notes           String?
+  reviewerUserId  String
+  createdAt       DateTime                  @default(now())
+
+  article  CmsArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  reviewer User       @relation("CmsArticleReviewer", fields: [reviewerUserId], references: [id], onDelete: Restrict)
+
+  @@index([articleId, revisionNumber, createdAt])
+  @@index([reviewerUserId, createdAt])
+}
+
+model CmsTaxonomy {
+  id             String           @id @default(uuid())
+  organizationId String
+  type           CmsTaxonomyType
+  name           String
+  slug           String
+  description    String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  articles     CmsArticleTaxonomy[]
+
+  @@unique([organizationId, type, slug])
+  @@index([organizationId, type, name])
+}
+
+model CmsArticleTaxonomy {
+  articleId  String
+  taxonomyId String
+  createdAt  DateTime @default(now())
+
+  article  CmsArticle  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  taxonomy CmsTaxonomy @relation(fields: [taxonomyId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, taxonomyId])
+  @@index([taxonomyId, articleId])
+}
 
 model CmsPage {
   id             String        @id @default(uuid())
