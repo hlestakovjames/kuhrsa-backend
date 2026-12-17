@@ -91,11 +91,22 @@ describe('CmsService editorial workflow', () => {
     expect(prisma.cmsPage.update).not.toHaveBeenCalled();
   });
 
+  it('prevents publication when another live page already owns the public slug', async () => {
+    prisma.cmsPage.findFirst
+      .mockResolvedValueOnce({ id: 'page-1', slug: 'about-kuhrsa', status: 'APPROVED', approvedRevisionNumber: 2 })
+      .mockResolvedValueOnce({ id: 'page-2' });
+    prisma.cmsPageRevision.aggregate.mockResolvedValue({ _max: { revisionNumber: 2 } });
+
+    await expect(service.publishPage('org-1', 'publisher-1', 'page-1'))
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.cmsPage.update).not.toHaveBeenCalled();
+  });
+
   it('publishes only the approved revision and records the publisher', async () => {
     const publishedAt = new Date();
-    prisma.cmsPage.findFirst.mockResolvedValue({
-      id: 'page-1', status: 'APPROVED', approvedRevisionNumber: 2,
-    });
+    prisma.cmsPage.findFirst
+      .mockResolvedValueOnce({ id: 'page-1', slug: 'about-kuhrsa', status: 'APPROVED', approvedRevisionNumber: 2 })
+      .mockResolvedValueOnce(null);
     prisma.cmsPageRevision.aggregate.mockResolvedValue({ _max: { revisionNumber: 2 } });
     prisma.cmsPage.update.mockResolvedValue({
       id: 'page-1', status: 'PUBLISHED', publishedRevisionNumber: 2, publishedAt,
