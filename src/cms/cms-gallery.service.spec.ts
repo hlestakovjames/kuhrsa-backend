@@ -21,10 +21,12 @@ describe('CmsGalleryService', () => {
       auditLog: { create: jest.fn().mockResolvedValue({ id: 'audit-1' }) },
     };
     prisma = {
-      cmsMediaAsset: { findMany: jest.fn().mockResolvedValue([
+      cmsMediaAsset: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([
         { id: 'media-1', fileName: 'cover.jpg', kind: 'IMAGE', publicUrl: 'https://media.example/cover.jpg', altText: 'Cover' },
         { id: 'media-2', fileName: 'clip.mp4', kind: 'VIDEO', publicUrl: 'https://media.example/clip.mp4', altText: null },
       ]) },
+      cmsGalleryCollection: { findMany: jest.fn().mockResolvedValue([{ id: 'gallery-1', publishedRevisionNumber: 1, publishedAt: new Date() }]) },
+      cmsGalleryRevision: { findFirst: jest.fn().mockResolvedValue({ title: 'Community', slug: 'community', description: 'Moments', category: 'Community', coverMediaAssetId: null, featured: true, items: [{ mediaAssetId: 'media-1', kind: 'IMAGE', publicUrl: 'https://media.example/cover.jpg', caption: null, altText: 'Cover' }] }) },
       $transaction: jest.fn(async (callback: (client: any) => Promise<unknown>) => callback(tx)),
     };
     service = new CmsGalleryService(prisma as PrismaService);
