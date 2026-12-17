@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { CmsService } from './cms.service';
 import { PrismaService } from '../prisma/prisma.service';
 
