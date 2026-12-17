@@ -8,6 +8,7 @@ import { CmsArticlesService } from './cms-articles.service';
 import { CreateCmsArticleDto } from './dto/create-cms-article.dto';
 import { UpdateCmsArticleDto } from './dto/update-cms-article.dto';
 import { CreateCmsTaxonomyDto } from './dto/create-cms-taxonomy.dto';
+import { UpdateCmsTaxonomyDto } from './dto/update-cms-taxonomy.dto';
 import { CmsArticleReviewDto } from './dto/cms-article-review.dto';
 
 @Controller('cms/articles')
@@ -23,6 +24,12 @@ export class CmsArticlesController {
 
   @Post('taxonomies') @Permissions('content.articles.manage')
   createTaxonomy(@Body() dto: CreateCmsTaxonomyDto, @Request() req: AuthenticatedRequest) { return this.articles.createTaxonomy(req.user.organizationId, dto); }
+
+  @Patch('taxonomies/:id') @Permissions('content.articles.manage')
+  updateTaxonomy(@Param('id') id: string, @Body() dto: UpdateCmsTaxonomyDto, @Request() req: AuthenticatedRequest) { return this.articles.updateTaxonomy(req.user.organizationId, id, dto); }
+
+  @Post('taxonomies/:id/delete') @Permissions('content.articles.manage')
+  deleteTaxonomy(@Param('id') id: string, @Request() req: AuthenticatedRequest) { return this.articles.deleteTaxonomy(req.user.organizationId, id); }
 
   @Get(':id') @Permissions('content.articles.view')
   get(@Param('id') id: string, @Request() req: AuthenticatedRequest) { return this.articles.get(req.user.organizationId, id); }
