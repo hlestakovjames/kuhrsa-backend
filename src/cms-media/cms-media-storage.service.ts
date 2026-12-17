@@ -191,9 +191,9 @@ export class CmsMediaStorageService {
     return Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)), total);
   }
 
-  async promoteToPublic(stagingKey: string, publicKey: string, contentType: string) {
+  async promoteToPublic(stagingKey: string, publicKey: string, contentType: string, maxBytes = MAX_MEDIA_BYTES) {
     const { stagingBucket, publicBucket, endpoint } = this.config();
-    const bytes = await this.read(stagingBucket, stagingKey);
+    const bytes = await this.read(stagingBucket, stagingKey, maxBytes);
     const response = await fetch(this.sign('PUT', publicBucket, publicKey, 300), {
       method: 'PUT',
       headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=31536000, immutable' },
