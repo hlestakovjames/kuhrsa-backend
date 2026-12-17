@@ -200,6 +200,17 @@ export class CmsService {
       if (latest._max.revisionNumber !== page.approvedRevisionNumber) {
         throw new ConflictException('The approved revision is no longer the latest revision. Submit the latest draft for review.');
       }
+      const slugConflict = await tx.cmsPage.findFirst({
+        where: {
+          organizationId,
+          publishedSlug: page.slug,
+          id: { not: pageId },
+          status: { not: CmsPageStatus.ARCHIVED },
+        },
+        select: { id: true },
+      });
+      if (slugConflict) throw new ConflictException('Another published page already uses this public slug.');
+
       const published = await tx.cmsPage.update({
         where: { id: pageId },
         data: {
