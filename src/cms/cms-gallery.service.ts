@@ -39,6 +39,7 @@ export class CmsGalleryService {
   }
 
   async create(organizationId: string, actorUserId: string, dto: CreateCmsGalleryDto) {
+    if (!dto.title?.trim()) throw new BadRequestException('Gallery title is required.');
     const slug = this.normalizeSlug(dto.slug);
     const items = this.normalizeItems(dto.items);
     const assets = await this.validateAssets(organizationId, items.map(item => item.mediaAssetId), dto.coverMediaAssetId);
@@ -92,6 +93,7 @@ export class CmsGalleryService {
     const hasChanges = dto.slug !== undefined || dto.title !== undefined || dto.description !== undefined ||
       dto.category !== undefined || dto.coverMediaAssetId !== undefined || dto.featured !== undefined || dto.items !== undefined;
     if (!hasChanges) throw new BadRequestException('At least one gallery field must be supplied.');
+    if (dto.title !== undefined && !dto.title.trim()) throw new BadRequestException('Gallery title cannot be empty.');
     const slug = dto.slug === undefined ? undefined : this.normalizeSlug(dto.slug);
     const items = dto.items === undefined ? undefined : this.normalizeItems(dto.items);
     const existing = await this.prisma.cmsGalleryCollection.findFirst({ where: { id: galleryId, organizationId } });
