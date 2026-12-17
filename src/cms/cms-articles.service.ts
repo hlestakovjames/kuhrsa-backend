@@ -118,7 +118,7 @@ export class CmsArticlesService {
   async submitForReview(organizationId: string, actorUserId: string, id: string) {
     const article = await this.prisma.cmsArticle.findFirst({ where: { id, organizationId } });
     if (!article) throw new NotFoundException('Article not found.');
-    if (![CmsArticleStatus.DRAFT, CmsArticleStatus.CHANGES_REQUESTED].includes(article.status)) throw new ConflictException('Only draft articles or articles with requested changes can be submitted.');
+    if (article.status !== CmsArticleStatus.DRAFT && article.status !== CmsArticleStatus.CHANGES_REQUESTED) throw new ConflictException('Only draft articles or articles with requested changes can be submitted.');
     const latest = await this.prisma.cmsArticleRevision.aggregate({ where: { articleId: id }, _max: { revisionNumber: true } });
     if (!latest._max.revisionNumber) throw new ConflictException('An article revision is required before review.');
     return this.prisma.cmsArticle.update({ where: { id }, data: { status: CmsArticleStatus.IN_REVIEW, approvedRevisionNumber: null, updatedByUserId: actorUserId } });
@@ -180,6 +180,7 @@ export class CmsArticlesService {
   }
 
   private async publicArticle(article: ArticleWithTaxonomies) {
+    if (!article.publishedRevisionNumber) throw new NotFoundException('Published article revision not found.');
     const revision = await this.prisma.cmsArticleRevision.findFirst({ where: { articleId: article.id, revisionNumber: article.publishedRevisionNumber } });
     if (!revision) throw new NotFoundException('Published article revision not found.');
     return {
