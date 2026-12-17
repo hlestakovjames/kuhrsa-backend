@@ -1634,6 +1634,7 @@ model CmsPage {
   status         CmsPageStatus @default(DRAFT)
   approvedRevisionNumber Int?
   publishedRevisionNumber Int?
+  publishedSlug String?
   publishedAt DateTime?
   publishedByUserId String?
   createdByUserId String
