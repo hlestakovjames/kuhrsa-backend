@@ -22,7 +22,7 @@ jobs:
   verify:
     name: Test and build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/kuhrsa_ci?schema=public
@@ -47,7 +47,12 @@ jobs:
         run: npm test -- --runInBand
 
       - name: Check self-hosted scanner syntax
-        run: node --check deployment/attachment-scanner/server.mjs
+        run: |
+          node --check deployment/attachment-scanner/server.mjs
+          sh -n deployment/attachment-scanner/start.sh
+
+      - name: Build self-contained ClamAV scanner image
+        run: docker build --tag kuhrsa-attachment-scanner:ci --file deployment/attachment-scanner/Dockerfile deployment/attachment-scanner
 
       - name: Build backend
         run: npm run build
