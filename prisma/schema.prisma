@@ -1651,6 +1651,7 @@ model CmsPage {
   previewGrants CmsPreviewGrant[]
 
   @@unique([organizationId, slug])
+  @@unique([organizationId, publishedSlug])
   @@index([organizationId, status, updatedAt])
 }
 
