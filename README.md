@@ -36,6 +36,7 @@ The inspected `src/app.module.ts` registers:
 - Notifications
 - Governance
 - Finance
+- CMS (initial website page-draft API foundation)
 
 This is a list of registered feature areas, not a claim that every related workflow is complete. Consult the [module register](https://github.com/hlestakovjames/kuhrsa-documentation/blob/main/05-module-specifications/module-register.md) and [implementation audit register](https://github.com/hlestakovjames/kuhrsa-documentation/blob/main/12-implementation-roadmap/implementation-audit-register.md) for evidence-based status, then verify against current source.
 
@@ -167,3 +168,10 @@ The additive Prisma migration is `20261206160000_add_support_cases`. It creates 
 The Feedback module provides a persisted member feedback workflow. Member requests are scoped to the authenticated linked member and organization. Administration reads and updates feedback using the existing `communication.member_communications.view` and `communication.member_communications.manage` permissions. Staff responses are saved before the central NotificationsService is invoked to notify the member; notification failure does not discard feedback or its response.
 
 The additive Prisma migration is `20261206180000_add_member_feedback`. It creates feedback category/status enums and the MemberFeedback table, linked to existing organization and member records. This source change does not apply the migration to any database.
+
+
+## CMS page-draft foundation
+
+The initial CMS increment adds organization-scoped website page drafts through the authenticated `/cms/pages` API. It reuses the existing `content.pages.view` and `content.pages.manage` permissions and records page revisions and audit events. Page sections are stored as structured JSON objects; slugs are unique within an organization. Drafts can be listed, read, created, edited and archived.
+
+Migration: `20261217170000_cms_page_foundation`. The migration is additive and is not applied to any database by this source change. This first increment does not include approval, scheduling, publication, public read endpoints, article/announcement management, media storage or frontend API integration. Do not treat the CMS as operational end to end until those later increments and acceptance checks are complete.
