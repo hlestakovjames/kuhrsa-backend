@@ -103,6 +103,16 @@ export class CmsService {
     pageId: string,
     dto: UpdateCmsPageDto,
   ) {
+    const hasContentChanges =
+      dto.slug !== undefined ||
+      dto.title !== undefined ||
+      dto.introduction !== undefined ||
+      dto.sections !== undefined ||
+      dto.seoTitle !== undefined ||
+      dto.seoDescription !== undefined;
+    if (!hasContentChanges) {
+      throw new BadRequestException('At least one page field must be supplied.');
+    }
     const sections =
       dto.sections === undefined ? undefined : this.validateSections(dto.sections);
     const slug = dto.slug === undefined ? undefined : this.normalizeSlug(dto.slug);
