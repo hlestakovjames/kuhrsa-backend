@@ -8,6 +8,7 @@ CREATE TYPE "CmsPageReviewDecision" AS ENUM ('APPROVED', 'CHANGES_REQUESTED');
 ALTER TABLE "CmsPage"
   ADD COLUMN "approvedRevisionNumber" INTEGER,
   ADD COLUMN "publishedRevisionNumber" INTEGER,
+  ADD COLUMN "publishedSlug" TEXT,
   ADD COLUMN "publishedAt" TIMESTAMP(3),
   ADD COLUMN "publishedByUserId" TEXT;
 
