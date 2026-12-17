@@ -3,11 +3,13 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { CmsController } from './cms.controller';
 import { CmsService } from './cms.service';
 import { CmsPublicController } from './cms-public.controller';
+import { CmsArticlesController, CmsArticlesPublicController } from './cms-articles.controller';
+import { CmsArticlesService } from './cms-articles.service';
 
 @Module({
   imports: [PrismaModule],
-  controllers: [CmsController, CmsPublicController],
-  providers: [CmsService],
-  exports: [CmsService],
+  controllers: [CmsController, CmsPublicController, CmsArticlesController, CmsArticlesPublicController],
+  providers: [CmsService, CmsArticlesService],
+  exports: [CmsService, CmsArticlesService],
 })
 export class CmsModule {}
