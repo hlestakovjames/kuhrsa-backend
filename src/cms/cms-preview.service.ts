@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
-import { CmsArticleStatus, CmsPageStatus, CmsPreviewContentType } from '../../generated/prisma/client';
+import { CmsArticleStatus, CmsGalleryStatus, CmsPageStatus, CmsPreviewContentType } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 const PREVIEW_TTL_MS = 30 * 60 * 1000;
@@ -31,6 +31,16 @@ export class CmsPreviewService {
       if (!article) throw new NotFoundException('Content not found.');
       revision = await this.prisma.cmsArticleRevision.findFirst({
         where: { articleId: contentId }, orderBy: { revisionNumber: 'desc' },
+        select: { id: true, revisionNumber: true },
+      });
+    } else if (contentType === CmsPreviewContentType.GALLERY) {
+      const gallery = await this.prisma.cmsGalleryCollection.findFirst({
+        where: { id: contentId, organizationId, status: { not: CmsGalleryStatus.ARCHIVED } },
+        select: { id: true },
+      });
+      if (!gallery) throw new NotFoundException('Content not found.');
+      revision = await this.prisma.cmsGalleryRevision.findFirst({
+        where: { galleryId: contentId }, orderBy: { revisionNumber: 'desc' },
         select: { id: true, revisionNumber: true },
       });
     } else {
@@ -150,6 +160,27 @@ export class CmsPreviewService {
         seoTitle: revision.seoTitle, seoDescription: revision.seoDescription,
         taxonomies: Array.isArray(revision.taxonomies) ? revision.taxonomies : [],
         taxonomySnapshotAvailable: Array.isArray(revision.taxonomies),
+      };
+    }
+
+    if (grant.contentType === CmsPreviewContentType.GALLERY) {
+      const gallery = await this.prisma.cmsGalleryCollection.findFirst({
+        where: { id: grant.contentId, organizationId: grant.organizationId, status: { not: CmsGalleryStatus.ARCHIVED } },
+        select: { id: true },
+      });
+      if (!gallery) throw new NotFoundException(unavailable);
+      const revision = await this.prisma.cmsGalleryRevision.findFirst({
+        where: { id: grant.revisionId, galleryId: grant.contentId, revisionNumber: grant.revisionNumber },
+      });
+      if (!revision) throw new NotFoundException(unavailable);
+      return {
+        contentType: grant.contentType, revisionId: revision.id, revisionNumber: revision.revisionNumber,
+        expiresAt: grant.expiresAt, preview: true,
+        content: {
+          title: revision.title, slug: revision.slug, description: revision.description,
+          category: revision.category, coverMediaAssetId: revision.coverMediaAssetId,
+          featured: revision.featured, items: revision.items,
+        },
       };
     }
 
