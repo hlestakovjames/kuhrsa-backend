@@ -15,6 +15,7 @@ import { AuthenticatedRequest } from '../auth/types/authenticated-request';
 import { CreateCmsPageDto } from './dto/create-cms-page.dto';
 import { UpdateCmsPageDto } from './dto/update-cms-page.dto';
 import { CmsService } from './cms.service';
+import { CmsPageReviewDto } from './dto/cms-page-review.dto';
 
 @Controller('cms/pages')
 @UseGuards(AuthGuard('jwt'), PermissionsGuard)
@@ -47,6 +48,30 @@ export class CmsController {
     @Request() req: AuthenticatedRequest,
   ) {
     return this.cms.updatePage(req.user.organizationId, req.user.id, id, dto);
+  }
+
+  @Post(':id/submit-review')
+  @Permissions('content.pages.manage')
+  submitForReview(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.cms.submitForReview(req.user.organizationId, req.user.id, id);
+  }
+
+  @Post(':id/preview-grants')
+  @Permissions('content.pages.view')
+  createPreviewGrant(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.cms.createPreviewGrant(req.user.organizationId, req.user.id, id);
+  }
+
+  @Post(':id/review')
+  @Permissions('content.pages.manage')
+  review(@Param('id') id: string, @Body() dto: CmsPageReviewDto, @Request() req: AuthenticatedRequest) {
+    return this.cms.reviewPage(req.user.organizationId, req.user.id, id, dto.decision, dto.notes);
+  }
+
+  @Post(':id/publish')
+  @Permissions('content.pages.manage')
+  publish(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.cms.publishPage(req.user.organizationId, req.user.id, id);
   }
 
   @Post(':id/archive')
