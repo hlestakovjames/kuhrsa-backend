@@ -73,6 +73,7 @@ export class CmsArticlesService {
   }
 
   async create(organizationId: string, actorUserId: string, dto: CreateCmsArticleDto) {
+    if (!dto.title.trim() || !dto.authorName.trim()) throw new BadRequestException('Article title and author are required.');
     const slug = this.normalizeSlug(dto.slug);
     const body = this.validateBody(dto.body);
     const taxonomyIds = [...new Set(dto.taxonomyIds ?? [])];
@@ -103,6 +104,7 @@ export class CmsArticlesService {
     if (!Object.keys(fields).length && taxonomyIds === undefined) throw new BadRequestException('Provide at least one article field to update.');
     if (taxonomyIds !== undefined) await this.assertTaxonomies(organizationId, [...new Set(taxonomyIds)]);
     const slug = fields.slug === undefined ? undefined : this.normalizeSlug(fields.slug);
+    if ((fields.title !== undefined && !fields.title.trim()) || (fields.authorName !== undefined && !fields.authorName.trim())) throw new BadRequestException('Article title and author cannot be empty.');
     const body = fields.body === undefined ? undefined : this.validateBody(fields.body);
     try {
       return await this.prisma.$transaction(async tx => {
@@ -256,7 +258,10 @@ export class CmsArticlesService {
     if (value.some(block => !block || typeof block !== 'object' || Array.isArray(block))) throw new BadRequestException('Each article content block must be an object.');
     for (const block of value as Record<string, unknown>[]) {
       if (block.mediaRef !== undefined && typeof block.mediaRef !== 'string') throw new BadRequestException('Article media references must be strings.');
-      if (block.type === 'IMAGE' && typeof block.mediaRef === 'string') this.validateImageUrl(block.mediaRef);
+      if (block.type === 'IMAGE') {
+        if (typeof block.mediaRef !== 'string' || !block.mediaRef.trim()) throw new BadRequestException('Image content blocks require a published media asset.');
+        this.validateImageUrl(block.mediaRef);
+      }
     }
     if (JSON.stringify(value).length > 1_500_000) throw new BadRequestException('Article content exceeds the 1.5 MB limit.');
     return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
