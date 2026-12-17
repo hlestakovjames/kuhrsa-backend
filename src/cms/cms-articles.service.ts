@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateCmsArticleDto } from './dto/create-cms-article.dto';
 import { UpdateCmsArticleDto } from './dto/update-cms-article.dto';
 import { CreateCmsTaxonomyDto } from './dto/create-cms-taxonomy.dto';
+import { UpdateCmsTaxonomyDto } from './dto/update-cms-taxonomy.dto';
 
 const taxonomyInclude = { taxonomies: { include: { taxonomy: true } } } as const;
 type ArticleWithTaxonomies = Prisma.CmsArticleGetPayload<{ include: typeof taxonomyInclude }>;
@@ -44,6 +45,31 @@ export class CmsArticlesService {
     } catch (error) {
       this.rethrowUnique(error, 'A taxonomy item with this name or slug already exists.');
     }
+  }
+
+  async updateTaxonomy(organizationId: string, id: string, dto: UpdateCmsTaxonomyDto) {
+    if (!dto.name && !dto.slug && dto.description === undefined) throw new BadRequestException('Provide at least one taxonomy field to update.');
+    const current = await this.prisma.cmsTaxonomy.findFirst({ where: { id, organizationId } });
+    if (!current) throw new NotFoundException('Taxonomy item not found.');
+    try {
+      return await this.prisma.cmsTaxonomy.update({
+        where: { id },
+        data: {
+          ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+          ...(dto.slug !== undefined ? { slug: dto.slug } : {}),
+          ...(dto.description !== undefined ? { description: dto.description.trim() || null } : {}),
+        },
+      });
+    } catch (error) { this.rethrowUnique(error, 'A taxonomy item with this slug already exists.'); }
+  }
+
+  async deleteTaxonomy(organizationId: string, id: string) {
+    const current = await this.prisma.cmsTaxonomy.findFirst({ where: { id, organizationId } });
+    if (!current) throw new NotFoundException('Taxonomy item not found.');
+    const usage = await this.prisma.cmsArticleTaxonomy.count({ where: { taxonomyId: id } });
+    if (usage > 0) throw new ConflictException('This taxonomy item is assigned to articles. Remove those assignments before deleting it.');
+    await this.prisma.cmsTaxonomy.delete({ where: { id } });
+    return { id, deleted: true };
   }
 
   async create(organizationId: string, actorUserId: string, dto: CreateCmsArticleDto) {
