@@ -3,7 +3,7 @@ import { CmsMediaStatus } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 type Usage = {
-  contentType: 'PAGE' | 'ARTICLE' | 'GALLERY';
+  contentType: 'PAGE' | 'ARTICLE' | 'GALLERY' | 'BANNER';
   contentId: string;
   title: string;
   slug: string;
@@ -38,7 +38,7 @@ export class CmsMediaGovernanceService {
     if (!asset) throw new NotFoundException('CMS media asset not found.');
     if (!asset.publicUrl) return { mediaId, usageCount: 0, usages: [] as Usage[] };
 
-    const [pages, pageRevisions, articles, articleRevisions, galleries, galleryRevisions] = await Promise.all([
+    const [pages, pageRevisions, articles, articleRevisions, galleries, galleryRevisions, banners, bannerRevisions] = await Promise.all([
       this.prisma.cmsPage.findMany({
         where: { organizationId, status: { not: 'ARCHIVED' } },
         select: { id: true, title: true, slug: true, status: true, publishedRevisionNumber: true, heroImageUrl: true, sections: true },
@@ -66,6 +66,15 @@ export class CmsMediaGovernanceService {
         where: { gallery: { organizationId } },
         select: { id: true, galleryId: true, revisionNumber: true, title: true, slug: true, coverMediaAssetId: true, items: true,
           gallery: { select: { status: true, publishedRevisionNumber: true } } },
+      }),
+      this.prisma.cmsBanner.findMany({
+        where: { organizationId, status: { not: 'ARCHIVED' }, mediaAssetId: mediaId },
+        select: { id: true, title: true, placement: true, status: true, publishedRevisionNumber: true },
+      }),
+      this.prisma.cmsBannerRevision.findMany({
+        where: { banner: { organizationId } },
+        select: { id: true, bannerId: true, revisionNumber: true, snapshot: true,
+          banner: { select: { status: true, publishedRevisionNumber: true } } },
       }),
     ]);
 
@@ -106,6 +115,18 @@ export class CmsMediaGovernanceService {
       if (revision.coverMediaAssetId === mediaId || containsId(revision.items, mediaId)) {
         const published = revision.gallery.status === 'PUBLISHED' && revision.gallery.publishedRevisionNumber === revision.revisionNumber;
         usages.push({ contentType: 'GALLERY', contentId: revision.galleryId, title: revision.title, slug: revision.slug,
+          revisionNumber: revision.revisionNumber, location: published ? 'PUBLISHED_REVISION' : 'HISTORICAL_REVISION',
+          blocksArchive: published });
+      }
+    }
+    for (const banner of banners) {
+      usages.push({ contentType: 'BANNER', contentId: banner.id, title: banner.title, slug: banner.id,
+        revisionNumber: null, location: 'CURRENT', blocksArchive: true });
+    }
+    for (const revision of bannerRevisions) {
+      if (containsId(revision.snapshot, mediaId)) {
+        const published = revision.banner.status !== 'ARCHIVED' && revision.banner.publishedRevisionNumber === revision.revisionNumber;
+        usages.push({ contentType: 'BANNER', contentId: revision.bannerId, title: 'Banner', slug: revision.bannerId,
           revisionNumber: revision.revisionNumber, location: published ? 'PUBLISHED_REVISION' : 'HISTORICAL_REVISION',
           blocksArchive: published });
       }

@@ -13,6 +13,8 @@ describe('CmsPreviewService', () => {
       cmsPageRevision: { findFirst: jest.fn().mockResolvedValue({ id: 'page-rev-2', revisionNumber: 2 }) },
       cmsArticle: { findFirst: jest.fn().mockResolvedValue({ id: 'article-1' }) },
       cmsGalleryCollection: { findFirst: jest.fn().mockResolvedValue({ id: 'gallery-1' }) },
+      cmsBanner: { findFirst: jest.fn().mockResolvedValue({ id: 'banner-1' }) },
+      cmsBannerRevision: { findFirst: jest.fn().mockResolvedValue({ id: 'banner-rev-1', revisionNumber: 1, snapshot: { title: 'KUHRSA', eyebrow: 'Welcome', message: 'Join the community', mediaAssetId: 'media-1', mediaUrl: 'https://media.example/banner.jpg', mediaAlt: 'Students', placement: 'HOMEPAGE_HERO', ctaLabel: 'Register', ctaUrl: '/register' } }) },
       cmsMediaAsset: { findFirst: jest.fn().mockResolvedValue({ publicUrl: 'https://media.example/cover.jpg', altText: 'Gallery cover' }) },
       cmsGalleryRevision: { findFirst: jest.fn().mockResolvedValue({ id: 'gallery-rev-1', revisionNumber: 1, title: 'Community gallery', slug: 'community', description: 'Moments', category: 'Community', coverMediaAssetId: 'media-1', featured: true, items: [{ publicUrl: 'https://media.example/1.jpg' }] }) },
       cmsArticleRevision: {
@@ -106,6 +108,31 @@ describe('CmsPreviewService', () => {
     expect(result).toMatchObject({
       contentType: CmsPreviewContentType.GALLERY,
       content: { title: 'Community gallery', coverImageUrl: 'https://media.example/cover.jpg', items: [{ publicUrl: 'https://media.example/1.jpg' }] },
+    });
+  });
+
+
+  it('creates a private grant bound to the latest banner revision', async () => {
+    const result = await service.createGrant('org-1', 'user-1', CmsPreviewContentType.BANNER, 'banner-1');
+    expect(result.contentType).toBe(CmsPreviewContentType.BANNER);
+    expect(result.revisionId).toBe('banner-rev-1');
+    expect(prisma.cmsUniversalPreviewGrant.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ contentType: CmsPreviewContentType.BANNER, revisionNumber: 1 }),
+    }));
+  });
+
+  it('resolves the exact banner revision for private preview', async () => {
+    prisma.cmsUniversalPreviewGrant.findFirst.mockResolvedValue({
+      contentType: CmsPreviewContentType.BANNER, contentId: 'banner-1', organizationId: 'org-1',
+      revisionId: 'banner-rev-1', revisionNumber: 1, expiresAt: new Date(Date.now() + 60_000),
+    });
+    const result = await service.getPreviewByToken('b'.repeat(43));
+    expect(prisma.cmsBannerRevision.findFirst).toHaveBeenCalledWith({
+      where: { id: 'banner-rev-1', bannerId: 'banner-1', revisionNumber: 1 },
+    });
+    expect(result).toMatchObject({
+      contentType: CmsPreviewContentType.BANNER,
+      content: { title: 'KUHRSA', mediaUrl: 'https://media.example/banner.jpg', ctaUrl: '/register' },
     });
   });
 
