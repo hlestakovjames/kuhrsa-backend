@@ -21,6 +21,11 @@ enum CmsPageReviewDecision {
   CHANGES_REQUESTED
 }
 
+enum CmsPreviewContentType {
+  PAGE
+  ARTICLE
+}
+
 enum CmsArticleStatus {
   DRAFT
   IN_REVIEW
@@ -414,6 +419,7 @@ model Organization {
   communicationCampaigns CommunicationCampaign[]
   cmsPages CmsPage[]
   cmsArticles CmsArticle[]
+  cmsUniversalPreviewGrants CmsUniversalPreviewGrant[]
   cmsTaxonomies CmsTaxonomy[]
   cmsMediaAssets CmsMediaAsset[]
   platformFileAssets PlatformFileAsset[]
@@ -462,6 +468,7 @@ model User {
   createdCmsPageRevisions CmsPageRevision[] @relation("CmsPageRevisionCreator")
   reviewedCmsPages CmsPageReview[] @relation("CmsPageReviewer")
   createdCmsPreviewGrants CmsPreviewGrant[] @relation("CmsPreviewGrantCreator")
+  createdCmsUniversalPreviewGrants CmsUniversalPreviewGrant[] @relation("CmsUniversalPreviewGrantCreator")
   publishedCmsPages CmsPage[] @relation("CmsPagePublisher")
   uploadedCmsMediaAssets CmsMediaAsset[] @relation("CmsMediaUploader")
   uploadedPlatformFileAssets PlatformFileAsset[] @relation("PlatformFileUploader")
@@ -1865,6 +1872,26 @@ model CmsPageReview {
 
   @@index([pageId, revisionNumber, createdAt])
   @@index([reviewerUserId, createdAt])
+}
+
+model CmsUniversalPreviewGrant {
+  id              String               @id @default(uuid())
+  organizationId  String
+  contentType     CmsPreviewContentType
+  contentId       String
+  revisionId      String
+  revisionNumber  Int
+  tokenHash       String               @unique
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  createdByUserId String
+  createdAt       DateTime             @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User         @relation("CmsUniversalPreviewGrantCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, contentType, contentId, revisionId])
+  @@index([expiresAt, revokedAt])
 }
 
 model CmsPreviewGrant {

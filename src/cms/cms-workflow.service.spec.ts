@@ -12,6 +12,7 @@ describe('CmsService editorial workflow', () => {
       cmsPage: { findFirst: jest.fn(), update: jest.fn() },
       cmsPageRevision: { aggregate: jest.fn(), findFirst: jest.fn() },
       cmsPreviewGrant: { findFirst: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      cmsUniversalPreviewGrant: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       cmsPageReview: { create: jest.fn() },
       auditLog: { create: jest.fn() },
       $transaction: jest.fn(async (callback) => callback(prisma)),

@@ -10,11 +10,13 @@ import { UpdateCmsArticleDto } from './dto/update-cms-article.dto';
 import { CreateCmsTaxonomyDto } from './dto/create-cms-taxonomy.dto';
 import { UpdateCmsTaxonomyDto } from './dto/update-cms-taxonomy.dto';
 import { CmsArticleReviewDto } from './dto/cms-article-review.dto';
+import { CmsPreviewService } from './cms-preview.service';
+import { CmsPreviewContentType } from '../../generated/prisma/client';
 
 @Controller('cms/articles')
 @UseGuards(AuthGuard('jwt'), PermissionsGuard)
 export class CmsArticlesController {
-  constructor(private readonly articles: CmsArticlesService) {}
+  constructor(private readonly articles: CmsArticlesService, private readonly previews: CmsPreviewService) {}
 
   @Get() @Permissions('content.articles.view')
   list(@Request() req: AuthenticatedRequest) { return this.articles.list(req.user.organizationId); }
@@ -39,6 +41,11 @@ export class CmsArticlesController {
 
   @Patch(':id') @Permissions('content.articles.manage')
   update(@Param('id') id: string, @Body() dto: UpdateCmsArticleDto, @Request() req: AuthenticatedRequest) { return this.articles.update(req.user.organizationId, req.user.id, id, dto); }
+
+  @Post(':id/preview-grants') @Permissions('content.articles.view')
+  createPreviewGrant(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.previews.createGrant(req.user.organizationId, req.user.id, CmsPreviewContentType.ARTICLE, id);
+  }
 
   @Post(':id/submit-review') @Permissions('content.articles.manage')
   submit(@Param('id') id: string, @Request() req: AuthenticatedRequest) { return this.articles.submitForReview(req.user.organizationId, req.user.id, id); }

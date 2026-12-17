@@ -117,6 +117,7 @@ export class CmsService {
           },
         });
         await tx.cmsPreviewGrant.updateMany({ where: { pageId, revokedAt: null }, data: { revokedAt: new Date() } });
+        await tx.cmsUniversalPreviewGrant.updateMany({ where: { organizationId, contentType: 'PAGE', contentId: pageId, revokedAt: null }, data: { revokedAt: new Date() } });
         await tx.auditLog.create({
           data: {
             organizationId, actorUserId, action: 'UPDATE', entityType: 'CmsPage', entityId: pageId,
@@ -141,6 +142,7 @@ export class CmsService {
         where: { id: pageId }, data: { status: CmsPageStatus.IN_REVIEW, approvedRevisionNumber: null, updatedByUserId: actorUserId },
       });
       await tx.cmsPreviewGrant.updateMany({ where: { pageId, revokedAt: null }, data: { revokedAt: new Date() } });
+        await tx.cmsUniversalPreviewGrant.updateMany({ where: { organizationId, contentType: 'PAGE', contentId: pageId, revokedAt: null }, data: { revokedAt: new Date() } });
       await tx.auditLog.create({
         data: { organizationId, actorUserId, action: 'OTHER', entityType: 'CmsPage', entityId: pageId,
           newValue: { status: updated.status, revisionNumber: latest._max.revisionNumber } },
@@ -188,6 +190,7 @@ export class CmsService {
           updatedByUserId: reviewerUserId,
         },
       });
+      await tx.cmsUniversalPreviewGrant.updateMany({ where: { organizationId, contentType: 'PAGE', contentId: pageId, revokedAt: null }, data: { revokedAt: new Date() } });
       await tx.auditLog.create({
         data: { organizationId, actorUserId: reviewerUserId, action: decision === CmsPageReviewDecision.APPROVED ? 'APPROVE' : 'REJECT',
           entityType: 'CmsPage', entityId: pageId, newValue: { status, revisionNumber, notes: notes?.trim() || null } },
@@ -230,6 +233,7 @@ export class CmsService {
         },
       });
       await tx.cmsPreviewGrant.updateMany({ where: { pageId, revokedAt: null }, data: { revokedAt: new Date() } });
+        await tx.cmsUniversalPreviewGrant.updateMany({ where: { organizationId, contentType: 'PAGE', contentId: pageId, revokedAt: null }, data: { revokedAt: new Date() } });
       await tx.auditLog.create({
         data: { organizationId, actorUserId: publisherUserId, action: 'OTHER', entityType: 'CmsPage', entityId: pageId,
           newValue: { status: published.status, revisionNumber: published.publishedRevisionNumber, publishedAt: published.publishedAt } },
@@ -283,6 +287,7 @@ export class CmsService {
         where: { id: pageId }, data: { status: CmsPageStatus.ARCHIVED, updatedByUserId: actorUserId },
       });
       await tx.cmsPreviewGrant.updateMany({ where: { pageId, revokedAt: null }, data: { revokedAt: new Date() } });
+        await tx.cmsUniversalPreviewGrant.updateMany({ where: { organizationId, contentType: 'PAGE', contentId: pageId, revokedAt: null }, data: { revokedAt: new Date() } });
       await tx.auditLog.create({
         data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'CmsPage', entityId: pageId,
           oldValue: { status: existing.status }, newValue: { status: updated.status } },

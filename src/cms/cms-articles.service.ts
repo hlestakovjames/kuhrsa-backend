@@ -137,6 +137,7 @@ export class CmsArticlesService {
         }
         const latest = await tx.cmsArticleRevision.aggregate({ where: { articleId: id }, _max: { revisionNumber: true } });
         await tx.cmsArticleRevision.create({ data: this.revisionData(updated, actorUserId, (latest._max.revisionNumber ?? 0) + 1, changeNote) });
+        await tx.cmsUniversalPreviewGrant.updateMany({ where: { organizationId, contentType: 'ARTICLE', contentId: id, revokedAt: null }, data: { revokedAt: new Date() } });
         await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'CmsArticle', entityId: id, oldValue: { status: current.status, slug: current.slug }, newValue: { status: updated.status, slug: updated.slug } } });
         return tx.cmsArticle.findUnique({ where: { id }, include: taxonomyInclude });
       });
@@ -151,6 +152,7 @@ export class CmsArticlesService {
     if (!latest._max.revisionNumber) throw new ConflictException('An article revision is required before review.');
     return this.prisma.$transaction(async tx => {
       const updated = await tx.cmsArticle.update({ where: { id }, data: { status: CmsArticleStatus.IN_REVIEW, approvedRevisionNumber: null, updatedByUserId: actorUserId } });
+      await tx.cmsUniversalPreviewGrant.updateMany({ where: { organizationId, contentType: 'ARTICLE', contentId: id, revokedAt: null }, data: { revokedAt: new Date() } });
       await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'OTHER', entityType: 'CmsArticle', entityId: id, newValue: { status: updated.status } } });
       return updated;
     });
@@ -167,6 +169,7 @@ export class CmsArticlesService {
       const review = await tx.cmsArticleReview.create({ data: { articleId: id, revisionNumber, decision, notes: notes?.trim() || null, reviewerUserId } });
       const status = decision === CmsArticleReviewDecision.APPROVED ? CmsArticleStatus.APPROVED : CmsArticleStatus.CHANGES_REQUESTED;
       const updated = await tx.cmsArticle.update({ where: { id }, data: { status, approvedRevisionNumber: decision === CmsArticleReviewDecision.APPROVED ? revisionNumber : null, updatedByUserId: reviewerUserId } });
+      await tx.cmsUniversalPreviewGrant.updateMany({ where: { organizationId, contentType: 'ARTICLE', contentId: id, revokedAt: null }, data: { revokedAt: new Date() } });
       await tx.auditLog.create({ data: { organizationId, actorUserId: reviewerUserId, action: decision === CmsArticleReviewDecision.APPROVED ? 'APPROVE' : 'REJECT', entityType: 'CmsArticle', entityId: id, newValue: { status, revisionNumber, notes: notes?.trim() || null } } });
       return { article: updated, review };
     });
@@ -180,6 +183,7 @@ export class CmsArticlesService {
       const latest = await tx.cmsArticleRevision.aggregate({ where: { articleId: id }, _max: { revisionNumber: true } });
       if (latest._max.revisionNumber !== article.approvedRevisionNumber) throw new ConflictException('The approved revision is no longer the latest revision.');
       const published = await tx.cmsArticle.update({ where: { id }, data: { status: CmsArticleStatus.PUBLISHED, publishedRevisionNumber: article.approvedRevisionNumber, publishedSlug: article.slug, publishedAt: new Date(), publishedByUserId: publisherUserId, updatedByUserId: publisherUserId } });
+      await tx.cmsUniversalPreviewGrant.updateMany({ where: { organizationId, contentType: 'ARTICLE', contentId: id, revokedAt: null }, data: { revokedAt: new Date() } });
       await tx.auditLog.create({ data: { organizationId, actorUserId: publisherUserId, action: 'OTHER', entityType: 'CmsArticle', entityId: id, newValue: { status: published.status, revisionNumber: published.publishedRevisionNumber, publishedAt: published.publishedAt } } });
       return published;
     });
@@ -191,6 +195,7 @@ export class CmsArticlesService {
       if (!article) throw new NotFoundException('Article not found.');
       if (article.status === CmsArticleStatus.ARCHIVED) return article;
       const updated = await tx.cmsArticle.update({ where: { id }, data: { status: CmsArticleStatus.ARCHIVED, updatedByUserId: actorUserId } });
+      await tx.cmsUniversalPreviewGrant.updateMany({ where: { organizationId, contentType: 'ARTICLE', contentId: id, revokedAt: null }, data: { revokedAt: new Date() } });
       await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'CmsArticle', entityId: id, oldValue: { status: article.status }, newValue: { status: updated.status } } });
       return updated;
     });
