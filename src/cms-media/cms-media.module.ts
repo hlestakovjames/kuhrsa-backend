@@ -8,6 +8,6 @@ import { CmsMediaStorageService } from './cms-media-storage.service';
   imports: [PrismaModule],
   controllers: [CmsMediaController],
   providers: [CmsMediaService, CmsMediaStorageService],
-  exports: [CmsMediaService],
+  exports: [CmsMediaService, CmsMediaStorageService],
 })
 export class CmsMediaModule {}

@@ -29,6 +29,18 @@ enum CmsMediaStatus {
   REJECTED
 }
 
+enum PlatformFileStatus {
+  PENDING_UPLOAD
+  READY
+  ARCHIVED
+  REJECTED
+}
+
+enum PlatformFileAccess {
+  ORGANIZATION
+  RESTRICTED
+}
+
 enum UserStatus {
   ACTIVE
   INACTIVE
@@ -380,6 +392,7 @@ model Organization {
   communicationCampaigns CommunicationCampaign[]
   cmsPages CmsPage[]
   cmsMediaAssets CmsMediaAsset[]
+  platformFileAssets PlatformFileAsset[]
 
   @@index([name])
   voterRollSnapshots VoterRollSnapshot[]
@@ -422,6 +435,7 @@ model User {
   createdCmsPreviewGrants CmsPreviewGrant[] @relation("CmsPreviewGrantCreator")
   publishedCmsPages CmsPage[] @relation("CmsPagePublisher")
   uploadedCmsMediaAssets CmsMediaAsset[] @relation("CmsMediaUploader")
+  uploadedPlatformFileAssets PlatformFileAsset[] @relation("PlatformFileUploader")
   reviewedCommunicationCampaigns CommunicationCampaign[] @relation("CommunicationCampaignReviewer")
 
   @@index([organizationId])
@@ -1724,6 +1738,33 @@ model CmsPreviewGrant {
   @@index([expiresAt, revokedAt])
 }
 
+
+
+
+model PlatformFileAsset {
+  id               String             @id @default(uuid())
+  organizationId   String
+  uploadedByUserId String
+  fileName         String
+  contentType      String
+  sizeBytes        Int
+  checksumSha256   String?
+  objectKey        String             @unique
+  access           PlatformFileAccess @default(RESTRICTED)
+  purpose          String?
+  status           PlatformFileStatus @default(PENDING_UPLOAD)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  verifiedAt       DateTime?
+  archivedAt       DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedBy   User         @relation("PlatformFileUploader", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, access, createdAt])
+  @@index([uploadedByUserId, createdAt])
+}
 
 model CmsMediaAsset {
   id               String         @id @default(uuid())

@@ -5,7 +5,7 @@ const MAX_MEDIA_BYTES = 12 * 1024 * 1024;
 
 @Injectable()
 export class CmsMediaStorageService {
-  private corsConfigured = false;
+  private readonly corsConfigured = new Set<string>();
   private config() {
     const endpointValue = process.env.AWS_ENDPOINT_URL_S3?.trim();
     const accessKey = process.env.AWS_ACCESS_KEY_ID?.trim();
@@ -106,13 +106,24 @@ export class CmsMediaStorageService {
   }
 
   async ensureStagingCors() {
-    if (this.corsConfigured) return;
-    const bucket = this.config().stagingBucket;
+    return this.ensureBucketCors(this.config().stagingBucket);
+  }
+
+  async ensurePrivateFilesCors() {
+    return this.ensureBucketCors(this.privateFilesBucket());
+  }
+
+  private privateFilesBucket() {
+    return process.env.NEON_PRIVATE_FILES_BUCKET?.trim() || 'kuhrsa-attachments';
+  }
+
+  private async ensureBucketCors(bucket: string) {
+    if (this.corsConfigured.has(bucket)) return;
     const current = await fetch(this.signBucketCors('GET', bucket), { method: 'GET' });
     if (current.ok) {
       const xml = await current.text();
       if (xml.includes('https://portal.kuhrsa.nexushubgroup.co.ke') && xml.includes('<AllowedMethod>PUT</AllowedMethod>')) {
-        this.corsConfigured = true;
+        this.corsConfigured.add(bucket);
         return;
       }
     } else if (current.status !== 404) {
@@ -139,7 +150,7 @@ export class CmsMediaStorageService {
     if (!response.ok) {
       throw new ServiceUnavailableException('Could not configure browser uploads for the KUHRSA private media bucket.');
     }
-    this.corsConfigured = true;
+    this.corsConfigured.add(bucket);
   }
 
   uploadUrl(bucket: string, key: string) { return this.sign('PUT', bucket, key, 300); }
@@ -154,11 +165,11 @@ export class CmsMediaStorageService {
     }
   }
 
-  async read(bucket: string, key: string): Promise<Buffer> {
+  async read(bucket: string, key: string, maxBytes = MAX_MEDIA_BYTES): Promise<Buffer> {
     const response = await fetch(this.sign('GET', bucket, key, 60));
     if (!response.ok || !response.body) throw new Error('Image could not be read from Neon Object Storage.');
     const declaredLength = Number(response.headers.get('content-length'));
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_MEDIA_BYTES) {
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
       await response.body.cancel();
       throw new Error('Image exceeds the CMS media size limit.');
     }
@@ -170,7 +181,7 @@ export class CmsMediaStorageService {
         const result = await reader.read();
         if (result.done) break;
         total += result.value.byteLength;
-        if (total > MAX_MEDIA_BYTES) {
+        if (total > maxBytes) {
           await reader.cancel();
           throw new Error('Image exceeds the CMS media size limit.');
         }
@@ -198,5 +209,6 @@ export class CmsMediaStorageService {
   }
 
   stagingBucket() { return this.config().stagingBucket; }
+  privateFilesBucketName() { return this.privateFilesBucket(); }
   publicBucket() { return this.config().publicBucket; }
 }

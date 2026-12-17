@@ -27,6 +27,7 @@ import { CommunicationCampaignsModule } from './communication-campaigns/communic
 import { ElectionVoterRollModule } from './elections/voters/election-voter-roll.module';
 import { CmsModule } from './cms/cms.module';
 import { CmsMediaModule } from './cms-media/cms-media.module';
+import { PlatformFilesModule } from './platform-files/platform-files.module';
 
 @Module({
   imports: [
@@ -62,6 +63,7 @@ import { CmsMediaModule } from './cms-media/cms-media.module';
     ElectionVoterRollModule,
     CmsModule,
     CmsMediaModule,
+    PlatformFilesModule,
   ],
 
   providers: [
