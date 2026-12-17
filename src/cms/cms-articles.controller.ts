@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseEnumPipe, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseEnumPipe, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { CmsTaxonomyType } from '../../generated/prisma/client';
 import { Permissions } from '../auth/decorators/permissions/permissions.decorator';
@@ -47,6 +47,8 @@ export class CmsArticlesController {
 }
 
 @Controller('cms/public/articles')
+@Header('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=30')
+@Header('X-Robots-Tag', 'index, follow')
 export class CmsArticlesPublicController {
   constructor(private readonly articles: CmsArticlesService) {}
 
