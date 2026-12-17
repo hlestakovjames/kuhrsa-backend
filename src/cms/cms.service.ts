@@ -69,7 +69,7 @@ export class CmsService {
             title: page.title,
             slug: page.slug,
             introduction: page.introduction,
-            sections: page.sections,
+            sections: this.toInputJson(page.sections),
             seoTitle: page.seoTitle,
             seoDescription: page.seoDescription,
             createdByUserId: actorUserId,
@@ -156,7 +156,7 @@ export class CmsService {
             title: updated.title,
             slug: updated.slug,
             introduction: updated.introduction,
-            sections: updated.sections,
+            sections: this.toInputJson(updated.sections),
             seoTitle: updated.seoTitle,
             seoDescription: updated.seoDescription,
             createdByUserId: actorUserId,
@@ -236,6 +236,10 @@ export class CmsService {
       throw new BadRequestException('Page section content exceeds the 1 MB limit.');
     }
     return JSON.parse(serialized) as Prisma.InputJsonValue;
+  }
+
+  private toInputJson(value: Prisma.JsonValue): Prisma.InputJsonValue {
+    return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
   }
 
   private rethrowUniqueConflict(error: unknown): never {
