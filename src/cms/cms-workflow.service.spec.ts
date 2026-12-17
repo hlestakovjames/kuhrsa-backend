@@ -118,6 +118,7 @@ describe('CmsService editorial workflow', () => {
       data: expect.objectContaining({
         status: 'PUBLISHED',
         publishedRevisionNumber: 2,
+        publishedSlug: 'about-kuhrsa',
         publishedByUserId: 'publisher-1',
       }),
     }));
