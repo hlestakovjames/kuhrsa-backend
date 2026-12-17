@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, ParseEnumPipe, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { CmsArticleReviewDecision, CmsTaxonomyType } from '../../generated/prisma/client';
+import { CmsTaxonomyType } from '../../generated/prisma/client';
 import { Permissions } from '../auth/decorators/permissions/permissions.decorator';
 import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
 import { AuthenticatedRequest } from '../auth/types/authenticated-request';
