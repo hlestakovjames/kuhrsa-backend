@@ -16,6 +16,11 @@ export type CreateCmsMediaDto = {
   altText?: string;
   caption?: string;
   credit?: string;
+  rightsHolder?: string;
+  license?: string;
+  sourceUrl?: string;
+  usageRestrictions?: string;
+  rightsExpiresAt?: string;
   width?: number;
   height?: number;
   durationSeconds?: number;
@@ -26,6 +31,11 @@ export type UpdateCmsMediaDto = {
   altText?: string | null;
   caption?: string | null;
   credit?: string | null;
+  rightsHolder?: string | null;
+  license?: string | null;
+  sourceUrl?: string | null;
+  usageRestrictions?: string | null;
+  rightsExpiresAt?: string | null;
   tags?: string[];
 };
 
@@ -97,7 +107,7 @@ export class CmsMediaService {
         where, orderBy, skip: (page - 1) * pageSize, take: pageSize,
         select: {
           id: true, fileName: true, contentType: true, kind: true, sizeBytes: true,
-          altText: true, caption: true, credit: true, width: true, height: true,
+          altText: true, caption: true, credit: true, rightsHolder: true, license: true, sourceUrl: true, usageRestrictions: true, rightsExpiresAt: true, width: true, height: true,
           durationSeconds: true, tags: true, status: true, publicUrl: true,
           createdAt: true, updatedAt: true, publishedAt: true,
         },
@@ -137,7 +147,11 @@ export class CmsMediaService {
         id, organizationId, uploadedByUserId: userId, fileName: dto.fileName.trim(),
         contentType, kind, sizeBytes: dto.sizeBytes, stagingObjectKey,
         altText: dto.altText?.trim() || null, caption: dto.caption?.trim() || null,
-        credit: dto.credit?.trim() || null, width: dto.width ?? null, height: dto.height ?? null,
+        credit: dto.credit?.trim() || null, rightsHolder: dto.rightsHolder?.trim() || null,
+        license: dto.license?.trim() || null, sourceUrl: dto.sourceUrl?.trim() || null,
+        usageRestrictions: dto.usageRestrictions?.trim() || null,
+        rightsExpiresAt: dto.rightsExpiresAt ? new Date(dto.rightsExpiresAt) : null,
+        width: dto.width ?? null, height: dto.height ?? null,
         durationSeconds: dto.durationSeconds ?? null, tags: tags ?? [],
         status: CmsMediaStatus.PENDING_UPLOAD,
       },
@@ -165,7 +179,7 @@ export class CmsMediaService {
         data: { status: CmsMediaStatus.DRAFT, checksumSha256: createHash('sha256').update(bytes).digest('hex'), verifiedAt: new Date() },
         select: {
           id: true, fileName: true, contentType: true, kind: true, sizeBytes: true,
-          altText: true, caption: true, credit: true, width: true, height: true,
+          altText: true, caption: true, credit: true, rightsHolder: true, license: true, sourceUrl: true, usageRestrictions: true, rightsExpiresAt: true, width: true, height: true,
           durationSeconds: true, tags: true, status: true,
         },
       });
@@ -184,8 +198,14 @@ export class CmsMediaService {
       ...(dto.altText !== undefined ? { altText: dto.altText?.trim() || null } : {}),
       ...(dto.caption !== undefined ? { caption: dto.caption?.trim() || null } : {}),
       ...(dto.credit !== undefined ? { credit: dto.credit?.trim() || null } : {}),
+      ...(dto.rightsHolder !== undefined ? { rightsHolder: dto.rightsHolder?.trim() || null } : {}),
+      ...(dto.license !== undefined ? { license: dto.license?.trim() || null } : {}),
+      ...(dto.sourceUrl !== undefined ? { sourceUrl: dto.sourceUrl?.trim() || null } : {}),
+      ...(dto.usageRestrictions !== undefined ? { usageRestrictions: dto.usageRestrictions?.trim() || null } : {}),
+      ...(dto.rightsExpiresAt !== undefined ? { rightsExpiresAt: dto.rightsExpiresAt ? new Date(dto.rightsExpiresAt) : null } : {}),
       ...(tags !== undefined ? { tags } : {}),
     };
+    if (dto.rightsExpiresAt && Number.isNaN(new Date(dto.rightsExpiresAt).getTime())) throw new BadRequestException('Rights expiry must be a valid date.');
     if (Object.keys(data).length === 0) throw new BadRequestException('At least one media field must be supplied.');
     return this.prisma.cmsMediaAsset.update({
       where: { id }, data,

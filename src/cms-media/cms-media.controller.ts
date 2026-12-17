@@ -4,16 +4,23 @@ import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
 import { Permissions } from '../auth/decorators/permissions/permissions.decorator';
 import { AuthenticatedRequest } from '../auth/types/authenticated-request';
 import { CmsMediaService, CreateCmsMediaDto, ListCmsMediaQuery, UpdateCmsMediaDto } from './cms-media.service';
+import { CmsMediaGovernanceService } from './cms-media-governance.service';
 
 @Controller('cms/media')
 @UseGuards(AuthGuard('jwt'), PermissionsGuard)
 export class CmsMediaController {
-  constructor(private readonly media: CmsMediaService) {}
+  constructor(private readonly media: CmsMediaService, private readonly governance: CmsMediaGovernanceService) {}
 
   @Get()
   @Permissions('content.media.view')
   list(@Request() req: AuthenticatedRequest, @Query() query: ListCmsMediaQuery) {
     return this.media.list(req.user.organizationId, query);
+  }
+
+  @Get(':id/usage')
+  @Permissions('content.media.view')
+  usage(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.governance.getUsage(req.user.organizationId, id);
   }
 
   @Post('upload-intent')
@@ -42,7 +49,8 @@ export class CmsMediaController {
 
   @Delete(':id')
   @Permissions('content.media.manage')
-  archive(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+  async archive(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    await this.governance.assertCanArchive(req.user.organizationId, id);
     return this.media.archive(req.user.organizationId, req.user.id, id);
   }
 }
