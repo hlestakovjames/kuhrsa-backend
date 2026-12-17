@@ -15,6 +15,8 @@ describe('CmsMediaGovernanceService', () => {
       cmsArticleRevision: { findMany: jest.fn().mockResolvedValue([]) },
       cmsGalleryCollection: { findMany: jest.fn().mockResolvedValue([]) },
       cmsGalleryRevision: { findMany: jest.fn().mockResolvedValue([]) },
+      cmsBanner: { findMany: jest.fn().mockResolvedValue([]) },
+      cmsBannerRevision: { findMany: jest.fn().mockResolvedValue([]) },
     };
     service = new CmsMediaGovernanceService(prisma as PrismaService);
   });
@@ -67,4 +69,19 @@ describe('CmsMediaGovernanceService', () => {
     prisma.cmsMediaAsset.findFirst.mockResolvedValue(null);
     await expect(service.getUsage('other-org', 'media-1')).rejects.toMatchObject({ status: 404 });
   });
+
+  it('blocks archiving when a published banner revision references the asset', async () => {
+    prisma.cmsBannerRevision.findMany.mockResolvedValue([{
+      bannerId: 'banner-1', revisionNumber: 2,
+      snapshot: { mediaAssetId: 'media-1', mediaUrl: 'https://media.example/photo.jpg' },
+      banner: { status: 'PUBLISHED', publishedRevisionNumber: 2 },
+    }]);
+    const result = await service.getUsage('org-1', 'media-1');
+    expect(result.usages).toContainEqual(expect.objectContaining({
+      contentType: 'BANNER', contentId: 'banner-1', revisionNumber: 2,
+      location: 'PUBLISHED_REVISION', blocksArchive: true,
+    }));
+    await expect(service.assertCanArchive('org-1', 'media-1')).rejects.toBeInstanceOf(ConflictException);
+  });
+
 });
