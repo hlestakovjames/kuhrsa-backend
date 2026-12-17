@@ -1956,6 +1956,11 @@ model CmsMediaAsset {
   altText          String?
   caption          String?
   credit           String?
+  rightsHolder     String?
+  license          String?
+  sourceUrl        String?
+  usageRestrictions String?
+  rightsExpiresAt  DateTime?
   width            Int?
   height           Int?
   durationSeconds  Int?
