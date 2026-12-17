@@ -79,7 +79,7 @@ npm run lint
 
 The repository's `package.json` is the source of truth for available scripts. Note that the current lint script invokes ESLint with `--fix`, so review the resulting working-tree changes before committing.
 
-The application defaults to port `3001` when `PORT` is not supplied. CORS origins are controlled by `NODE_ENV` and `FRONTEND_URL` in `src/main.ts`; confirm the current deployment origins before changing them.
+The application defaults to port `3001` when `PORT` is not supplied. In production, CORS allowlisting is controlled by `FRONTEND_URL`, `PORTAL_URL` and `ELECTION_PORTAL_URL` in `src/main.ts`. The intended origins are `https://kuhrsa.nexushubgroup.co.ke`, `https://portal.kuhrsa.nexushubgroup.co.ke` and `https://election.kuhrsa.nexushubgroup.co.ke`; keep the API host itself out of the browser-origin allowlist.
 
 ## API and security conventions
 
