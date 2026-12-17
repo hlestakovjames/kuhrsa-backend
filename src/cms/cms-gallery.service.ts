@@ -101,8 +101,6 @@ export class CmsGalleryService {
     const effectiveCover = dto.coverMediaAssetId === undefined ? existing.coverMediaAssetId : dto.coverMediaAssetId;
     const assetIds = items?.map(item => item.mediaAssetId) ?? [];
     const assets = await this.validateAssets(organizationId, assetIds, effectiveCover || undefined);
-    const assetMap = new Map(assets.map(asset => [asset.id, asset]));
-
     try {
       return await this.prisma.$transaction(async tx => {
         const updated = await tx.cmsGalleryCollection.update({
