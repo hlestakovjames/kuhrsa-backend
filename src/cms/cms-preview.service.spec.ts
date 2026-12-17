@@ -25,6 +25,7 @@ describe('CmsPreviewService', () => {
         create: jest.fn().mockImplementation(async ({ data }) => data),
         findFirst: jest.fn(),
       },
+      cmsPreviewGrant: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     service = new CmsPreviewService(prisma as PrismaService);
   });
