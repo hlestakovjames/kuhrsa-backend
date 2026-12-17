@@ -12,6 +12,8 @@ describe('CmsPreviewService', () => {
       cmsPage: { findFirst: jest.fn().mockResolvedValue({ id: 'page-1' }) },
       cmsPageRevision: { findFirst: jest.fn().mockResolvedValue({ id: 'page-rev-2', revisionNumber: 2 }) },
       cmsArticle: { findFirst: jest.fn().mockResolvedValue({ id: 'article-1' }) },
+      cmsGalleryCollection: { findFirst: jest.fn().mockResolvedValue({ id: 'gallery-1' }) },
+      cmsGalleryRevision: { findFirst: jest.fn().mockResolvedValue({ id: 'gallery-rev-1', revisionNumber: 1, title: 'Community gallery', slug: 'community', description: 'Moments', category: 'Community', coverMediaAssetId: 'media-1', featured: true, items: [{ publicUrl: 'https://media.example/1.jpg' }] }) },
       cmsArticleRevision: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'article-rev-3', revisionNumber: 3, title: 'Draft article',
@@ -81,4 +83,29 @@ describe('CmsPreviewService', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.cmsUniversalPreviewGrant.create).not.toHaveBeenCalled();
   });
+
+  it('creates a private grant bound to the latest gallery revision', async () => {
+    const result = await service.createGrant('org-1', 'user-1', CmsPreviewContentType.GALLERY, 'gallery-1');
+    expect(result.contentType).toBe(CmsPreviewContentType.GALLERY);
+    expect(result.revisionId).toBe('gallery-rev-1');
+    expect(prisma.cmsUniversalPreviewGrant.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ contentType: CmsPreviewContentType.GALLERY, revisionNumber: 1 }),
+    }));
+  });
+
+  it('resolves the exact gallery revision for a private preview', async () => {
+    prisma.cmsUniversalPreviewGrant.findFirst.mockResolvedValue({
+      contentType: CmsPreviewContentType.GALLERY, contentId: 'gallery-1', organizationId: 'org-1',
+      revisionId: 'gallery-rev-1', revisionNumber: 1, expiresAt: new Date(Date.now() + 60_000),
+    });
+    const result = await service.getPreviewByToken('g'.repeat(43));
+    expect(prisma.cmsGalleryRevision.findFirst).toHaveBeenCalledWith({
+      where: { id: 'gallery-rev-1', galleryId: 'gallery-1', revisionNumber: 1 },
+    });
+    expect(result).toMatchObject({
+      contentType: CmsPreviewContentType.GALLERY,
+      content: { title: 'Community gallery', items: [{ publicUrl: 'https://media.example/1.jpg' }] },
+    });
+  });
+
 });
