@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseEnumPipe, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { CmsArticleReviewDecision, CmsTaxonomyType } from '../../generated/prisma/client';
 import { Permissions } from '../auth/decorators/permissions/permissions.decorator';
@@ -18,7 +18,7 @@ export class CmsArticlesController {
   list(@Request() req: AuthenticatedRequest) { return this.articles.list(req.user.organizationId); }
 
   @Get('taxonomies') @Permissions('content.articles.view')
-  taxonomies(@Request() req: AuthenticatedRequest, @Query('type') type?: CmsTaxonomyType) { return this.articles.listTaxonomies(req.user.organizationId, type); }
+  taxonomies(@Request() req: AuthenticatedRequest, @Query('type', new ParseEnumPipe(CmsTaxonomyType, { optional: true })) type?: CmsTaxonomyType) { return this.articles.listTaxonomies(req.user.organizationId, type); }
 
   @Post('taxonomies') @Permissions('content.articles.manage')
   createTaxonomy(@Body() dto: CreateCmsTaxonomyDto, @Request() req: AuthenticatedRequest) { return this.articles.createTaxonomy(req.user.organizationId, dto); }
