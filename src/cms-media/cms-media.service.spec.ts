@@ -19,6 +19,7 @@ describe('CmsMediaService', () => {
         update: jest.fn().mockResolvedValue({ id: 'asset-1', status: CmsMediaStatus.DRAFT }),
       },
       auditLog: { create: jest.fn().mockResolvedValue({ id: 'audit-1' }) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
     };
     storage = {
       ensureStagingCors: jest.fn().mockResolvedValue(undefined),
@@ -43,13 +44,14 @@ describe('CmsMediaService', () => {
   it('creates a private image upload intent scoped to the organization and uploader', async () => {
     const result = await service.createUploadIntent('org-1', 'user-1', {
       fileName: 'team-photo.jpg', contentType: 'image/jpeg', sizeBytes: 4,
-      altText: 'KUHRSA team',
+      altText: 'KUHRSA team', licenseName: 'KUHRSA-owned', rightsHolder: 'KUHRSA',
     });
     expect(result.uploadUrl).toBe('https://storage.example/upload');
     expect(prisma.cmsMediaAsset.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         organizationId: 'org-1', uploadedByUserId: 'user-1',
         status: CmsMediaStatus.PENDING_UPLOAD, kind: CmsMediaKind.IMAGE,
+        licenseName: 'KUHRSA-owned', rightsHolder: 'KUHRSA',
         stagingObjectKey: expect.stringContaining('cms-media/org-1/'),
       }),
     }));
@@ -142,6 +144,29 @@ describe('CmsMediaService', () => {
     expect(prisma.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ organizationId: 'org-1', actorUserId: 'user-1', entityType: 'CmsMediaAsset' }),
     }));
+  });
+
+  it('returns published page and article references for a media asset', async () => {
+    prisma.cmsMediaAsset.findFirst.mockResolvedValue({
+      id: 'asset-1', publicUrl: 'https://media.example/team.jpg', status: CmsMediaStatus.PUBLISHED,
+    });
+    prisma.$queryRaw.mockResolvedValue([
+      { contentType: 'PAGE', contentId: 'page-1', title: 'About KUHRSA', slug: 'about' },
+      { contentType: 'ARTICLE', contentId: 'article-1', title: 'Campus highlights', slug: 'campus-highlights' },
+    ]);
+    const result = await service.usage('org-1', 'asset-1');
+    expect(result.total).toBe(2);
+    expect(result.references).toHaveLength(2);
+    expect(prisma.$queryRaw).toHaveBeenCalled();
+  });
+
+  it('returns no references for a private draft media asset', async () => {
+    prisma.cmsMediaAsset.findFirst.mockResolvedValue({
+      id: 'asset-1', publicUrl: null, status: CmsMediaStatus.DRAFT,
+    });
+    const result = await service.usage('org-1', 'asset-1');
+    expect(result).toEqual({ assetId: 'asset-1', total: 0, references: [] });
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('retains published object URLs when archiving assets referenced by published content', async () => {

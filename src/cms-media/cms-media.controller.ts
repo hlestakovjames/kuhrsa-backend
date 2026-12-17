@@ -40,6 +40,12 @@ export class CmsMediaController {
     return this.media.publish(req.user.organizationId, req.user.id, id);
   }
 
+  @Get(':id/usage')
+  @Permissions('content.media.view')
+  usage(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.media.usage(req.user.organizationId, id);
+  }
+
   @Delete(':id')
   @Permissions('content.media.manage')
   archive(@Param('id') id: string, @Request() req: AuthenticatedRequest) {

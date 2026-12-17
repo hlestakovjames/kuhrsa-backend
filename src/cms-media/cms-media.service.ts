@@ -20,6 +20,9 @@ export type CreateCmsMediaDto = {
   height?: number;
   durationSeconds?: number;
   tags?: string[];
+  licenseName?: string;
+  rightsHolder?: string;
+  licenseExpiresAt?: string;
 };
 
 export type UpdateCmsMediaDto = {
@@ -27,6 +30,9 @@ export type UpdateCmsMediaDto = {
   caption?: string | null;
   credit?: string | null;
   tags?: string[];
+  licenseName?: string | null;
+  rightsHolder?: string | null;
+  licenseExpiresAt?: string | null;
 };
 
 export type ListCmsMediaQuery = {
@@ -98,7 +104,7 @@ export class CmsMediaService {
         select: {
           id: true, fileName: true, contentType: true, kind: true, sizeBytes: true,
           altText: true, caption: true, credit: true, width: true, height: true,
-          durationSeconds: true, tags: true, status: true, publicUrl: true,
+          durationSeconds: true, tags: true, licenseName: true, rightsHolder: true, licenseExpiresAt: true, status: true, publicUrl: true,
           createdAt: true, updatedAt: true, publishedAt: true,
         },
       }),
@@ -127,6 +133,7 @@ export class CmsMediaService {
     }
     if (kind === CmsMediaKind.IMAGE && dto.durationSeconds !== undefined) throw new BadRequestException('Image assets cannot have a video duration.');
     const tags = normalizeTags(dto.tags);
+    if (dto.licenseExpiresAt && Number.isNaN(new Date(dto.licenseExpiresAt).getTime())) throw new BadRequestException('Enter a valid license expiry date.');
     const id = randomUUID();
     const fileName = safeFileName(dto.fileName);
     const stagingObjectKey = 'cms-media/' + organizationId + '/' + id + '/' + fileName;
@@ -139,6 +146,8 @@ export class CmsMediaService {
         altText: dto.altText?.trim() || null, caption: dto.caption?.trim() || null,
         credit: dto.credit?.trim() || null, width: dto.width ?? null, height: dto.height ?? null,
         durationSeconds: dto.durationSeconds ?? null, tags: tags ?? [],
+        licenseName: dto.licenseName?.trim() || null, rightsHolder: dto.rightsHolder?.trim() || null,
+        licenseExpiresAt: dto.licenseExpiresAt ? new Date(dto.licenseExpiresAt) : null,
         status: CmsMediaStatus.PENDING_UPLOAD,
       },
       select: { id: true, fileName: true, contentType: true, kind: true, sizeBytes: true, status: true },
@@ -166,7 +175,7 @@ export class CmsMediaService {
         select: {
           id: true, fileName: true, contentType: true, kind: true, sizeBytes: true,
           altText: true, caption: true, credit: true, width: true, height: true,
-          durationSeconds: true, tags: true, status: true,
+          durationSeconds: true, tags: true, licenseName: true, rightsHolder: true, licenseExpiresAt: true, status: true,
         },
       });
     } catch (error) {
@@ -185,14 +194,18 @@ export class CmsMediaService {
       ...(dto.caption !== undefined ? { caption: dto.caption?.trim() || null } : {}),
       ...(dto.credit !== undefined ? { credit: dto.credit?.trim() || null } : {}),
       ...(tags !== undefined ? { tags } : {}),
+      ...(dto.licenseName !== undefined ? { licenseName: dto.licenseName?.trim() || null } : {}),
+      ...(dto.rightsHolder !== undefined ? { rightsHolder: dto.rightsHolder?.trim() || null } : {}),
+      ...(dto.licenseExpiresAt !== undefined ? { licenseExpiresAt: dto.licenseExpiresAt ? new Date(dto.licenseExpiresAt) : null } : {}),
     };
+    if (dto.licenseExpiresAt && Number.isNaN(new Date(dto.licenseExpiresAt).getTime())) throw new BadRequestException('Enter a valid license expiry date.');
     if (Object.keys(data).length === 0) throw new BadRequestException('At least one media field must be supplied.');
     return this.prisma.cmsMediaAsset.update({
       where: { id }, data,
       select: {
         id: true, fileName: true, contentType: true, kind: true, sizeBytes: true,
         altText: true, caption: true, credit: true, width: true, height: true,
-        durationSeconds: true, tags: true, status: true, publicUrl: true, updatedAt: true,
+        durationSeconds: true, tags: true, licenseName: true, rightsHolder: true, licenseExpiresAt: true, status: true, publicUrl: true, updatedAt: true,
       },
     });
   }
@@ -225,6 +238,32 @@ export class CmsMediaService {
       },
     });
     return published;
+  }
+
+  async usage(organizationId: string, id: string) {
+    const asset = await this.prisma.cmsMediaAsset.findFirst({
+      where: { id, organizationId },
+      select: { id: true, publicUrl: true, fileName: true, status: true },
+    });
+    if (!asset) throw new NotFoundException('CMS media asset not found.');
+    if (!asset.publicUrl) return { assetId: id, total: 0, references: [] };
+    const references = await this.prisma.$queryRaw<Array<{
+      contentType: string; contentId: string; title: string; slug: string | null;
+    }>>`
+      SELECT 'PAGE' AS "contentType", p.id AS "contentId", p.title, p."publishedSlug" AS slug
+      FROM "CmsPage" p
+      WHERE p."organizationId" = ${organizationId}
+        AND p.status = 'PUBLISHED'
+        AND (p."heroImageUrl" = ${asset.publicUrl} OR p.sections::text LIKE '%' || ${asset.publicUrl} || '%')
+      UNION ALL
+      SELECT 'ARTICLE' AS "contentType", a.id AS "contentId", a.title, a."publishedSlug" AS slug
+      FROM "CmsArticle" a
+      WHERE a."organizationId" = ${organizationId}
+        AND a.status = 'PUBLISHED'
+        AND (a."coverImageUrl" = ${asset.publicUrl} OR a.body::text LIKE '%' || ${asset.publicUrl} || '%')
+      ORDER BY "contentType", title
+    `;
+    return { assetId: id, total: references.length, references };
   }
 
   async archive(organizationId: string, userId: string, id: string) {

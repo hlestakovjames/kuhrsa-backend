@@ -1960,6 +1960,9 @@ model CmsMediaAsset {
   height           Int?
   durationSeconds  Int?
   tags             String[]       @default([])
+  licenseName      String?
+  rightsHolder     String?
+  licenseExpiresAt DateTime?
   checksumSha256   String?
   stagingObjectKey String         @unique
   publicObjectKey  String?        @unique
