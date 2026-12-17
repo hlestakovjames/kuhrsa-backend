@@ -1,7 +1,7 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { createHash, createHmac } from 'node:crypto';
 
-const MAX_MEDIA_BYTES = 12 * 1024 * 1024;
+const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
 
 @Injectable()
 export class CmsMediaStorageService {
