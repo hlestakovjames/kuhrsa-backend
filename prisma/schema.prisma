@@ -21,6 +21,14 @@ enum CmsPageReviewDecision {
   CHANGES_REQUESTED
 }
 
+enum CmsMediaStatus {
+  PENDING_UPLOAD
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+  REJECTED
+}
+
 enum UserStatus {
   ACTIVE
   INACTIVE
@@ -371,6 +379,7 @@ model Organization {
   communicationTemplates CommunicationTemplate[]
   communicationCampaigns CommunicationCampaign[]
   cmsPages CmsPage[]
+  cmsMediaAssets CmsMediaAsset[]
 
   @@index([name])
   voterRollSnapshots VoterRollSnapshot[]
@@ -412,6 +421,7 @@ model User {
   reviewedCmsPages CmsPageReview[] @relation("CmsPageReviewer")
   createdCmsPreviewGrants CmsPreviewGrant[] @relation("CmsPreviewGrantCreator")
   publishedCmsPages CmsPage[] @relation("CmsPagePublisher")
+  uploadedCmsMediaAssets CmsMediaAsset[] @relation("CmsMediaUploader")
   reviewedCommunicationCampaigns CommunicationCampaign[] @relation("CommunicationCampaignReviewer")
 
   @@index([organizationId])
@@ -1708,4 +1718,35 @@ model CmsPreviewGrant {
 
   @@index([pageId, revisionNumber])
   @@index([expiresAt, revokedAt])
+}
+
+
+model CmsMediaAsset {
+  id               String         @id @default(uuid())
+  organizationId   String
+  uploadedByUserId String
+  fileName         String
+  contentType      String
+  sizeBytes        Int
+  altText          String?
+  caption          String?
+  credit           String?
+  width            Int?
+  height           Int?
+  checksumSha256   String?
+  stagingObjectKey String         @unique
+  publicObjectKey  String?        @unique
+  publicUrl        String?
+  status           CmsMediaStatus @default(PENDING_UPLOAD)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  verifiedAt       DateTime?
+  publishedAt      DateTime?
+  archivedAt       DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedBy   User         @relation("CmsMediaUploader", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, status, createdAt])
+  @@index([uploadedByUserId, createdAt])
 }

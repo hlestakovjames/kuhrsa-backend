@@ -26,6 +26,7 @@ import { AttendanceModule } from './attendance/attendance.module';
 import { CommunicationCampaignsModule } from './communication-campaigns/communication-campaigns.module';
 import { ElectionVoterRollModule } from './elections/voters/election-voter-roll.module';
 import { CmsModule } from './cms/cms.module';
+import { CmsMediaModule } from './cms-media/cms-media.module';
 
 @Module({
   imports: [
@@ -60,6 +61,7 @@ import { CmsModule } from './cms/cms.module';
     CommunicationCampaignsModule,
     ElectionVoterRollModule,
     CmsModule,
+    CmsMediaModule,
   ],
 
   providers: [
