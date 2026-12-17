@@ -55,7 +55,32 @@ export class CmsPreviewService {
     const grant = await this.prisma.cmsUniversalPreviewGrant.findFirst({
       where: { tokenHash: this.hashToken(token), revokedAt: null, expiresAt: { gt: new Date() } },
     });
-    if (!grant) throw new NotFoundException(unavailable);
+    if (!grant) {
+      // Keep already-issued page preview links valid until their original short expiry.
+      const legacyGrant = await this.prisma.cmsPreviewGrant.findFirst({
+        where: { tokenHash: this.hashToken(token), revokedAt: null, expiresAt: { gt: new Date() } },
+      });
+      if (!legacyGrant) throw new NotFoundException(unavailable);
+      const legacyPage = await this.prisma.cmsPage.findFirst({
+        where: { id: legacyGrant.pageId, status: { not: CmsPageStatus.ARCHIVED } },
+        select: { id: true },
+      });
+      if (!legacyPage) throw new NotFoundException(unavailable);
+      const legacyRevision = await this.prisma.cmsPageRevision.findFirst({
+        where: { pageId: legacyGrant.pageId, revisionNumber: legacyGrant.revisionNumber },
+      });
+      if (!legacyRevision) throw new NotFoundException(unavailable);
+      return {
+        contentType: CmsPreviewContentType.PAGE,
+        revisionNumber: legacyRevision.revisionNumber,
+        expiresAt: legacyGrant.expiresAt,
+        preview: true,
+        title: legacyRevision.title, slug: legacyRevision.slug,
+        introduction: legacyRevision.introduction, sections: legacyRevision.sections,
+        seoTitle: legacyRevision.seoTitle, seoDescription: legacyRevision.seoDescription,
+        heroImageUrl: legacyRevision.heroImageUrl, heroImageAlt: legacyRevision.heroImageAlt,
+      };
+    }
 
     if (grant.contentType === CmsPreviewContentType.PAGE) {
       const page = await this.prisma.cmsPage.findFirst({
