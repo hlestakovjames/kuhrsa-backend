@@ -3,7 +3,7 @@ import { CmsMediaStatus } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 type Usage = {
-  contentType: 'PAGE' | 'ARTICLE';
+  contentType: 'PAGE' | 'ARTICLE' | 'GALLERY';
   contentId: string;
   title: string;
   slug: string;
@@ -11,6 +11,13 @@ type Usage = {
   location: 'CURRENT' | 'PUBLISHED_REVISION' | 'HISTORICAL_REVISION';
   blocksArchive: boolean;
 };
+
+function containsId(value: unknown, id: string): boolean {
+  if (value === id) return true;
+  if (Array.isArray(value)) return value.some(item => containsId(item, id));
+  if (value && typeof value === 'object') return Object.values(value as Record<string, unknown>).some(item => containsId(item, id));
+  return false;
+}
 
 function containsUrl(value: unknown, url: string): boolean {
   if (value === url) return true;
@@ -31,7 +38,7 @@ export class CmsMediaGovernanceService {
     if (!asset) throw new NotFoundException('CMS media asset not found.');
     if (!asset.publicUrl) return { mediaId, usageCount: 0, usages: [] as Usage[] };
 
-    const [pages, pageRevisions, articles, articleRevisions] = await Promise.all([
+    const [pages, pageRevisions, articles, articleRevisions, galleries, galleryRevisions] = await Promise.all([
       this.prisma.cmsPage.findMany({
         where: { organizationId, status: { not: 'ARCHIVED' } },
         select: { id: true, title: true, slug: true, status: true, publishedRevisionNumber: true, heroImageUrl: true, sections: true },
@@ -49,6 +56,16 @@ export class CmsMediaGovernanceService {
         where: { article: { organizationId } },
         select: { id: true, articleId: true, revisionNumber: true, title: true, slug: true, coverImageUrl: true, body: true,
           article: { select: { status: true, publishedRevisionNumber: true } } },
+      }),
+      this.prisma.cmsGalleryCollection.findMany({
+        where: { organizationId, status: { not: 'ARCHIVED' }, OR: [{ coverMediaAssetId: mediaId }, { items: { some: { mediaAssetId: mediaId } } }] },
+        select: { id: true, title: true, slug: true, status: true, coverMediaAssetId: true,
+          items: { select: { mediaAssetId: true } } },
+      }),
+      this.prisma.cmsGalleryRevision.findMany({
+        where: { gallery: { organizationId } },
+        select: { id: true, galleryId: true, revisionNumber: true, title: true, slug: true, coverMediaAssetId: true, items: true,
+          gallery: { select: { status: true, publishedRevisionNumber: true } } },
       }),
     ]);
 
@@ -77,6 +94,18 @@ export class CmsMediaGovernanceService {
       if (revision.coverImageUrl === asset.publicUrl || containsUrl(revision.body, asset.publicUrl)) {
         const published = revision.article.status === 'PUBLISHED' && revision.article.publishedRevisionNumber === revision.revisionNumber;
         usages.push({ contentType: 'ARTICLE', contentId: revision.articleId, title: revision.title, slug: revision.slug,
+          revisionNumber: revision.revisionNumber, location: published ? 'PUBLISHED_REVISION' : 'HISTORICAL_REVISION',
+          blocksArchive: published });
+      }
+    }
+    for (const gallery of galleries) {
+      usages.push({ contentType: 'GALLERY', contentId: gallery.id, title: gallery.title, slug: gallery.slug,
+        revisionNumber: null, location: 'CURRENT', blocksArchive: true });
+    }
+    for (const revision of galleryRevisions) {
+      if (revision.coverMediaAssetId === mediaId || containsId(revision.items, mediaId)) {
+        const published = revision.gallery.status === 'PUBLISHED' && revision.gallery.publishedRevisionNumber === revision.revisionNumber;
+        usages.push({ contentType: 'GALLERY', contentId: revision.galleryId, title: revision.title, slug: revision.slug,
           revisionNumber: revision.revisionNumber, location: published ? 'PUBLISHED_REVISION' : 'HISTORICAL_REVISION',
           blocksArchive: published });
       }
