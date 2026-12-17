@@ -16,11 +16,13 @@ import { CreateCmsPageDto } from './dto/create-cms-page.dto';
 import { UpdateCmsPageDto } from './dto/update-cms-page.dto';
 import { CmsService } from './cms.service';
 import { CmsPageReviewDto } from './dto/cms-page-review.dto';
+import { CmsPreviewService } from './cms-preview.service';
+import { CmsPreviewContentType } from '../../generated/prisma/client';
 
 @Controller('cms/pages')
 @UseGuards(AuthGuard('jwt'), PermissionsGuard)
 export class CmsController {
-  constructor(private readonly cms: CmsService) {}
+  constructor(private readonly cms: CmsService, private readonly previews: CmsPreviewService) {}
 
   @Get()
   @Permissions('content.pages.view')
@@ -59,7 +61,7 @@ export class CmsController {
   @Post(':id/preview-grants')
   @Permissions('content.pages.view')
   createPreviewGrant(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
-    return this.cms.createPreviewGrant(req.user.organizationId, req.user.id, id);
+    return this.previews.createGrant(req.user.organizationId, req.user.id, CmsPreviewContentType.PAGE, id);
   }
 
   @Post(':id/review')
