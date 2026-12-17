@@ -50,7 +50,7 @@ describe('CmsService editorial workflow', () => {
       pageId: 'page-1', revisionNumber: 3, expiresAt,
     });
     prisma.cmsPageRevision.findFirst.mockResolvedValue({
-      title: 'Preview title', slug: 'preview-page', introduction: 'Intro',
+      title: 'Preview title', slug: 'preview-page', revisionNumber: 3, introduction: 'Intro',
       sections: [], seoTitle: null, seoDescription: null,
     });
 
