@@ -5,6 +5,7 @@ const MAX_MEDIA_BYTES = 12 * 1024 * 1024;
 
 @Injectable()
 export class CmsMediaStorageService {
+  private corsConfigured = false;
   private config() {
     const endpointValue = process.env.AWS_ENDPOINT_URL_S3?.trim();
     const accessKey = process.env.AWS_ACCESS_KEY_ID?.trim();
@@ -69,6 +70,75 @@ export class CmsMediaStorageService {
     const signingKey = this.hmac(serviceKey, 'aws4_request');
     const signature = createHmac('sha256', signingKey).update(stringToSign).digest('hex');
     return endpoint.origin + canonicalUri + '?' + query + '&X-Amz-Signature=' + signature;
+  }
+
+
+  private signBucketCors(method: 'GET' | 'PUT', bucket: string, expiresSeconds = 60) {
+    const { endpoint, accessKey, secretKey, region } = this.config();
+    const amzDate = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    const date = amzDate.slice(0, 8);
+    const scope = date + '/' + region + '/s3/aws4_request';
+    const canonicalUri = '/' + this.encodePath(bucket);
+    const params: Record<string, string> = {
+      cors: '',
+      'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
+      'X-Amz-Credential': accessKey + '/' + scope,
+      'X-Amz-Date': amzDate,
+      'X-Amz-Expires': String(expiresSeconds),
+      'X-Amz-SignedHeaders': 'host',
+    };
+    const query = Object.keys(params)
+      .map((name) => [this.encode(name), this.encode(params[name])] as const)
+      .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([name, value]) => name + '=' + value)
+      .join('&');
+    const canonicalRequest = [method, canonicalUri, query, 'host:' + endpoint.host + '\n', 'host', 'UNSIGNED-PAYLOAD'].join('\n');
+    const stringToSign = [
+      'AWS4-HMAC-SHA256', amzDate, scope,
+      createHash('sha256').update(canonicalRequest).digest('hex'),
+    ].join('\n');
+    const dateKey = this.hmac('AWS4' + secretKey, date);
+    const regionKey = this.hmac(dateKey, region);
+    const serviceKey = this.hmac(regionKey, 's3');
+    const signingKey = this.hmac(serviceKey, 'aws4_request');
+    const signature = createHmac('sha256', signingKey).update(stringToSign).digest('hex');
+    return endpoint.origin + canonicalUri + '?' + query + '&X-Amz-Signature=' + signature;
+  }
+
+  async ensureStagingCors() {
+    if (this.corsConfigured) return;
+    const bucket = this.config().stagingBucket;
+    const current = await fetch(this.signBucketCors('GET', bucket), { method: 'GET' });
+    if (current.ok) {
+      const xml = await current.text();
+      if (xml.includes('https://portal.kuhrsa.nexushubgroup.co.ke') && xml.includes('<AllowedMethod>PUT</AllowedMethod>')) {
+        this.corsConfigured = true;
+        return;
+      }
+    } else if (current.status !== 404) {
+      throw new ServiceUnavailableException('Could not inspect Neon media bucket CORS configuration.');
+    }
+
+    const corsXml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<CORSConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">',
+      '<CORSRule>',
+      '<AllowedOrigin>https://portal.kuhrsa.nexushubgroup.co.ke</AllowedOrigin>',
+      '<AllowedOrigin>http://localhost:3000</AllowedOrigin>',
+      '<AllowedOrigin>https://kuhrsa-portal-git-feat-cms-media-library-c71943-hlestakovjames.vercel.app</AllowedOrigin>',
+      '<AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod>',
+      '<AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds>',
+      '</CORSRule></CORSConfiguration>',
+    ].join('');
+    const response = await fetch(this.signBucketCors('PUT', bucket), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/xml' },
+      body: corsXml,
+    });
+    if (!response.ok) {
+      throw new ServiceUnavailableException('Could not configure browser uploads for the KUHRSA private media bucket.');
+    }
+    this.corsConfigured = true;
   }
 
   uploadUrl(bucket: string, key: string) { return this.sign('PUT', bucket, key, 300); }

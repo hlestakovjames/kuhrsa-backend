@@ -20,6 +20,7 @@ describe('CmsMediaService', () => {
       auditLog: { create: jest.fn().mockResolvedValue({ id: 'audit-1' }) },
     };
     storage = {
+      ensureStagingCors: jest.fn().mockResolvedValue(undefined),
       uploadUrl: jest.fn().mockReturnValue('https://storage.example/upload'),
       stagingBucket: jest.fn().mockReturnValue('kuhrsa-media-staging'),
       publicBucket: jest.fn().mockReturnValue('kuhrsa-public-media'),

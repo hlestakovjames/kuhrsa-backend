@@ -73,6 +73,7 @@ export class CmsMediaService {
     const id = randomUUID();
     const fileName = safeFileName(dto.fileName);
     const stagingObjectKey = 'cms-media/' + organizationId + '/' + id + '/' + fileName;
+    await this.storage.ensureStagingCors();
     const uploadUrl = this.storage.uploadUrl(this.storage.stagingBucket(), stagingObjectKey);
     const asset = await this.prisma.cmsMediaAsset.create({
       data: {
