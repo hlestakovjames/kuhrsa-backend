@@ -223,7 +223,6 @@ export class CmsService {
     if (!token || token.length > 128) throw new NotFoundException('Preview is unavailable or has expired.');
     const grant = await this.prisma.cmsPreviewGrant.findFirst({
       where: { tokenHash: this.hashToken(token), revokedAt: null, expiresAt: { gt: new Date() } },
-      include: { page: { include: { revisions: { where: { revisionNumber: { equals: 0 } } } } } },
     });
     if (!grant) throw new NotFoundException('Preview is unavailable or has expired.');
     const revision = await this.prisma.cmsPageRevision.findFirst({
