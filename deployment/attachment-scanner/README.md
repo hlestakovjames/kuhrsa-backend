@@ -20,7 +20,7 @@ The first start downloads the ClamAV signature database before the HTTP endpoint
 
 The Dockerfile is self-contained and can be built as a Render Docker web service. However, do not deploy this ClamAV workload on Render Free as a production scanner. Render Free web services have 512 MB RAM, while ClamAV signature loading and scanning need materially more memory and may cause the service to be killed. Free web services also sleep after inactivity, which is unsuitable for dependable malware scanning.
 
-Use a continuously running host with adequate memory (plan for at least 2 GB RAM and validate under concurrent scan load) or a paid Render instance only after explicit budget approval. The existing kuhrsa-api Render service is unrelated and must remain untouched.
+Use a continuously running host with adequate memory (plan for at least 3 GiB RAM (4 GiB preferred) and validate under concurrent scan load) or a paid Render instance only after explicit budget approval. The existing kuhrsa-api Render service is unrelated and must remain untouched.
 
 ## Connect the KUHRSA backend
 
