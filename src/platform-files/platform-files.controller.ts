@@ -17,34 +17,34 @@ export class PlatformFilesController {
   constructor(private readonly files: PlatformFilesService) {}
 
   @Get()
-  @Permissions('resources.documents.view')
+  @Permissions('content.media.view')
   list(@Request() req: AuthenticatedRequest) {
-    return this.files.list(req.user.organizationId, req.user.id, hasPermission(req, 'resources.documents.manage'));
+    return this.files.list(req.user.organizationId, req.user.id, hasPermission(req, 'content.media.manage'));
   }
 
   @Post('upload-intent')
-  @Permissions('resources.documents.manage')
+  @Permissions('content.media.manage')
   createUploadIntent(@Body() dto: CreatePlatformFileDto, @Request() req: AuthenticatedRequest) {
     return this.files.createUploadIntent(req.user.organizationId, req.user.id, dto);
   }
 
   @Post(':id/complete')
-  @Permissions('resources.documents.manage')
+  @Permissions('content.media.manage')
   completeUpload(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     return this.files.completeUpload(req.user.organizationId, req.user.id, id);
   }
 
   @Get(':id/download')
-  @Permissions('resources.documents.view')
+  @Permissions('content.media.view')
   download(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     return this.files.download(
       req.user.organizationId, req.user.id, id,
-      hasPermission(req, 'resources.documents.manage'), req.user.isSystemOwner,
+      hasPermission(req, 'content.media.manage'), req.user.isSystemOwner,
     );
   }
 
   @Delete(':id')
-  @Permissions('resources.documents.manage')
+  @Permissions('content.media.manage')
   archive(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     return this.files.archive(req.user.organizationId, req.user.id, id);
   }
