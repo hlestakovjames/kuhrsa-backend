@@ -72,11 +72,15 @@ export class CmsPreviewService {
         revisionId: revision.id,
         revisionNumber: revision.revisionNumber,
         expiresAt: grant.expiresAt,
+        preview: true,
         content: {
           title: revision.title, slug: revision.slug, introduction: revision.introduction,
           sections: revision.sections, seoTitle: revision.seoTitle, seoDescription: revision.seoDescription,
           heroImageUrl: revision.heroImageUrl, heroImageAlt: revision.heroImageAlt,
         },
+        title: revision.title, slug: revision.slug, introduction: revision.introduction,
+        sections: revision.sections, seoTitle: revision.seoTitle, seoDescription: revision.seoDescription,
+        heroImageUrl: revision.heroImageUrl, heroImageAlt: revision.heroImageAlt,
       };
     }
 
@@ -95,6 +99,7 @@ export class CmsPreviewService {
         revisionId: revision.id,
         revisionNumber: revision.revisionNumber,
         expiresAt: grant.expiresAt,
+        preview: true,
         content: {
           title: revision.title, slug: revision.slug, subtitle: revision.subtitle,
           excerpt: revision.excerpt, introduction: revision.introduction, body: revision.body,
@@ -103,6 +108,12 @@ export class CmsPreviewService {
           featured: revision.featured, editorPick: revision.editorPick,
           seoTitle: revision.seoTitle, seoDescription: revision.seoDescription,
         },
+        title: revision.title, slug: revision.slug, subtitle: revision.subtitle,
+        excerpt: revision.excerpt, introduction: revision.introduction, body: revision.body,
+        coverImageUrl: revision.coverImageUrl, coverImageAlt: revision.coverImageAlt,
+        authorName: revision.authorName, readingTime: revision.readingTime,
+        featured: revision.featured, editorPick: revision.editorPick,
+        seoTitle: revision.seoTitle, seoDescription: revision.seoDescription,
       };
     }
 
