@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { CmsGalleryStatus, CmsMediaKind, CmsMediaStatus, Prisma } from '../../generated/prisma/client';
+import { CmsGalleryReviewDecision, CmsGalleryStatus, CmsMediaKind, CmsMediaStatus, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCmsGalleryDto } from './dto/create-cms-gallery.dto';
 import { UpdateCmsGalleryDto } from './dto/update-cms-gallery.dto';
@@ -39,6 +39,7 @@ export class CmsGalleryService {
   }
 
   async create(organizationId: string, actorUserId: string, dto: CreateCmsGalleryDto) {
+    if (!dto.title?.trim()) throw new BadRequestException('Gallery title is required.');
     const slug = this.normalizeSlug(dto.slug);
     const items = this.normalizeItems(dto.items);
     const assets = await this.validateAssets(organizationId, items.map(item => item.mediaAssetId), dto.coverMediaAssetId);
@@ -92,6 +93,7 @@ export class CmsGalleryService {
     const hasChanges = dto.slug !== undefined || dto.title !== undefined || dto.description !== undefined ||
       dto.category !== undefined || dto.coverMediaAssetId !== undefined || dto.featured !== undefined || dto.items !== undefined;
     if (!hasChanges) throw new BadRequestException('At least one gallery field must be supplied.');
+    if (dto.title !== undefined && !dto.title.trim()) throw new BadRequestException('Gallery title cannot be empty.');
     const slug = dto.slug === undefined ? undefined : this.normalizeSlug(dto.slug);
     const items = dto.items === undefined ? undefined : this.normalizeItems(dto.items);
     const existing = await this.prisma.cmsGalleryCollection.findFirst({ where: { id: galleryId, organizationId } });
@@ -160,6 +162,110 @@ export class CmsGalleryService {
         return updated;
       });
     } catch (error) { this.rethrowUniqueConflict(error); }
+  }
+
+
+  async submitForReview(organizationId: string, actorUserId: string, galleryId: string) {
+    return this.prisma.$transaction(async tx => {
+      const gallery = await tx.cmsGalleryCollection.findFirst({ where: { id: galleryId, organizationId } });
+      if (!gallery) throw new NotFoundException('Gallery not found.');
+      if (gallery.status !== CmsGalleryStatus.DRAFT && gallery.status !== CmsGalleryStatus.CHANGES_REQUESTED) {
+        throw new ConflictException('Only draft galleries or galleries with requested changes can be submitted.');
+      }
+      const latest = await tx.cmsGalleryRevision.aggregate({ where: { galleryId }, _max: { revisionNumber: true } });
+      if (!latest._max.revisionNumber) throw new ConflictException('A saved gallery revision is required before review.');
+      const updated = await tx.cmsGalleryCollection.update({
+        where: { id: galleryId },
+        data: { status: CmsGalleryStatus.IN_REVIEW, approvedRevisionNumber: null, updatedByUserId: actorUserId },
+      });
+      await tx.cmsUniversalPreviewGrant.updateMany({
+        where: { organizationId, contentType: 'GALLERY', contentId: galleryId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'OTHER', entityType: 'CmsGalleryCollection', entityId: galleryId, newValue: { status: updated.status } } });
+      return updated;
+    });
+  }
+
+  async review(organizationId: string, reviewerUserId: string, galleryId: string, decision: CmsGalleryReviewDecision, notes?: string) {
+    return this.prisma.$transaction(async tx => {
+      const gallery = await tx.cmsGalleryCollection.findFirst({ where: { id: galleryId, organizationId } });
+      if (!gallery) throw new NotFoundException('Gallery not found.');
+      if (gallery.status !== CmsGalleryStatus.IN_REVIEW) throw new ConflictException('Only galleries under review can receive a decision.');
+      const latest = await tx.cmsGalleryRevision.aggregate({ where: { galleryId }, _max: { revisionNumber: true } });
+      const revisionNumber = latest._max.revisionNumber;
+      if (!revisionNumber) throw new ConflictException('No gallery revision is available to review.');
+      const review = await tx.cmsGalleryReview.create({
+        data: { galleryId, revisionNumber, decision, notes: notes?.trim() || null, reviewerUserId },
+      });
+      const status = decision === CmsGalleryReviewDecision.APPROVED ? CmsGalleryStatus.APPROVED : CmsGalleryStatus.CHANGES_REQUESTED;
+      const updated = await tx.cmsGalleryCollection.update({
+        where: { id: galleryId },
+        data: { status, approvedRevisionNumber: decision === CmsGalleryReviewDecision.APPROVED ? revisionNumber : null, updatedByUserId: reviewerUserId },
+      });
+      await tx.cmsUniversalPreviewGrant.updateMany({
+        where: { organizationId, contentType: 'GALLERY', contentId: galleryId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await tx.auditLog.create({
+        data: { organizationId, actorUserId: reviewerUserId, action: decision === CmsGalleryReviewDecision.APPROVED ? 'APPROVE' : 'REJECT', entityType: 'CmsGalleryCollection', entityId: galleryId, newValue: { status, revisionNumber, notes: notes?.trim() || null } },
+      });
+      return { gallery: updated, review };
+    });
+  }
+
+  async publish(organizationId: string, publisherUserId: string, galleryId: string) {
+    return this.prisma.$transaction(async tx => {
+      const gallery = await tx.cmsGalleryCollection.findFirst({ where: { id: galleryId, organizationId } });
+      if (!gallery) throw new NotFoundException('Gallery not found.');
+      if (gallery.status !== CmsGalleryStatus.APPROVED || !gallery.approvedRevisionNumber) {
+        throw new ConflictException('Only an approved gallery revision can be published.');
+      }
+      const revision = await tx.cmsGalleryRevision.findFirst({
+        where: { galleryId, revisionNumber: gallery.approvedRevisionNumber },
+      });
+      if (!revision) throw new ConflictException('The approved gallery revision is unavailable.');
+      const latest = await tx.cmsGalleryRevision.aggregate({ where: { galleryId }, _max: { revisionNumber: true } });
+      if (latest._max.revisionNumber !== gallery.approvedRevisionNumber) {
+        throw new ConflictException('The approved revision is no longer the latest revision.');
+      }
+      const items = Array.isArray(revision.items) ? revision.items : [];
+      if (!items.length) throw new ConflictException('Add at least one published media item before publishing a gallery.');
+      const published = await tx.cmsGalleryCollection.update({
+        where: { id: galleryId },
+        data: {
+          status: CmsGalleryStatus.PUBLISHED, publishedRevisionNumber: revision.revisionNumber,
+          publishedAt: new Date(), publishedByUserId: publisherUserId, updatedByUserId: publisherUserId,
+        },
+      });
+      await tx.cmsUniversalPreviewGrant.updateMany({
+        where: { organizationId, contentType: 'GALLERY', contentId: galleryId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await tx.auditLog.create({
+        data: { organizationId, actorUserId: publisherUserId, action: 'OTHER', entityType: 'CmsGalleryCollection', entityId: galleryId, newValue: { status: published.status, revisionNumber: published.publishedRevisionNumber, publishedAt: published.publishedAt } },
+      });
+      return published;
+    });
+  }
+
+  async archive(organizationId: string, actorUserId: string, galleryId: string) {
+    return this.prisma.$transaction(async tx => {
+      const gallery = await tx.cmsGalleryCollection.findFirst({ where: { id: galleryId, organizationId } });
+      if (!gallery) throw new NotFoundException('Gallery not found.');
+      if (gallery.status === CmsGalleryStatus.ARCHIVED) return gallery;
+      const updated = await tx.cmsGalleryCollection.update({
+        where: { id: galleryId }, data: { status: CmsGalleryStatus.ARCHIVED, updatedByUserId: actorUserId },
+      });
+      await tx.cmsUniversalPreviewGrant.updateMany({
+        where: { organizationId, contentType: 'GALLERY', contentId: galleryId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await tx.auditLog.create({
+        data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'CmsGalleryCollection', entityId: galleryId, oldValue: { status: gallery.status }, newValue: { status: updated.status } },
+      });
+      return updated;
+    });
   }
 
   private normalizeSlug(value: string) {

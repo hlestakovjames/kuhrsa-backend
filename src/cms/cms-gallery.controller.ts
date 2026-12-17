@@ -4,6 +4,7 @@ import { Permissions } from '../auth/decorators/permissions/permissions.decorato
 import { PermissionsGuard } from '../auth/guards/permissions/permissions.guard';
 import { AuthenticatedRequest } from '../auth/types/authenticated-request';
 import { CmsGalleryService } from './cms-gallery.service';
+import { CmsGalleryReviewDto } from './dto/cms-gallery-review.dto';
 import { CreateCmsGalleryDto } from './dto/create-cms-gallery.dto';
 import { UpdateCmsGalleryDto } from './dto/update-cms-gallery.dto';
 
@@ -28,6 +29,30 @@ export class CmsGalleryController {
   @Permissions('content.gallery.manage')
   create(@Body() dto: CreateCmsGalleryDto, @Request() req: AuthenticatedRequest) {
     return this.galleries.create(req.user.organizationId, req.user.id, dto);
+  }
+
+  @Post(':id/submit-review')
+  @Permissions('content.gallery.manage')
+  submitForReview(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.galleries.submitForReview(req.user.organizationId, req.user.id, id);
+  }
+
+  @Post(':id/review')
+  @Permissions('content.publishing.review')
+  review(@Param('id') id: string, @Body() body: CmsGalleryReviewDto, @Request() req: AuthenticatedRequest) {
+    return this.galleries.review(req.user.organizationId, req.user.id, id, body.decision, body.notes);
+  }
+
+  @Post(':id/publish')
+  @Permissions('content.publishing.publish')
+  publish(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.galleries.publish(req.user.organizationId, req.user.id, id);
+  }
+
+  @Post(':id/archive')
+  @Permissions('content.gallery.manage')
+  archive(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.galleries.archive(req.user.organizationId, req.user.id, id);
   }
 
   @Patch(':id')
