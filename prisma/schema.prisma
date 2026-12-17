@@ -24,6 +24,7 @@ enum CmsPageReviewDecision {
 enum CmsPreviewContentType {
   PAGE
   ARTICLE
+  GALLERY
 }
 
 enum CmsArticleStatus {
