@@ -126,6 +126,7 @@ export class CmsMediaStorageService {
       '<AllowedOrigin>https://portal.kuhrsa.nexushubgroup.co.ke</AllowedOrigin>',
       '<AllowedOrigin>http://localhost:3000</AllowedOrigin>',
       '<AllowedOrigin>https://kuhrsa-portal-git-feat-cms-media-library-c71943-hlestakovjames.vercel.app</AllowedOrigin>',
+      '<AllowedOrigin>https://kuhrsa-portal-7bsk360iw-hlestakovjames.vercel.app</AllowedOrigin>',
       '<AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod>',
       '<AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds>',
       '</CORSRule></CORSConfiguration>',
