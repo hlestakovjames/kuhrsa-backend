@@ -41,6 +41,16 @@ export class UpdateCmsPageDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2048)
+  heroImageUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  heroImageAlt?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(500)
   changeNote?: string;
 }

@@ -36,7 +36,7 @@ The inspected `src/app.module.ts` registers:
 - Notifications
 - Governance
 - Finance
-- CMS (initial website page-draft API foundation)
+- CMS page workflow and media library (Neon Object Storage)
 
 This is a list of registered feature areas, not a claim that every related workflow is complete. Consult the [module register](https://github.com/hlestakovjames/kuhrsa-documentation/blob/main/05-module-specifications/module-register.md) and [implementation audit register](https://github.com/hlestakovjames/kuhrsa-documentation/blob/main/12-implementation-roadmap/implementation-audit-register.md) for evidence-based status, then verify against current source.
 
@@ -181,3 +181,14 @@ Migration: `20261217170000_cms_page_foundation`. The migration is additive and i
 The CMS page slice includes organization-scoped page drafts and revision history, plus a review/publishing workflow under active review in dependent pull requests. The workflow supports submission, revision-bound review decisions, expiring private previews and explicit publication. Public preview responses are no-store/noindex; public reads return only the revision pinned at publication.
 
 Relevant endpoints and lifecycle are documented in the central [CMS page workflow API contract](https://github.com/hlestakovjames/kuhrsa-documentation/blob/main/06-api-documentation/cms-page-workflow.md). The migration is committed in a feature branch and has not been applied. Do not treat the CMS as production-operational until the dependent PRs are accepted, migrated under owner authorization and runtime-verified.
+
+
+## CMS media library and page imagery
+
+The CMS media API is organization-scoped and protected by `content.media.view` and `content.media.manage`. It creates short-lived upload authorizations for JPEG, PNG, WebP and AVIF images (maximum 12 MB), verifies the uploaded object and image signature, stores metadata and publishes approved assets to the public-read media bucket.
+
+Neon Object Storage is used through the existing S3-compatible endpoint and credentials. The private `kuhrsa-media-staging` bucket holds unpublished uploads; the public-read `kuhrsa-public-media` bucket holds approved published images. The existing `kuhrsa-attachments` bucket remains separate for private attachments. Do not put credentials in source control or expose the storage secret to browser code.
+
+Routes: `GET /cms/media`, `POST /cms/media/upload-intent`, `POST /cms/media/:id/complete`, `PATCH /cms/media/:id`, `POST /cms/media/:id/publish` and `DELETE /cms/media/:id`. Uploads use a short-lived presigned PUT URL; metadata and publication remain backend-controlled. Before issuing the first upload URL, the backend ensures that the private staging bucket has a restricted CORS rule for the KUHRSA portal production origin, local development and the current feature-preview alias. Archived media is hidden from the library; immutable public objects are retained because published page revisions may still reference them.
+
+CMS pages support a page-specific hero image and optional image on each structured section. Only root-relative local image paths or URLs in the configured Neon public-media bucket are accepted. Apply the included Prisma migrations before enabling the endpoints in production. Public image delivery should use the frontend's image optimization/CDN layer.
