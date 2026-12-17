@@ -1641,6 +1641,8 @@ model CmsPage {
   sections       Json
   seoTitle       String?
   seoDescription String?
+  heroImageUrl   String?
+  heroImageAlt   String?
   status         CmsPageStatus @default(DRAFT)
   approvedRevisionNumber Int?
   publishedRevisionNumber Int?
@@ -1675,6 +1677,8 @@ model CmsPageRevision {
   sections        Json
   seoTitle        String?
   seoDescription  String?
+  heroImageUrl    String?
+  heroImageAlt    String?
   changeNote      String?
   createdByUserId String
   createdAt       DateTime @default(now())

@@ -21,7 +21,7 @@ export class CmsService {
       where: { organizationId },
       select: {
         id: true, slug: true, title: true, introduction: true, seoTitle: true,
-        seoDescription: true, status: true, approvedRevisionNumber: true,
+        seoDescription: true, heroImageUrl: true, heroImageAlt: true, status: true, approvedRevisionNumber: true,
         publishedRevisionNumber: true, publishedAt: true, createdAt: true, updatedAt: true,
       },
       orderBy: [{ updatedAt: 'desc' }, { title: 'asc' }],
@@ -51,6 +51,8 @@ export class CmsService {
             introduction: dto.introduction?.trim() || null, sections,
             seoTitle: dto.seoTitle?.trim() || null,
             seoDescription: dto.seoDescription?.trim() || null,
+            heroImageUrl: this.validateImageUrl(dto.heroImageUrl),
+            heroImageAlt: dto.heroImageAlt?.trim() || null,
             createdByUserId: actorUserId, updatedByUserId: actorUserId,
           },
         });
@@ -59,6 +61,7 @@ export class CmsService {
             pageId: page.id, revisionNumber: 1, title: page.title, slug: page.slug,
             introduction: page.introduction, sections: this.toInputJson(page.sections),
             seoTitle: page.seoTitle, seoDescription: page.seoDescription,
+            heroImageUrl: page.heroImageUrl, heroImageAlt: page.heroImageAlt,
             createdByUserId: actorUserId, changeNote: dto.changeNote?.trim() || 'Initial draft',
           },
         });
@@ -76,7 +79,8 @@ export class CmsService {
   async updatePage(organizationId: string, actorUserId: string, pageId: string, dto: UpdateCmsPageDto) {
     const hasContentChanges = dto.slug !== undefined || dto.title !== undefined ||
       dto.introduction !== undefined || dto.sections !== undefined ||
-      dto.seoTitle !== undefined || dto.seoDescription !== undefined;
+      dto.seoTitle !== undefined || dto.seoDescription !== undefined ||
+      dto.heroImageUrl !== undefined || dto.heroImageAlt !== undefined;
     if (!hasContentChanges) throw new BadRequestException('At least one page field must be supplied.');
     const sections = dto.sections === undefined ? undefined : this.validateSections(dto.sections);
     const slug = dto.slug === undefined ? undefined : this.normalizeSlug(dto.slug);
@@ -94,6 +98,8 @@ export class CmsService {
             ...(sections !== undefined ? { sections } : {}),
             ...(dto.seoTitle !== undefined ? { seoTitle: dto.seoTitle.trim() || null } : {}),
             ...(dto.seoDescription !== undefined ? { seoDescription: dto.seoDescription.trim() || null } : {}),
+            ...(dto.heroImageUrl !== undefined ? { heroImageUrl: this.validateImageUrl(dto.heroImageUrl) } : {}),
+            ...(dto.heroImageAlt !== undefined ? { heroImageAlt: dto.heroImageAlt.trim() || null } : {}),
             status: CmsPageStatus.DRAFT,
             approvedRevisionNumber: null,
             updatedByUserId: actorUserId,
@@ -105,7 +111,8 @@ export class CmsService {
             pageId, revisionNumber: (latest._max.revisionNumber ?? 0) + 1,
             title: updated.title, slug: updated.slug, introduction: updated.introduction,
             sections: this.toInputJson(updated.sections), seoTitle: updated.seoTitle,
-            seoDescription: updated.seoDescription, createdByUserId: actorUserId,
+            seoDescription: updated.seoDescription, heroImageUrl: updated.heroImageUrl,
+            heroImageAlt: updated.heroImageAlt, createdByUserId: actorUserId,
             changeNote: dto.changeNote?.trim() || null,
           },
         });
@@ -244,6 +251,7 @@ export class CmsService {
     return {
       title: revision.title, slug: revision.slug, introduction: revision.introduction,
       sections: revision.sections, seoTitle: revision.seoTitle, seoDescription: revision.seoDescription,
+      heroImageUrl: revision.heroImageUrl, heroImageAlt: revision.heroImageAlt,
       revisionNumber: revision.revisionNumber, preview: true, expiresAt: grant.expiresAt,
     };
   }
@@ -261,6 +269,7 @@ export class CmsService {
     return {
       title: revision.title, slug: revision.slug, introduction: revision.introduction,
       sections: revision.sections, seoTitle: revision.seoTitle, seoDescription: revision.seoDescription,
+      heroImageUrl: revision.heroImageUrl, heroImageAlt: revision.heroImageAlt,
       publishedAt: page.publishedAt,
     };
   }
@@ -288,9 +297,32 @@ export class CmsService {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new BadRequestException('Page slug must use lowercase letters, numbers and hyphens.');
     return slug;
   }
+  private validateImageUrl(value?: string | null): string | null {
+    const candidate = value?.trim();
+    if (!candidate) return null;
+    if (candidate.startsWith('/') && !candidate.startsWith('//')) return candidate;
+    let parsed: URL;
+    try { parsed = new URL(candidate); } catch {
+      throw new BadRequestException('Image URL must be a root-relative path or a published KUHRSA media URL.');
+    }
+    const endpointValue = process.env.AWS_ENDPOINT_URL_S3?.trim();
+    const publicBucket = process.env.NEON_PUBLIC_MEDIA_BUCKET?.trim();
+    if (!endpointValue || !publicBucket || parsed.origin !== new URL(endpointValue).origin ||
+      !parsed.pathname.startsWith('/' + publicBucket + '/')) {
+      throw new BadRequestException('Only approved public KUHRSA media assets can be used in page imagery.');
+    }
+    return candidate;
+  }
+
   private validateSections(value: unknown): Prisma.InputJsonValue {
     if (!Array.isArray(value) || value.length > 100) throw new BadRequestException('Page sections must be an array containing at most 100 entries.');
     if (value.some((section) => !section || typeof section !== 'object' || Array.isArray(section))) throw new BadRequestException('Each page section must be a JSON object.');
+    for (const section of value as Record<string, unknown>[]) {
+      if (section.imageUrl !== undefined && typeof section.imageUrl !== 'string') {
+        throw new BadRequestException('Section imageUrl must be a string.');
+      }
+      if (typeof section.imageUrl === 'string') this.validateImageUrl(section.imageUrl);
+    }
     const serialized = JSON.stringify(value);
     if (serialized.length > 1_000_000) throw new BadRequestException('Page section content exceeds the 1 MB limit.');
     return JSON.parse(serialized) as Prisma.InputJsonValue;
