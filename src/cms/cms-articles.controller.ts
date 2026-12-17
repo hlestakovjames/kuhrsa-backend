@@ -47,8 +47,6 @@ export class CmsArticlesController {
 }
 
 @Controller('cms/public/articles')
-@Header('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=30')
-@Header('X-Robots-Tag', 'index, follow')
 export class CmsArticlesPublicController {
   constructor(private readonly articles: CmsArticlesService) {}
 
@@ -56,7 +54,10 @@ export class CmsArticlesPublicController {
     return this.articles.publicList(organizationCode, type);
   }
 
-  @Get(':slug') get(@Param('slug') slug: string, @Query('organizationCode') organizationCode: string) {
+  @Get(':slug')
+  @Header('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=30')
+  @Header('X-Robots-Tag', 'index, follow')
+  get(@Param('slug') slug: string, @Query('organizationCode') organizationCode: string) {
     return this.articles.publicGet(organizationCode, slug);
   }
 }
