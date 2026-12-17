@@ -127,7 +127,7 @@ export class CmsService {
       const page = await tx.cmsPage.findFirst({ where: { id: pageId, organizationId } });
       if (!page) throw new NotFoundException('CMS page not found.');
       if (page.status === CmsPageStatus.ARCHIVED) throw new ConflictException('Archived pages cannot be submitted.');
-      if (page.status === CmsPageStatus.IN_REVIEW) throw new ConflictException('This page is already under review.');
+      if (![CmsPageStatus.DRAFT, CmsPageStatus.CHANGES_REQUESTED].includes(page.status)) throw new ConflictException('Only a draft or a revision with requested changes can be submitted for review.');
       const latest = await tx.cmsPageRevision.aggregate({ where: { pageId }, _max: { revisionNumber: true } });
       if (!latest._max.revisionNumber) throw new ConflictException('A page revision is required before review.');
       const updated = await tx.cmsPage.update({
@@ -205,6 +205,7 @@ export class CmsService {
         data: {
           status: CmsPageStatus.PUBLISHED,
           publishedRevisionNumber: page.approvedRevisionNumber,
+          publishedSlug: page.slug,
           publishedAt: new Date(),
           publishedByUserId: publisherUserId,
           updatedByUserId: publisherUserId,
@@ -238,7 +239,7 @@ export class CmsService {
 
   async getPublishedPage(organizationCode: string, slug: string) {
     const page = await this.prisma.cmsPage.findFirst({
-      where: { slug, status: { not: CmsPageStatus.ARCHIVED }, publishedRevisionNumber: { not: null }, organization: { code: organizationCode } },
+      where: { publishedSlug: slug, status: { not: CmsPageStatus.ARCHIVED }, publishedRevisionNumber: { not: null }, organization: { code: organizationCode } },
       select: { id: true, publishedRevisionNumber: true, publishedAt: true },
     });
     if (!page?.publishedRevisionNumber) throw new NotFoundException('Published page not found.');
