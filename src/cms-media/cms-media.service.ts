@@ -141,10 +141,17 @@ export class CmsMediaService {
     if (asset.status !== CmsMediaStatus.DRAFT) throw new ConflictException('Only verified draft media can be published.');
     const publicObjectKey = 'images/' + organizationId + '/' + id + '/' + safeFileName(asset.fileName);
     const publicUrl = await this.storage.promoteToPublic(asset.stagingObjectKey, publicObjectKey, asset.contentType);
-    const published = await this.prisma.cmsMediaAsset.update({
-      where: { id },
-      data: { status: CmsMediaStatus.PUBLISHED, publicObjectKey, publicUrl, publishedAt: new Date() },
-    });
+    let published;
+    try {
+      published = await this.prisma.cmsMediaAsset.update({
+        where: { id },
+        data: { status: CmsMediaStatus.PUBLISHED, publicObjectKey, publicUrl, publishedAt: new Date() },
+      });
+    } catch (error) {
+      await this.storage.delete(this.storage.publicBucket(), publicObjectKey).catch(() => undefined);
+      throw error;
+    }
+    await this.storage.delete(this.storage.stagingBucket(), asset.stagingObjectKey).catch(() => undefined);
     await this.prisma.auditLog.create({
       data: {
         organizationId, actorUserId: userId, action: 'OTHER',
@@ -161,8 +168,10 @@ export class CmsMediaService {
     const archived = await this.prisma.cmsMediaAsset.update({
       where: { id }, data: { status: CmsMediaStatus.ARCHIVED, archivedAt: new Date(), publicUrl: null },
     });
-    if (asset.publicObjectKey) await this.storage.delete(this.storage.publicBucket(), asset.publicObjectKey);
-    if (asset.status !== CmsMediaStatus.PENDING_UPLOAD) await this.storage.delete(this.storage.stagingBucket(), asset.stagingObjectKey);
+    // Keep already-published public objects available: published page revisions may still reference these immutable URLs.
+    if (asset.status !== CmsMediaStatus.PUBLISHED) {
+      await this.storage.delete(this.storage.stagingBucket(), asset.stagingObjectKey).catch(() => undefined);
+    }
     await this.prisma.auditLog.create({
       data: {
         organizationId, actorUserId: userId, action: 'DELETE',
