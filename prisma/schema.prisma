@@ -7,6 +7,11 @@ datasource db {
   provider = "postgresql"
 }
 
+enum CmsPageStatus {
+  DRAFT
+  ARCHIVED
+}
+
 enum UserStatus {
   ACTIVE
   INACTIVE
@@ -356,6 +361,7 @@ model Organization {
   attendanceRecords AttendanceRecord[]
   communicationTemplates CommunicationTemplate[]
   communicationCampaigns CommunicationCampaign[]
+  cmsPages CmsPage[]
 
   @@index([name])
   voterRollSnapshots VoterRollSnapshot[]
@@ -391,6 +397,9 @@ model User {
   updatedCommunicationTemplates CommunicationTemplate[] @relation("CommunicationTemplateUpdater")
   createdCommunicationTemplateVersions CommunicationTemplateVersion[] @relation("CommunicationTemplateVersionCreator")
   createdCommunicationCampaigns CommunicationCampaign[] @relation("CommunicationCampaignCreator")
+  createdCmsPages CmsPage[] @relation("CmsPageCreator")
+  updatedCmsPages CmsPage[] @relation("CmsPageUpdater")
+  createdCmsPageRevisions CmsPageRevision[] @relation("CmsPageRevisionCreator")
   reviewedCommunicationCampaigns CommunicationCampaign[] @relation("CommunicationCampaignReviewer")
 
   @@index([organizationId])
@@ -1598,4 +1607,50 @@ model VoterRollEntry {
   @@unique([snapshotId, memberId])
   @@index([organizationId, memberNumber])
   @@index([snapshotId, eligible])
+}
+
+
+model CmsPage {
+  id             String        @id @default(uuid())
+  organizationId String
+  slug           String
+  title          String
+  introduction   String?
+  sections       Json
+  seoTitle       String?
+  seoDescription String?
+  status         CmsPageStatus @default(DRAFT)
+  createdByUserId String
+  updatedByUserId String
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User         @relation("CmsPageCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy    User         @relation("CmsPageUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  revisions    CmsPageRevision[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, status, updatedAt])
+}
+
+model CmsPageRevision {
+  id              String   @id @default(uuid())
+  pageId          String
+  revisionNumber  Int
+  title           String
+  slug            String
+  introduction    String?
+  sections        Json
+  seoTitle        String?
+  seoDescription  String?
+  changeNote      String?
+  createdByUserId String
+  createdAt       DateTime @default(now())
+
+  page      CmsPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("CmsPageRevisionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([pageId, revisionNumber])
+  @@index([pageId, createdAt])
 }
