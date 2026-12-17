@@ -127,7 +127,7 @@ export class CmsService {
       const page = await tx.cmsPage.findFirst({ where: { id: pageId, organizationId } });
       if (!page) throw new NotFoundException('CMS page not found.');
       if (page.status === CmsPageStatus.ARCHIVED) throw new ConflictException('Archived pages cannot be submitted.');
-      if (![CmsPageStatus.DRAFT, CmsPageStatus.CHANGES_REQUESTED].includes(page.status)) throw new ConflictException('Only a draft or a revision with requested changes can be submitted for review.');
+      if (page.status !== CmsPageStatus.DRAFT && page.status !== CmsPageStatus.CHANGES_REQUESTED) throw new ConflictException('Only a draft or a revision with requested changes can be submitted for review.');
       const latest = await tx.cmsPageRevision.aggregate({ where: { pageId }, _max: { revisionNumber: true } });
       if (!latest._max.revisionNumber) throw new ConflictException('A page revision is required before review.');
       const updated = await tx.cmsPage.update({
