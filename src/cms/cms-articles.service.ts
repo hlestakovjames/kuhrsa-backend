@@ -121,7 +121,11 @@ export class CmsArticlesService {
     if (article.status !== CmsArticleStatus.DRAFT && article.status !== CmsArticleStatus.CHANGES_REQUESTED) throw new ConflictException('Only draft articles or articles with requested changes can be submitted.');
     const latest = await this.prisma.cmsArticleRevision.aggregate({ where: { articleId: id }, _max: { revisionNumber: true } });
     if (!latest._max.revisionNumber) throw new ConflictException('An article revision is required before review.');
-    return this.prisma.cmsArticle.update({ where: { id }, data: { status: CmsArticleStatus.IN_REVIEW, approvedRevisionNumber: null, updatedByUserId: actorUserId } });
+    return this.prisma.$transaction(async tx => {
+      const updated = await tx.cmsArticle.update({ where: { id }, data: { status: CmsArticleStatus.IN_REVIEW, approvedRevisionNumber: null, updatedByUserId: actorUserId } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'OTHER', entityType: 'CmsArticle', entityId: id, newValue: { status: updated.status } } });
+      return updated;
+    });
   }
 
   async review(organizationId: string, reviewerUserId: string, id: string, decision: CmsArticleReviewDecision, notes?: string) {
@@ -154,9 +158,14 @@ export class CmsArticlesService {
   }
 
   async archive(organizationId: string, actorUserId: string, id: string) {
-    const article = await this.prisma.cmsArticle.findFirst({ where: { id, organizationId } });
-    if (!article) throw new NotFoundException('Article not found.');
-    return this.prisma.cmsArticle.update({ where: { id }, data: { status: CmsArticleStatus.ARCHIVED, updatedByUserId: actorUserId } });
+    return this.prisma.$transaction(async tx => {
+      const article = await tx.cmsArticle.findFirst({ where: { id, organizationId } });
+      if (!article) throw new NotFoundException('Article not found.');
+      if (article.status === CmsArticleStatus.ARCHIVED) return article;
+      const updated = await tx.cmsArticle.update({ where: { id }, data: { status: CmsArticleStatus.ARCHIVED, updatedByUserId: actorUserId } });
+      await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'CmsArticle', entityId: id, oldValue: { status: article.status }, newValue: { status: updated.status } } });
+      return updated;
+    });
   }
 
   async publicList(organizationCode: string, type?: CmsTaxonomyType) {
@@ -219,6 +228,10 @@ export class CmsArticlesService {
   private validateBody(value: unknown): Prisma.InputJsonValue {
     if (!Array.isArray(value) || value.length > 200) throw new BadRequestException('Article body must contain at most 200 content blocks.');
     if (value.some(block => !block || typeof block !== 'object' || Array.isArray(block))) throw new BadRequestException('Each article content block must be an object.');
+    for (const block of value as Record<string, unknown>[]) {
+      if (block.mediaRef !== undefined && typeof block.mediaRef !== 'string') throw new BadRequestException('Article media references must be strings.');
+      if (block.type === 'IMAGE' && typeof block.mediaRef === 'string') this.validateImageUrl(block.mediaRef);
+    }
     if (JSON.stringify(value).length > 1_500_000) throw new BadRequestException('Article content exceeds the 1.5 MB limit.');
     return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
   }
