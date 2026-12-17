@@ -85,6 +85,7 @@ export class CmsMediaService {
         { altText: { contains: search, mode: 'insensitive' } },
         { caption: { contains: search, mode: 'insensitive' } },
         { credit: { contains: search, mode: 'insensitive' } },
+        { tags: { has: search.toLowerCase() } },
       ] } : {}),
     };
     const orderBy: Prisma.CmsMediaAssetOrderByWithRelationInput =
