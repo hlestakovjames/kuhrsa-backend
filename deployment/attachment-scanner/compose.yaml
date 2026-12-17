@@ -1,0 +1,11 @@
+services:
+  attachment-scanner:
+    build: .
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      CLAMD_HOST: 127.0.0.1
+      CLAMD_PORT: "3310"
+      ATTACHMENT_SCANNER_TOKEN: \${ATTACHMENT_SCANNER_TOKEN:?Set a long random scanner token}
+    ports:
+      - "127.0.0.1:8080:8080"
