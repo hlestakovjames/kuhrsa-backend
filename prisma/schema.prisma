@@ -371,8 +371,6 @@ model Organization {
   communicationTemplates CommunicationTemplate[]
   communicationCampaigns CommunicationCampaign[]
   cmsPages CmsPage[]
-  cmsPageReviews CmsPageReview[]
-  cmsPreviewGrants CmsPreviewGrant[]
 
   @@index([name])
   voterRollSnapshots VoterRollSnapshot[]
