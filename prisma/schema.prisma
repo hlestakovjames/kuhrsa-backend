@@ -48,7 +48,12 @@ enum CmsTaxonomyType {
   TAG
 }
 
-enum CmsMediaKind {\n  IMAGE\n  VIDEO\n}\n\nenum CmsMediaStatus {
+enum CmsMediaKind {
+  IMAGE
+  VIDEO
+}
+
+enum CmsMediaStatus {
   PENDING_UPLOAD
   DRAFT
   PUBLISHED
