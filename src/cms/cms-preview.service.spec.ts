@@ -19,6 +19,7 @@ describe('CmsPreviewService', () => {
           body: [{ type: 'paragraph', text: 'Draft body' }], coverImageUrl: '/media/cover.jpg',
           coverImageAlt: 'Cover', authorName: 'KUHRSA', readingTime: '4 min',
           featured: false, editorPick: false, seoTitle: null, seoDescription: null,
+          taxonomies: [{ type: 'CATEGORY', name: 'Student Perspectives', slug: 'student-perspectives' }],
         }),
       },
       cmsUniversalPreviewGrant: {
@@ -60,7 +61,7 @@ describe('CmsPreviewService', () => {
     expect(result).toMatchObject({
       contentType: CmsPreviewContentType.ARTICLE,
       revisionId: 'article-rev-3', revisionNumber: 3,
-      content: { title: 'Draft article', body: [{ type: 'paragraph', text: 'Draft body' }] },
+      content: { title: 'Draft article', body: [{ type: 'paragraph', text: 'Draft body' }], taxonomies: [{ type: 'CATEGORY', name: 'Student Perspectives', slug: 'student-perspectives' }], taxonomySnapshotAvailable: true },
     });
     expect(result.content).not.toHaveProperty('changeNote');
     expect(result.content).not.toHaveProperty('createdByUserId');

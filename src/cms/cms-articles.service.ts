@@ -92,7 +92,14 @@ export class CmsArticlesService {
           },
         });
         if (taxonomyIds.length) await tx.cmsArticleTaxonomy.createMany({ data: taxonomyIds.map(taxonomyId => ({ articleId: article.id, taxonomyId })) });
-        await tx.cmsArticleRevision.create({ data: this.revisionData(article, actorUserId, 1, dto.changeNote || 'Initial draft') });
+        const taxonomySnapshot = await tx.cmsArticleTaxonomy.findMany({
+          where: { articleId: article.id },
+          include: { taxonomy: { select: { type: true, name: true, slug: true } } },
+        });
+        await tx.cmsArticleRevision.create({
+          data: this.revisionData(article, actorUserId, 1, dto.changeNote || 'Initial draft',
+            taxonomySnapshot.map(item => item.taxonomy)),
+        });
         await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'CREATE', entityType: 'CmsArticle', entityId: article.id, newValue: { slug, title: article.title, status: article.status } } });
         return tx.cmsArticle.findUnique({ where: { id: article.id }, include: taxonomyInclude });
       });
@@ -136,7 +143,14 @@ export class CmsArticlesService {
           if (taxonomyIds.length) await tx.cmsArticleTaxonomy.createMany({ data: [...new Set(taxonomyIds)].map(taxonomyId => ({ articleId: id, taxonomyId })) });
         }
         const latest = await tx.cmsArticleRevision.aggregate({ where: { articleId: id }, _max: { revisionNumber: true } });
-        await tx.cmsArticleRevision.create({ data: this.revisionData(updated, actorUserId, (latest._max.revisionNumber ?? 0) + 1, changeNote) });
+        const taxonomySnapshot = await tx.cmsArticleTaxonomy.findMany({
+          where: { articleId: id },
+          include: { taxonomy: { select: { type: true, name: true, slug: true } } },
+        });
+        await tx.cmsArticleRevision.create({
+          data: this.revisionData(updated, actorUserId, (latest._max.revisionNumber ?? 0) + 1,
+            changeNote, taxonomySnapshot.map(item => item.taxonomy)),
+        });
         await tx.cmsUniversalPreviewGrant.updateMany({ where: { organizationId, contentType: 'ARTICLE', contentId: id, revokedAt: null }, data: { revokedAt: new Date() } });
         await tx.auditLog.create({ data: { organizationId, actorUserId, action: 'UPDATE', entityType: 'CmsArticle', entityId: id, oldValue: { status: current.status, slug: current.slug }, newValue: { status: updated.status, slug: updated.slug } } });
         return tx.cmsArticle.findUnique({ where: { id }, include: taxonomyInclude });
@@ -231,7 +245,7 @@ export class CmsArticlesService {
       readingTime: revision.readingTime, coverImageUrl: revision.coverImageUrl, coverImageAlt: revision.coverImageAlt,
       featured: revision.featured, editorPick: revision.editorPick, seoTitle: revision.seoTitle,
       seoDescription: revision.seoDescription, publishedAt: article.publishedAt,
-      taxonomies: article.taxonomies.map(item => ({ type: item.taxonomy.type, name: item.taxonomy.name, slug: item.taxonomy.slug })),
+      taxonomies: Array.isArray(revision.taxonomies) ? revision.taxonomies : article.taxonomies.map(item => ({ type: item.taxonomy.type, name: item.taxonomy.name, slug: item.taxonomy.slug })),
     };
   }
 
@@ -241,14 +255,15 @@ export class CmsArticlesService {
     if (count !== ids.length) throw new BadRequestException('One or more selected categories, topics, series or tags are unavailable.');
   }
 
-  private revisionData(article: Prisma.CmsArticleGetPayload<{}>, actorUserId: string, revisionNumber: number, changeNote?: string) {
+  private revisionData(article: Prisma.CmsArticleGetPayload<{}>, actorUserId: string, revisionNumber: number, changeNote: string | undefined, taxonomies: Array<{ type: CmsTaxonomyType; name: string; slug: string }>) {
     return {
       articleId: article.id, revisionNumber, title: article.title, slug: article.slug, subtitle: article.subtitle,
       excerpt: article.excerpt, introduction: article.introduction, body: article.body as Prisma.InputJsonValue,
       coverImageUrl: article.coverImageUrl, coverImageAlt: article.coverImageAlt, authorName: article.authorName,
       readingTime: article.readingTime, featured: article.featured, editorPick: article.editorPick,
-      seoTitle: article.seoTitle, seoDescription: article.seoDescription, createdByUserId: actorUserId,
-      changeNote: changeNote?.trim() || null,
+      seoTitle: article.seoTitle, seoDescription: article.seoDescription,
+      taxonomies: taxonomies as unknown as Prisma.InputJsonValue,
+      createdByUserId: actorUserId, changeNote: changeNote?.trim() || null,
     };
   }
 

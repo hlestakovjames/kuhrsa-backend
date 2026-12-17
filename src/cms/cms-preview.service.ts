@@ -139,6 +139,8 @@ export class CmsPreviewService {
           authorName: revision.authorName, readingTime: revision.readingTime,
           featured: revision.featured, editorPick: revision.editorPick,
           seoTitle: revision.seoTitle, seoDescription: revision.seoDescription,
+          taxonomies: Array.isArray(revision.taxonomies) ? revision.taxonomies : [],
+          taxonomySnapshotAvailable: Array.isArray(revision.taxonomies),
         },
         title: revision.title, slug: revision.slug, subtitle: revision.subtitle,
         excerpt: revision.excerpt, introduction: revision.introduction, body: revision.body,
@@ -146,6 +148,8 @@ export class CmsPreviewService {
         authorName: revision.authorName, readingTime: revision.readingTime,
         featured: revision.featured, editorPick: revision.editorPick,
         seoTitle: revision.seoTitle, seoDescription: revision.seoDescription,
+        taxonomies: Array.isArray(revision.taxonomies) ? revision.taxonomies : [],
+        taxonomySnapshotAvailable: Array.isArray(revision.taxonomies),
       };
     }
 

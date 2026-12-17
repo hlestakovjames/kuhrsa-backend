@@ -1743,6 +1743,7 @@ model CmsArticleRevision {
   editorPick      Boolean
   seoTitle        String?
   seoDescription  String?
+  taxonomies      Json?
   changeNote      String?
   createdByUserId String
   createdAt       DateTime @default(now())
