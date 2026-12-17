@@ -72,9 +72,16 @@ export class CmsPreviewService {
       if (!legacyRevision) throw new NotFoundException(unavailable);
       return {
         contentType: CmsPreviewContentType.PAGE,
+        revisionId: legacyRevision.id,
         revisionNumber: legacyRevision.revisionNumber,
         expiresAt: legacyGrant.expiresAt,
         preview: true,
+        content: {
+          title: legacyRevision.title, slug: legacyRevision.slug,
+          introduction: legacyRevision.introduction, sections: legacyRevision.sections,
+          seoTitle: legacyRevision.seoTitle, seoDescription: legacyRevision.seoDescription,
+          heroImageUrl: legacyRevision.heroImageUrl, heroImageAlt: legacyRevision.heroImageAlt,
+        },
         title: legacyRevision.title, slug: legacyRevision.slug,
         introduction: legacyRevision.introduction, sections: legacyRevision.sections,
         seoTitle: legacyRevision.seoTitle, seoDescription: legacyRevision.seoDescription,
