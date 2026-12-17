@@ -24,6 +24,7 @@ enum CmsPageReviewDecision {
 enum CmsPreviewContentType {
   PAGE
   ARTICLE
+  GALLERY
 }
 
 enum CmsArticleStatus {
@@ -427,6 +428,7 @@ model Organization {
   cmsUniversalPreviewGrants CmsUniversalPreviewGrant[]
   cmsTaxonomies CmsTaxonomy[]
   cmsMediaAssets CmsMediaAsset[]
+  cmsGalleries CmsGalleryCollection[]
   platformFileAssets PlatformFileAsset[]
 
   @@index([name])
@@ -476,6 +478,11 @@ model User {
   createdCmsUniversalPreviewGrants CmsUniversalPreviewGrant[] @relation("CmsUniversalPreviewGrantCreator")
   publishedCmsPages CmsPage[] @relation("CmsPagePublisher")
   uploadedCmsMediaAssets CmsMediaAsset[] @relation("CmsMediaUploader")
+  createdCmsGalleries CmsGalleryCollection[] @relation("CmsGalleryCreator")
+  updatedCmsGalleries CmsGalleryCollection[] @relation("CmsGalleryUpdater")
+  publishedCmsGalleries CmsGalleryCollection[] @relation("CmsGalleryPublisher")
+  createdCmsGalleryRevisions CmsGalleryRevision[] @relation("CmsGalleryRevisionCreator")
+  reviewedCmsGalleries CmsGalleryReview[] @relation("CmsGalleryReviewer")
   uploadedPlatformFileAssets PlatformFileAsset[] @relation("PlatformFileUploader")
   reviewedCommunicationCampaigns CommunicationCampaign[] @relation("CommunicationCampaignReviewer")
 
@@ -1978,8 +1985,114 @@ model CmsMediaAsset {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   uploadedBy   User         @relation("CmsMediaUploader", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  galleryItems CmsGalleryItem[]
+  galleryCovers CmsGalleryCollection[] @relation("CmsGalleryCover")
 
   @@index([organizationId, status, createdAt])
   @@index([organizationId, kind, status, createdAt])
   @@index([uploadedByUserId, createdAt])
+}
+
+
+enum CmsGalleryStatus {
+  DRAFT
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CmsGalleryReviewDecision {
+  APPROVED
+  CHANGES_REQUESTED
+}
+
+model CmsGalleryCollection {
+  id                     String          @id @default(uuid())
+  organizationId         String
+  title                  String
+  slug                   String
+  description            String?
+  category               String?
+  coverMediaAssetId      String?
+  featured               Boolean         @default(false)
+  status                 CmsGalleryStatus @default(DRAFT)
+  approvedRevisionNumber Int?
+  publishedRevisionNumber Int?
+  publishedAt            DateTime?
+  publishedByUserId      String?
+  createdByUserId        String
+  updatedByUserId        String
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  coverMedia   CmsMediaAsset? @relation("CmsGalleryCover", fields: [coverMediaAssetId], references: [id], onDelete: SetNull)
+  createdBy    User @relation("CmsGalleryCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy    User @relation("CmsGalleryUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  publishedBy  User? @relation("CmsGalleryPublisher", fields: [publishedByUserId], references: [id], onDelete: Restrict)
+  items        CmsGalleryItem[]
+  revisions    CmsGalleryRevision[]
+  reviews      CmsGalleryReview[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, status, updatedAt])
+  @@index([organizationId, featured, publishedAt])
+  @@index([coverMediaAssetId])
+}
+
+model CmsGalleryItem {
+  id             String   @id @default(uuid())
+  galleryId      String
+  mediaAssetId   String
+  position       Int
+  caption        String?
+  altText        String?
+  createdAt      DateTime @default(now())
+
+  gallery    CmsGalleryCollection @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  mediaAsset CmsMediaAsset        @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+
+  @@unique([galleryId, position])
+  @@unique([galleryId, mediaAssetId])
+  @@index([mediaAssetId])
+}
+
+model CmsGalleryRevision {
+  id                 String   @id @default(uuid())
+  galleryId          String
+  revisionNumber     Int
+  title              String
+  slug               String
+  description        String?
+  category           String?
+  coverMediaAssetId  String?
+  featured           Boolean  @default(false)
+  items              Json
+  changeNote         String?
+  createdByUserId    String
+  createdAt          DateTime @default(now())
+
+  gallery   CmsGalleryCollection @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  createdBy User                 @relation("CmsGalleryRevisionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([galleryId, revisionNumber])
+  @@index([galleryId, createdAt])
+}
+
+model CmsGalleryReview {
+  id              String @id @default(uuid())
+  galleryId       String
+  revisionNumber  Int
+  decision        CmsGalleryReviewDecision
+  notes           String?
+  reviewerUserId  String
+  createdAt       DateTime @default(now())
+
+  gallery  CmsGalleryCollection @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  reviewer User                 @relation("CmsGalleryReviewer", fields: [reviewerUserId], references: [id], onDelete: Restrict)
+
+  @@index([galleryId, revisionNumber, createdAt])
+  @@index([reviewerUserId, createdAt])
 }

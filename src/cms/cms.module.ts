@@ -6,11 +6,13 @@ import { CmsPublicController } from './cms-public.controller';
 import { CmsArticlesController, CmsArticlesPublicController } from './cms-articles.controller';
 import { CmsArticlesService } from './cms-articles.service';
 import { CmsPreviewService } from './cms-preview.service';
+import { CmsGalleryController } from './cms-gallery.controller';
+import { CmsGalleryService } from './cms-gallery.service';
 
 @Module({
   imports: [PrismaModule],
-  controllers: [CmsController, CmsPublicController, CmsArticlesController, CmsArticlesPublicController],
-  providers: [CmsService, CmsArticlesService, CmsPreviewService],
-  exports: [CmsService, CmsArticlesService, CmsPreviewService],
+  controllers: [CmsController, CmsPublicController, CmsArticlesController, CmsArticlesPublicController, CmsGalleryController],
+  providers: [CmsService, CmsArticlesService, CmsPreviewService, CmsGalleryService],
+  exports: [CmsService, CmsArticlesService, CmsPreviewService, CmsGalleryService],
 })
 export class CmsModule {}

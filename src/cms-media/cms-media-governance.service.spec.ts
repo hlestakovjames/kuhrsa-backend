@@ -13,6 +13,8 @@ describe('CmsMediaGovernanceService', () => {
       cmsPageRevision: { findMany: jest.fn().mockResolvedValue([]) },
       cmsArticle: { findMany: jest.fn().mockResolvedValue([]) },
       cmsArticleRevision: { findMany: jest.fn().mockResolvedValue([]) },
+      cmsGalleryCollection: { findMany: jest.fn().mockResolvedValue([]) },
+      cmsGalleryRevision: { findMany: jest.fn().mockResolvedValue([]) },
     };
     service = new CmsMediaGovernanceService(prisma as PrismaService);
   });
@@ -47,6 +49,18 @@ describe('CmsMediaGovernanceService', () => {
       page: { status: 'PUBLISHED', publishedRevisionNumber: 2 },
     }]);
     await expect(service.assertCanArchive('org-1', 'media-1')).resolves.toBeUndefined();
+  });
+
+  it('blocks archiving when a current gallery uses the media asset', async () => {
+    prisma.cmsGalleryCollection.findMany.mockResolvedValue([{
+      id: 'gallery-1', title: 'Community', slug: 'community', status: 'DRAFT',
+      coverMediaAssetId: null, items: [{ mediaAssetId: 'media-1' }],
+    }]);
+    const result = await service.getUsage('org-1', 'media-1');
+    expect(result.usageCount).toBe(1);
+    expect(result.blockingUsageCount).toBe(1);
+    expect(result.usages[0]).toMatchObject({ contentType: 'GALLERY', contentId: 'gallery-1', blocksArchive: true });
+    await expect(service.assertCanArchive('org-1', 'media-1')).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('does not reveal assets outside the organization', async () => {
