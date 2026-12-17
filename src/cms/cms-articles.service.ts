@@ -6,6 +6,7 @@ import { UpdateCmsArticleDto } from './dto/update-cms-article.dto';
 import { CreateCmsTaxonomyDto } from './dto/create-cms-taxonomy.dto';
 
 const taxonomyInclude = { taxonomies: { include: { taxonomy: true } } } as const;
+type ArticleWithTaxonomies = Prisma.CmsArticleGetPayload<{ include: typeof taxonomyInclude }>;
 
 @Injectable()
 export class CmsArticlesService {
@@ -159,6 +160,7 @@ export class CmsArticlesService {
   }
 
   async publicList(organizationCode: string, type?: CmsTaxonomyType) {
+    if (!organizationCode?.trim()) throw new BadRequestException('An organization code is required.');
     const records = await this.prisma.cmsArticle.findMany({
       where: { organization: { code: organizationCode }, status: CmsArticleStatus.PUBLISHED, publishedRevisionNumber: { not: null }, ...(type ? { taxonomies: { some: { taxonomy: { type } } } } : {}) },
       orderBy: [{ featured: 'desc' }, { publishedAt: 'desc' }],
@@ -168,6 +170,7 @@ export class CmsArticlesService {
   }
 
   async publicGet(organizationCode: string, slug: string) {
+    if (!organizationCode?.trim()) throw new BadRequestException('An organization code is required.');
     const article = await this.prisma.cmsArticle.findFirst({
       where: { organization: { code: organizationCode }, publishedSlug: slug, status: CmsArticleStatus.PUBLISHED, publishedRevisionNumber: { not: null } },
       include: taxonomyInclude,
@@ -176,7 +179,7 @@ export class CmsArticlesService {
     return this.publicArticle(article);
   }
 
-  private async publicArticle(article: any) {
+  private async publicArticle(article: ArticleWithTaxonomies) {
     const revision = await this.prisma.cmsArticleRevision.findFirst({ where: { articleId: article.id, revisionNumber: article.publishedRevisionNumber } });
     if (!revision) throw new NotFoundException('Published article revision not found.');
     return {
@@ -185,7 +188,7 @@ export class CmsArticlesService {
       readingTime: revision.readingTime, coverImageUrl: revision.coverImageUrl, coverImageAlt: revision.coverImageAlt,
       featured: revision.featured, editorPick: revision.editorPick, seoTitle: revision.seoTitle,
       seoDescription: revision.seoDescription, publishedAt: article.publishedAt,
-      taxonomies: article.taxonomies.map((item: any) => ({ type: item.taxonomy.type, name: item.taxonomy.name, slug: item.taxonomy.slug })),
+      taxonomies: article.taxonomies.map(item => ({ type: item.taxonomy.type, name: item.taxonomy.name, slug: item.taxonomy.slug })),
     };
   }
 
@@ -195,7 +198,7 @@ export class CmsArticlesService {
     if (count !== ids.length) throw new BadRequestException('One or more selected categories, topics, series or tags are unavailable.');
   }
 
-  private revisionData(article: any, actorUserId: string, revisionNumber: number, changeNote?: string) {
+  private revisionData(article: Prisma.CmsArticleGetPayload<{}>, actorUserId: string, revisionNumber: number, changeNote?: string) {
     return {
       articleId: article.id, revisionNumber, title: article.title, slug: article.slug, subtitle: article.subtitle,
       excerpt: article.excerpt, introduction: article.introduction, body: article.body as Prisma.InputJsonValue,
