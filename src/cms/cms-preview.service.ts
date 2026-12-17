@@ -173,12 +173,17 @@ export class CmsPreviewService {
         where: { id: grant.revisionId, galleryId: grant.contentId, revisionNumber: grant.revisionNumber },
       });
       if (!revision) throw new NotFoundException(unavailable);
+      const cover = revision.coverMediaAssetId ? await this.prisma.cmsMediaAsset.findFirst({
+        where: { id: revision.coverMediaAssetId, organizationId: grant.organizationId, status: 'PUBLISHED' },
+        select: { publicUrl: true, altText: true },
+      }) : null;
       return {
         contentType: grant.contentType, revisionId: revision.id, revisionNumber: revision.revisionNumber,
         expiresAt: grant.expiresAt, preview: true,
         content: {
           title: revision.title, slug: revision.slug, description: revision.description,
           category: revision.category, coverMediaAssetId: revision.coverMediaAssetId,
+          coverImageUrl: cover?.publicUrl ?? null, coverImageAlt: cover?.altText ?? revision.title,
           featured: revision.featured, items: revision.items,
         },
       };
