@@ -205,7 +205,7 @@ export class CmsBannerService {
       return !placement || projected.placement === placement ? projected : null;
     }));
     return results.filter((item): item is NonNullable<typeof item> => item !== null)
-      .sort((a, b) => a.priority - b.priority || new Date(b.publishedAt ?? 0).getTime() - new Date(a.publishedAt ?? 0).getTime());
+      .sort((a, b) => a.priority - b.priority || (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0));
   }
 
   private async validateMedia(organizationId: string, mediaAssetId: string) {
